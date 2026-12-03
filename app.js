@@ -11,24 +11,27 @@ const CHAVE_PUBLICA = 'sb_publishable_-vRmHChd1NyE3JA3y8GOXg_uUUVpu-L';
 // Tabela -> coluna usada para ordenar.
 const TABELAS = {
   perfil: 'id', pessoas: 'id', relacoes: 'id', lugares: 'id', eventos: 'ordem',
-  obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id',
+  obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
 };
 
 let banco;
 
 // ---------- Fotos ----------
 // Balde privado "fotos", uma pasta por pessoa (pessoa-17/...). Só o dono lê e envia.
-// Nomes: "1-<hora>" para fotos comuns e "0-<hora>" para a capa (a capa mais recente vale).
+// Nomes: "<tipo>-<hora>-<nome original>", com tipo 1 para fotos comuns e 0 para a foto
+// de perfil escolhida (a mais recente vale). O nome original liga a foto à tabela fotos_legendas.
 
 const BALDE = 'fotos';
 const LADO_MAXIMO = 1600;
 
-function ordenarFotos(itens) {
-  const capas = itens.filter(f => f.nome.startsWith('0-')).sort((a, b) => b.nome.localeCompare(a.nome));
-  const capa = capas[0];
-  const resto = itens.filter(f => f !== capa).sort((a, b) => a.nome.localeCompare(b.nome));
-  return capa ? [capa, ...resto] : resto;
+function lerNome(nome) {
+  const m = /^([01])-(\d+)(?:-(.+?))?\.\w+$/.exec(nome) || [];
+  return { perfil: m[1] === '0', tempo: Number(m[2]) || 0, base: m[3] || '' };
 }
+
+// "Nerona 1 (olhos).webp" vira "nerona-1-olhos".
+const limparNome = nome => String(nome).replace(/\.[^.]+$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
 async function reduzir(arquivo) {
   const imagem = await createImageBitmap(arquivo);
@@ -44,8 +47,8 @@ async function reduzir(arquivo) {
 
 const extensao = tipo => ({ 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' })[tipo] || 'webp';
 
-async function guardar(pessoaId, blob, prefixo) {
-  const caminho = `pessoa-${Number(pessoaId)}/${prefixo}-${Date.now()}.${extensao(blob.type)}`;
+async function guardar(pessoaId, blob, prefixo, base) {
+  const caminho = `pessoa-${Number(pessoaId)}/${prefixo}-${Date.now()}${base ? '-' + base : ''}.${extensao(blob.type)}`;
   const { error } = await banco.storage.from(BALDE).upload(caminho, blob, { contentType: blob.type, upsert: false });
   if (error) throw error;
 }
@@ -62,19 +65,22 @@ const fotos = {
       if (!caminhos.length) continue;
       const { data: assinados, error: erroUrl } = await banco.storage.from(BALDE).createSignedUrls(caminhos, 60 * 60 * 12);
       if (erroUrl) throw erroUrl;
-      const itens = assinados.filter(s => s.signedUrl)
-        .map(s => ({ caminho: s.path, nome: s.path.split('/').pop(), url: s.signedUrl }));
-      mapa.set(Number(pasta.name.slice('pessoa-'.length)), ordenarFotos(itens));
+      const itens = assinados.filter(s => s.signedUrl).map(s => {
+        const nome = s.path.split('/').pop();
+        return { caminho: s.path, nome, url: s.signedUrl, ...lerNome(nome) };
+      });
+      mapa.set(Number(pasta.name.slice('pessoa-'.length)), itens);
     }
     return mapa;
   },
   async enviar(pessoaId, arquivo) {
-    await guardar(pessoaId, await reduzir(arquivo), '1');
+    await guardar(pessoaId, await reduzir(arquivo), '1', limparNome(arquivo.name));
   },
+  // Para virar foto de perfil, a foto é regravada com o tipo 0 (o armazenamento não renomeia).
   async tornarCapa(pessoaId, caminho) {
     const { data: blob, error } = await banco.storage.from(BALDE).download(caminho);
     if (error) throw error;
-    await guardar(pessoaId, blob, '0');
+    await guardar(pessoaId, blob, '0', lerNome(caminho.split('/').pop()).base);
     await fotos.apagar(caminho);
   },
   async apagar(caminho) {

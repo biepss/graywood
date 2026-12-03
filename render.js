@@ -80,8 +80,95 @@ const nomesDe = p => {
   return [primeiro, ...dentro].filter(s => s && s.length > 3);
 };
 
+// ---------- Fotos ----------
+
+// Fotos da pessoa, já com legenda e seção (tabela fotos_legendas), na ordem de exibição:
+// a foto de perfil primeiro. Vale a última escolhida no site; se não houver, a marcada na tabela.
+function fotosDe(p) {
+  const legendas = new Map(estado.d.fotos_legendas.filter(l => l.pessoa_id === p.id).map(l => [l.arquivo, l]));
+  const lista = (estado.mapaFotos.get(p.id) || []).map(f => {
+    const l = legendas.get(f.base) || {};
+    return { ...f, legenda: l.legenda || '', secao: l.secao || null, ordem: l.ordem ?? 9999, perfilPadrao: !!l.perfil };
+  });
+  const escolhida = lista.filter(f => f.perfil).sort((a, b) => b.tempo - a.tempo)[0]
+    || lista.find(f => f.perfilPadrao);
+  const resto = lista.filter(f => f !== escolhida).sort((a, b) => a.ordem - b.ordem || a.tempo - b.tempo);
+  return escolhida ? [escolhida, ...resto] : resto;
+}
+
+async function executarFoto(aviso, texto, acao) {
+  if (aviso) aviso.textContent = texto;
+  try {
+    await acao();
+    estado.mapaFotos = await estado.fotos.carregar();
+    redesenharPessoas();
+    mostrarRota(false);
+  } catch (erro) {
+    if (aviso) aviso.textContent = 'Não deu certo: ' + erro.message;
+    else alert('Não deu certo: ' + erro.message);
+  }
+}
+
+function botaoPerfil(p, foto, aviso, depois) {
+  return h('button', { type: 'button', class: 'discreto', onclick: () => {
+    depois?.();
+    executarFoto(aviso, 'Trocando a foto de perfil…', () => estado.fotos.tornarCapa(p.id, foto.caminho));
+  } }, 'Usar como foto de perfil');
+}
+
+// Galeria em tela cheia: setas ou teclado para navegar, Esc para fechar.
+function abrirGaleria(p, lista, inicio) {
+  let i = inicio;
+  const perfil = fotosDe(p)[0];
+  const imagem = h('img', { class: 'galeria-imagem', alt: '' });
+  const legenda = h('p', { class: 'galeria-legenda' });
+  const acoes = h('div', { class: 'galeria-acoes' });
+  const fechar = () => { caixa.remove(); document.removeEventListener('keydown', teclas); };
+  const ir = passo => { i = (i + passo + lista.length) % lista.length; mostrar(); };
+  const mostrar = () => {
+    const f = lista[i];
+    imagem.src = f.url;
+    imagem.alt = f.legenda || `Foto de ${p.nome}`;
+    legenda.replaceChildren(
+      f.secao && h('span', { class: 'etiqueta' }, f.secao),
+      f.legenda || '',
+      h('span', { class: 'galeria-conta' }, ` ${i + 1} de ${lista.length}`));
+    acoes.replaceChildren(f.caminho === perfil?.caminho
+      ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil')
+      : estado.fotos && botaoPerfil(p, f, null, fechar));
+  };
+  const teclas = e => {
+    if (e.key === 'Escape') fechar();
+    if (e.key === 'ArrowRight') ir(1);
+    if (e.key === 'ArrowLeft') ir(-1);
+  };
+  const caixa = h('div', { class: 'galeria-tela', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Fotos de ${p.nome}`,
+    onclick: e => { if (e.target === caixa) fechar(); } },
+    h('button', { type: 'button', class: 'galeria-fechar', 'aria-label': 'Fechar', onclick: fechar }, '×'),
+    lista.length > 1 && h('button', { type: 'button', class: 'galeria-seta esquerda', 'aria-label': 'Anterior', onclick: () => ir(-1) }, '‹'),
+    h('figure', null, imagem, h('figcaption', null, legenda, acoes)),
+    lista.length > 1 && h('button', { type: 'button', class: 'galeria-seta direita', 'aria-label': 'Próxima', onclick: () => ir(1) }, '›'));
+  document.addEventListener('keydown', teclas);
+  document.body.append(caixa);
+  mostrar();
+  caixa.querySelector('.galeria-fechar').focus();
+}
+
+// Miniaturas clicáveis que abrem a galeria na foto escolhida.
+function faixaFotos(p, lista, todas, classe = 'faixa-fotos') {
+  return h('div', { class: classe }, lista.map(f => h('button', { type: 'button', class: 'miniatura',
+    onclick: () => abrirGaleria(p, todas, todas.indexOf(f)) },
+    h('img', { src: f.url, alt: f.legenda || `Foto de ${p.nome}`, loading: 'lazy' }),
+    f.legenda && h('span', { class: 'miniatura-legenda' }, f.legenda))));
+}
+
 function retrato(p, classe, href) {
-  const capa = (estado.mapaFotos.get(p.id) || [])[0];
+  const todas = fotosDe(p);
+  const capa = todas[0];
+  if (capa && classe === 'retrato') {
+    return h('button', { type: 'button', class: 'retrato-botao', title: 'Ver fotos', onclick: () => abrirGaleria(p, todas, 0) },
+      h('img', { class: classe, src: capa.url, alt: `Retrato de ${p.nome}` }));
+  }
   if (capa) return h('img', { class: classe, src: capa.url, alt: `Retrato de ${p.nome}`, loading: 'lazy' });
   return h(href ? 'a' : 'span', { class: `${classe} vazio`, href, title: href ? 'Adicionar foto' : null, 'aria-hidden': href ? null : 'true' },
     iniciais(p.nome));
@@ -148,7 +235,11 @@ function montarSecoes(p, campos) {
     const daSecao = campos.filter(c => c.secao === nome);
     if (!daSecao.length) continue;
     secoes.push({ chave, titulo: nome, descricao, quantos: daSecao.length, adulto: chave === 'intimidade',
-      conteudo: () => listaCampos(daSecao) });
+      conteudo: () => {
+        const todas = fotosDe(p);
+        const daqui = todas.filter(f => f.secao === nome);
+        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), listaCampos(daSecao)];
+      } });
   }
 
   const relacoes = d.relacoes.filter(r => r.origem_id === p.id || r.destino_id === p.id);
@@ -172,7 +263,7 @@ function montarSecoes(p, campos) {
   if (obsidianas.length) secoes.push({ chave: 'obsidianas', titulo: 'Obsidianas', descricao: 'Fragmentos ligados a ela ou a ele', quantos: obsidianas.length,
     conteudo: () => h('div', { class: 'grade' }, obsidianas.map(cartaoObsidiana)) });
 
-  secoes.push({ chave: 'fotos', titulo: 'Fotos', descricao: 'Retratos e imagens', quantos: (estado.mapaFotos.get(p.id) || []).length,
+  secoes.push({ chave: 'fotos', titulo: 'Fotos', descricao: 'Retratos e imagens', quantos: fotosDe(p).length,
     conteudo: () => secaoFotos(p) });
 
   const ids = [...new Set([...(p.fontes || []), ...campos.flatMap(c => c.fontes || [])])].sort((a, b) => a - b);
@@ -185,42 +276,36 @@ function montarSecoes(p, campos) {
 }
 
 function secaoFotos(p) {
-  const lista = estado.mapaFotos.get(p.id) || [];
+  const lista = fotosDe(p);
   const aviso = h('p', { class: 'contador', role: 'status' });
   if (!estado.fotos) return h('p', { class: 'intro' }, 'As fotos não estão disponíveis aqui.');
-
-  const trabalhar = async (texto, acao) => {
-    aviso.textContent = texto;
-    try {
-      await acao();
-      estado.mapaFotos = await estado.fotos.carregar();
-      redesenharPessoas();
-      mostrarRota(false);
-    } catch (erro) {
-      aviso.textContent = 'Não deu certo: ' + erro.message;
-    }
-  };
 
   const entrada = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'esconder' });
   entrada.addEventListener('change', () => {
     const arquivos = [...entrada.files];
-    if (arquivos.length) trabalhar(`Enviando ${arquivos.length} foto(s)…`, async () => {
-      for (const arquivo of arquivos) await estado.fotos.enviar(p.id, arquivo);
+    if (arquivos.length) executarFoto(aviso, `Enviando ${arquivos.length} foto(s)…`, async () => {
+      for (const [n, arquivo] of arquivos.entries()) {
+        aviso.textContent = `Enviando ${n + 1} de ${arquivos.length}…`;
+        await estado.fotos.enviar(p.id, arquivo);
+      }
     });
   });
 
   return [
-    h('p', { class: 'intro' }, 'A primeira foto é a capa da ficha. As fotos ficam guardadas só para o seu usuário; antes de enviar, o site as reduz para carregarem rápido.'),
+    h('p', { class: 'intro' }, 'Clique numa foto para vê-la grande. A foto de perfil aparece no topo da ficha e na lista de pessoas. As fotos ficam guardadas só para o seu usuário.'),
     h('label', { class: 'botao' }, 'Adicionar fotos', entrada),
     aviso,
     lista.length ? h('div', { class: 'galeria' }, lista.map((f, i) => h('figure', { class: 'foto' },
-      h('a', { href: f.url, target: '_blank', rel: 'noopener' }, h('img', { src: f.url, alt: `Foto ${i + 1} de ${p.nome}`, loading: 'lazy' })),
+      h('button', { type: 'button', class: 'miniatura', onclick: () => abrirGaleria(p, lista, i) },
+        h('img', { src: f.url, alt: f.legenda || `Foto ${i + 1} de ${p.nome}`, loading: 'lazy' })),
       h('figcaption', null,
-        i === 0 ? h('span', { class: 'etiqueta' }, 'capa')
-          : h('button', { type: 'button', class: 'discreto', onclick: () => trabalhar('Trocando a capa…', () => estado.fotos.tornarCapa(p.id, f.caminho)) }, 'Usar como capa'),
-        h('button', { type: 'button', class: 'discreto', onclick: () => {
-          if (confirm('Apagar esta foto? Não dá para desfazer.')) trabalhar('Apagando…', () => estado.fotos.apagar(f.caminho));
-        } }, 'Apagar')))))
+        f.legenda && h('span', { class: 'foto-legenda' }, f.legenda),
+        h('span', { class: 'foto-acoes' },
+          i === 0 ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil') : botaoPerfil(p, f, aviso),
+          f.secao && h('span', { class: 'etiqueta' }, f.secao),
+          h('button', { type: 'button', class: 'discreto', onclick: () => {
+            if (confirm('Apagar esta foto? Não dá para desfazer.')) executarFoto(aviso, 'Apagando…', () => estado.fotos.apagar(f.caminho));
+          } }, 'Apagar'))))))
       : h('p', { class: 'contador' }, 'Nenhuma foto ainda.'),
   ];
 }
@@ -262,7 +347,11 @@ function paginaPessoa(p, sub, base) {
       h('strong', null, s.titulo, s.adulto && h('span', { class: 'etiqueta' }, '+18')),
       s.descricao && h('span', { class: 'papel' }, s.descricao),
       h('span', { class: 'quantos' }, s.quantos ? `${s.quantos} ${s.quantos === 1 ? 'item' : 'itens'}` : 'vazio'))));
-  return [voltar, topo, resumo, h('p', { class: 'intro' }, 'Escolha uma parte da ficha para abrir.'), cartoes];
+  const todas = fotosDe(p);
+  const vitrine = todas.length > 1 && h('div', { class: 'vitrine' },
+    faixaFotos(p, todas.slice(1, 7), todas),
+    h('a', { href: `${base}/fotos`, class: 'ver-todas' }, `Ver todas as fotos (${todas.length})`));
+  return [voltar, topo, resumo, vitrine, h('p', { class: 'intro' }, 'Escolha uma parte da ficha para abrir.'), cartoes];
 }
 
 // ---------- Pessoas ----------
@@ -399,7 +488,7 @@ let abas = [];
 export function desenharTudo(dados, raiz, opcoes = {}) {
   const d = {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
-    obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], ...dados,
+    obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [], ...dados,
   };
   estado.d = d;
   estado.raiz = raiz;
