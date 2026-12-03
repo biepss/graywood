@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=5';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=6';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -10,6 +10,7 @@ const CATEGORIAS = {
   nucleo: 'Fichas do núcleo',
   linha_do_tempo: 'Linha do tempo',
   regras: 'Regras do servidor',
+  poderes: 'Poderes',
 };
 
 // Seções da ficha, na ordem em que aparecem. A primeira coluna é o nome da seção no banco.
@@ -19,11 +20,12 @@ const SECOES_FICHA = [
   ['Psicológico', 'psicologico', 'Personalidade, medos e o que cada termo quer dizer'],
   ['Gostos e símbolos', 'gostos', 'Cores, comidas, lugares, manias e memórias'],
   ['Combate', 'combate', 'Como luta e com o quê'],
+  ['Poderes', 'poderes', 'Os dons de cada Obsidiana'],
   ['Segredos', 'segredos', 'Informações reservadas ao mestre'],
   ['Intimidade', 'intimidade', 'Conteúdo +18'],
 ];
 
-const estado = { d: null, fotos: null, mapaFotos: new Map(), raiz: null };
+const estado = { d: null, fotos: null, vinculos: null, mapaFotos: new Map(), raiz: null };
 
 function h(tag, atributos, ...filhos) {
   const el = document.createElement(tag);
@@ -264,12 +266,14 @@ function montarSecoes(p, campos) {
   const extras = [...new Set(campos.map(c => c.secao))].filter(s => !conhecidas.has(s));
   for (const [nome, chave, descricao] of [...SECOES_FICHA, ...extras.map((s, i) => [s, `extra-${i}`, ''])]) {
     const daSecao = campos.filter(c => c.secao === nome);
-    if (!daSecao.length) continue;
-    secoes.push({ chave, titulo: nome, descricao, quantos: daSecao.length, adulto: chave === 'intimidade',
+    const poderes = chave === 'poderes' ? d.poderes.filter(x => Number(x.pessoa_id) === p.id) : [];
+    if (!daSecao.length && !poderes.length) continue;
+    secoes.push({ chave, titulo: nome, descricao, quantos: daSecao.length + poderes.length, adulto: chave === 'intimidade',
       conteudo: () => {
         const todas = fotosDe(p);
         const daqui = todas.filter(f => f.secao === nome);
-        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), listaCampos(daSecao), leiturasDaSecao(p, nome)];
+        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), listaCampos(daSecao),
+          poderes.length > 0 && listaPoderes(p, poderes), leiturasDaSecao(p, nome)];
       } });
   }
 
@@ -304,6 +308,138 @@ function montarSecoes(p, campos) {
       h('a', { href: `#arquivo/${Number(f.id)}` }, `nº ${f.id}`), ' · ', f.assunto || 'Sem assunto'))) });
   // O conteúdo +18 fica sempre por último.
   return [...secoes.filter(s => !s.adulto), ...secoes.filter(s => s.adulto)];
+}
+
+// ---------- Poderes ----------
+
+// **negrito** e _itálico_ dentro de uma linha (sempre como texto, nunca HTML).
+function emLinha(texto) {
+  return String(texto).split(/(\*\*[^*]+\*\*|(?<![\p{L}\d])_[^_]+_(?![\p{L}\d]))/u).map((parte, i) => {
+    if (i % 2 === 0) return parte;
+    return parte.startsWith('**') ? h('b', null, parte.slice(2, -2)) : h('i', null, parte.slice(1, -1));
+  });
+}
+
+// Marcação simples dos textos de poderes: "### " abre um subtítulo, linhas começando
+// com | formam uma tabela (a primeira é o cabeçalho) e uma linha em branco separa parágrafos.
+function textoMarcado(texto) {
+  const linhas = String(texto || '').split('\n').map(l => l.trim());
+  const especial = l => l.startsWith('### ') || l.startsWith('|');
+  const celulas = l => l.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  const saida = [];
+  let i = 0;
+  while (i < linhas.length) {
+    const linha = linhas[i];
+    if (!linha) { i++; continue; }
+    if (linha.startsWith('### ')) { saida.push(h('h5', { class: 'poder-titulo' }, linha.slice(4))); i++; continue; }
+    if (linha.startsWith('|')) {
+      const tabela = [];
+      while (i < linhas.length && linhas[i].startsWith('|')) tabela.push(celulas(linhas[i++]));
+      const [cabeca, ...resto] = tabela;
+      const corpo = resto.filter(r => !r.every(c => /^:?-{3,}:?$/.test(c)));
+      saida.push(h('div', { class: 'tabela-rolagem' }, h('table', { class: 'tabela' },
+        h('thead', null, h('tr', null, cabeca.map(c => h('th', null, emLinha(c))))),
+        h('tbody', null, corpo.map(r => h('tr', null, r.map(c => h('td', null, emLinha(c)))))))));
+      continue;
+    }
+    const partes = [];
+    while (i < linhas.length && linhas[i] && !especial(linhas[i])) partes.push(linhas[i++]);
+    saida.push(h('p', null, emLinha(partes.join(' '))));
+  }
+  return saida;
+}
+
+function listaPoderes(p, poderes) {
+  const ordenados = [...poderes].sort((a, b) => (a.obsidiana ?? 99) - (b.obsidiana ?? 99) || a.ordem - b.ordem);
+  const ir = id => document.getElementById(`poder-${id}`)?.scrollIntoView({ block: 'start', behavior: poucoMovimento.matches ? 'auto' : 'smooth' });
+  return [
+    h('nav', { class: 'poderes-sumario', 'aria-label': 'Ir para um poder' }, ordenados.map(x =>
+      h('button', { type: 'button', class: 'chip', onclick: () => ir(Number(x.id)) }, x.nome))),
+    [...agrupar(ordenados, 'obsidiana')].map(([n, lista]) => h('section', { class: 'obsidiana-grupo' },
+      h('h3', { class: 'grupo' }, n === 'Outros' ? 'Outros' : `Obsidiana ${n}`),
+      lista.map(x => h('article', { class: 'poder', id: `poder-${Number(x.id)}` },
+        h('h4', null, x.nome),
+        x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo),
+        textoMarcado(x.texto),
+        x.especial === 'vinculos' && painelVinculos(p),
+        fontes(x.fontes))))),
+  ];
+}
+
+// Filho dos sonhos: as categorias de vínculo e a lista (editável) de quem ele tem vínculo.
+function painelVinculos(p) {
+  const d = estado.d;
+  const api = estado.vinculos;
+  const caixa = h('div', { class: 'vinculos' });
+  const categorias = [...d.vinculo_categorias].sort((a, b) => a.ordem - b.ordem);
+  const categoria = id => categorias.find(c => Number(c.id) === Number(id));
+  const rotulo = c => `${c.emoji ? c.emoji + ' ' : ''}${c.nome}`;
+  const idLista = `nomes-vinculo-${p.id}`;
+
+  const desenhar = (mensagem = '') => {
+    const meus = d.vinculos.filter(v => Number(v.pessoa_id) === p.id);
+    const status = h('p', { class: 'contador', role: 'status' }, mensagem);
+    const executar = async (texto, acao, feito) => {
+      status.textContent = texto;
+      for (const el of caixa.querySelectorAll('input, select, button')) el.disabled = true;
+      try {
+        await acao();
+        d.vinculos = await api.carregar();
+        desenhar(feito);
+      } catch (erro) {
+        desenhar('Não deu certo: ' + erro.message);
+      }
+    };
+    const escolha = (atual, aoMudar, rotuloAcessivel) => h('select', { 'aria-label': rotuloAcessivel, disabled: !api, onchange: aoMudar },
+      h('option', { value: '' }, '— escolher —'),
+      categorias.map(c => h('option', { value: String(c.id), selected: Number(atual) === Number(c.id) }, rotulo(c))));
+    const qualCategoria = valor => (valor ? Number(valor) : null);
+
+    const linhas = meus.map(v => h('tr', null,
+      h('td', null, h('input', { type: 'text', value: v.nome, list: idLista, 'aria-label': 'Nome', disabled: !api, maxlength: 120,
+        onchange: e => {
+          const nome = e.target.value.trim();
+          if (!nome) { e.target.value = v.nome; return; }
+          executar('Salvando…', () => api.mudar(v.id, { nome }), 'Salvo.');
+        } })),
+      h('td', null, escolha(v.categoria_id, e =>
+        executar('Salvando…', () => api.mudar(v.id, { categoria_id: qualCategoria(e.target.value) }), 'Salvo.'), `Categoria de ${v.nome}`)),
+      h('td', { class: 'vinculo-beneficio' }, categoria(v.categoria_id)?.beneficio || '—'),
+      h('td', null, api && h('button', { type: 'button', class: 'discreto', 'aria-label': `Tirar ${v.nome} da lista`,
+        onclick: () => {
+          if (confirm(`Tirar ${v.nome} da lista de vínculos?`)) executar('Removendo…', () => api.remover(v.id), `${v.nome} saiu da lista.`);
+        } }, 'Remover'))));
+
+    const novoNome = h('input', { type: 'text', placeholder: 'Nome de alguém', list: idLista, 'aria-label': 'Nome da nova pessoa', maxlength: 120 });
+    const novaCategoria = escolha(null, null, 'Categoria da nova pessoa');
+    const adicionar = () => {
+      const nome = novoNome.value.trim();
+      if (!nome) { status.textContent = 'Escreva um nome primeiro.'; novoNome.focus(); return; }
+      executar('Adicionando…', () => api.adicionar(p.id, nome, qualCategoria(novaCategoria.value)), `${nome} entrou na lista.`);
+    };
+    novoNome.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); adicionar(); } });
+
+    caixa.replaceChildren(
+      h('h5', { class: 'poder-titulo' }, 'Categorias de vínculo'),
+      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'tabela' },
+        h('thead', null, h('tr', null, h('th', null, 'Categoria'), h('th', null, 'Benefício'), h('th', null, 'Ideia temática'), h('th', null, 'Quem'))),
+        h('tbody', null, categorias.map(c => {
+          const quem = meus.filter(v => Number(v.categoria_id) === Number(c.id)).map(v => v.nome);
+          return h('tr', null, h('td', { class: 'nowrap' }, rotulo(c)), h('td', null, c.beneficio), h('td', null, c.ideia || ''),
+            h('td', { class: quem.length ? 'vinculo-quem' : 'vazio' }, quem.length ? quem.join(', ') : '—'));
+        })))),
+      h('h5', { class: 'poder-titulo' }, 'Com quem ele tem vínculo'),
+      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'tabela vinculos-tabela' },
+        h('thead', null, h('tr', null, h('th', null, 'Pessoa'), h('th', null, 'Categoria'), h('th', null, 'Benefício'), h('th', null, h('span', { class: 'esconder' }, 'Ações')))),
+        h('tbody', null, linhas.length ? linhas : h('tr', null, h('td', { colspan: 4, class: 'vazio' }, 'Ninguém ainda.'))),
+        api && h('tfoot', null, h('tr', null,
+          h('td', null, novoNome), h('td', null, novaCategoria), h('td', { colspan: 2 },
+            h('button', { type: 'button', class: 'botao', onclick: adicionar }, 'Adicionar')))))),
+      h('datalist', { id: idLista }, d.pessoas.filter(x => x.id !== p.id).map(x => h('option', { value: x.nome }))),
+      api ? status : h('p', { class: 'contador' }, 'Para editar a lista, entre no site com o seu usuário.'));
+  };
+  desenhar();
+  return caixa;
 }
 
 function secaoFotos(p) {
@@ -551,11 +687,13 @@ let abas = [];
 export function desenharTudo(dados, raiz, opcoes = {}) {
   const d = {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
-    obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [], ...dados,
+    obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
+    poderes: [], vinculo_categorias: [], vinculos: [], ...dados,
   };
   estado.d = d;
   estado.raiz = raiz;
   estado.fotos = opcoes.fotos || null;
+  estado.vinculos = opcoes.vinculos || null;
   estado.mapaFotos = opcoes.mapaFotos || new Map();
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';

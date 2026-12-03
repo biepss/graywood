@@ -360,6 +360,55 @@ button.som:hover { opacity: 1; }
 .leituras a { text-decoration: none; }
 .leituras a:hover { text-decoration: underline; }
 .leituras .etiqueta { font-size: .65rem; }
+/* Poderes: um cartão por poder, agrupados pela Obsidiana de origem. */
+.poderes-sumario { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.poderes-sumario .chip { font-size: .8rem; padding: 4px 12px; }
+.obsidiana-grupo { margin-top: 22px; }
+.obsidiana-grupo > h3.grupo { margin-bottom: 12px; }
+.poder {
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio);
+  padding: 18px 22px; margin: 0 0 16px; scroll-margin-top: 80px;
+  box-shadow: inset 3px 0 0 rgba(201, 164, 106, .45);
+}
+.poder h4 { margin: 0; font-size: 1.2rem; font-weight: normal; color: var(--ouro); letter-spacing: .02em; }
+.poder-sub { margin: 4px 0 0; font-size: .82rem; font-style: italic; color: var(--suave); }
+.poder p { margin: 10px 0 0; line-height: 1.6; }
+.poder-titulo {
+  margin: 20px 0 4px; font-size: .78rem; font-weight: normal; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--ouro);
+}
+.tabela-rolagem { overflow-x: auto; margin: 12px 0 0; }
+.tabela { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tabela th {
+  text-align: left; font-weight: normal; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--suave); padding: 6px 10px; border-bottom: 1px solid var(--borda);
+}
+.tabela td { padding: 8px 10px; border-bottom: 1px solid rgba(52, 48, 58, .6); vertical-align: top; }
+.tabela tbody tr:last-child td { border-bottom: 0; }
+.tabela .nowrap { white-space: nowrap; }
+.tabela .vazio { color: var(--suave); }
+.vinculo-quem { color: var(--ouro); }
+.vinculos { margin-top: 8px; }
+.vinculos-tabela td { vertical-align: middle; }
+.vinculos-tabela input, .vinculos-tabela select { min-width: 150px; padding: 7px 10px; }
+.vinculos-tabela select {
+  width: 100%; font: inherit; color: inherit; border-radius: 10px;
+  border: 1px solid var(--borda); background: var(--cartao-2);
+}
+.vinculos-tabela option { background: #1e1c22; color: var(--texto); }
+.vinculos-tabela tfoot td { padding-top: 14px; border-top: 1px dashed var(--borda); }
+.vinculos-tabela tfoot .botao { padding: 7px 16px; }
+.vinculo-beneficio { color: var(--ouro); font-size: .88rem; }
+/* No celular, cada vínculo vira um bloco empilhado em vez de uma linha larga. */
+@media (max-width: 600px) {
+  .vinculos-tabela thead { display: none; }
+  .vinculos-tabela, .vinculos-tabela tbody, .vinculos-tabela tfoot, .vinculos-tabela tr, .vinculos-tabela td { display: block; width: 100%; }
+  .vinculos-tabela tr { padding: 10px 0; border-bottom: 1px solid rgba(52, 48, 58, .6); }
+  .vinculos-tabela td, .vinculos-tabela tfoot td { border: 0; padding: 4px 0; }
+  .vinculos-tabela input, .vinculos-tabela select { min-width: 0; width: 100%; }
+  .poder { padding: 16px; }
+}
+
 .conclusao.em-foco { outline: 2px solid var(--ouro); outline-offset: 4px; animation: foco-brilha 2.4s ease; }
 @keyframes foco-brilha { 0%, 40% { box-shadow: 0 0 0 8px rgba(201, 164, 106, .35), 0 8px 24px rgba(0, 0, 0, .35); } }
 @media (prefers-reduced-motion: reduce) { .explica-mais[open] > p, .conclusao.em-foco { animation: none; } }

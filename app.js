@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=5';
+import { desenharTudo } from './render.js?v=6';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -12,9 +12,30 @@ const CHAVE_PUBLICA = 'sb_publishable_-vRmHChd1NyE3JA3y8GOXg_uUUVpu-L';
 const TABELAS = {
   perfil: 'id', pessoas: 'id', relacoes: 'id', lugares: 'id', eventos: 'ordem',
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
+  poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id',
 };
 
 let banco;
+
+// ---------- Vínculos (Filho dos sonhos) ----------
+// A única tabela que o site altera. As regras do banco só deixam o dono ler e mudar.
+
+async function conferir(pedido) {
+  const { error } = await pedido;
+  if (error) throw error;
+}
+
+const vinculos = {
+  async carregar() {
+    const { data, error } = await banco.from('vinculos').select('*').order('id');
+    if (error) throw error;
+    return data;
+  },
+  adicionar: (pessoaId, nome, categoriaId) =>
+    conferir(banco.from('vinculos').insert({ pessoa_id: pessoaId, nome, categoria_id: categoriaId })),
+  mudar: (id, campos) => conferir(banco.from('vinculos').update(campos).eq('id', id)),
+  remover: id => conferir(banco.from('vinculos').delete().eq('id', id)),
+};
 
 // ---------- Fotos ----------
 // Balde privado "fotos", uma pasta por pessoa (pessoa-17/...). Só o dono lê e envia.
@@ -113,7 +134,7 @@ async function mostrar(sessao) {
     let mapaFotos = new Map();
     try { mapaFotos = await fotos.carregar(); } catch (erro) { console.warn('Fotos indisponíveis:', erro); }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);
