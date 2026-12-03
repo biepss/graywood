@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=3';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=4';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -44,8 +44,12 @@ function paragrafos(texto) {
   return String(texto || '').split(/\n\s*\n/).map(trecho => h('p', null, trecho));
 }
 
+// As fontes continuam guardadas no banco (coluna "fontes" de cada tabela), mas não
+// aparecem na tela: o usuário pediu para escondê-las. Troque para true para mostrar de novo.
+const MOSTRAR_FONTES = false;
+
 function fontes(ids) {
-  if (!ids || !ids.length) return null;
+  if (!MOSTRAR_FONTES || !ids || !ids.length) return null;
   return h('p', { class: 'fontes' }, 'Fontes: ',
     ids.map((id, i) => [i ? ', ' : '', h('a', { href: `#arquivo/${Number(id)}` }, `nº ${Number(id)}`)]));
 }
@@ -270,7 +274,7 @@ function montarSecoes(p, campos) {
 
   const ids = [...new Set([...(p.fontes || []), ...campos.flatMap(c => c.fontes || [])])].sort((a, b) => a - b);
   const textos = ids.map(id => d.fragmentos.find(f => Number(f.id) === Number(id))).filter(Boolean);
-  if (textos.length) secoes.push({ chave: 'textos', titulo: 'Textos de origem', descricao: 'Os registros do Arquivo', quantos: textos.length,
+  if (MOSTRAR_FONTES && textos.length) secoes.push({ chave: 'textos', titulo: 'Textos de origem', descricao: 'Os registros do Arquivo', quantos: textos.length,
     conteudo: () => h('ul', { class: 'textos-origem' }, textos.map(f => h('li', null,
       h('a', { href: `#arquivo/${Number(f.id)}` }, `nº ${f.id}`), ' · ', f.assunto || 'Sem assunto'))) });
   // O conteúdo +18 fica sempre por último.
@@ -534,17 +538,9 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     ['visao', nomeProtagonista], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
-  const contagem = {
-    pessoas: d.pessoas.filter(p => !ehProtagonista(p)).length,
-    lugares: d.lugares.length,
-    obsidianas: d.obsidianas.length,
-    arquivo: d.fragmentos.length,
-    duvidas: d.pendencias.filter(p => !p.resolvida).length,
-  };
-
+  // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
   const nav = h('nav', { class: 'abas', 'aria-label': 'Seções' }, abas.map(([id, rotulo], i) =>
-    h('a', { href: `#${id}`, 'data-aba': id, onclick: e => { if (!e.currentTarget.hasAttribute('aria-current')) tocarAba(i); } }, rotulo,
-      contagem[id] ? h('span', { class: 'contagem' }, String(contagem[id])) : null)));
+    h('a', { href: `#${id}`, 'data-aba': id, onclick: e => { if (!e.currentTarget.hasAttribute('aria-current')) tocarAba(i); } }, rotulo)));
   const botaoSom = h('button', { type: 'button', class: 'som', onclick: alternarSom }, '☾');
   marcarSom(botaoSom, somLigado());
 
