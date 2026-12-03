@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=8';
+import { desenharTudo } from './render.js?v=9';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -12,7 +12,7 @@ const CHAVE_PUBLICA = 'sb_publishable_-vRmHChd1NyE3JA3y8GOXg_uUUVpu-L';
 const TABELAS = {
   perfil: 'id', pessoas: 'id', relacoes: 'id', lugares: 'id', eventos: 'ordem',
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
-  poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem',
+  poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
 };
 
 let banco;

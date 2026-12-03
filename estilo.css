@@ -415,6 +415,54 @@ button.som:hover { opacity: 1; }
   .poder { padding: 16px; }
 }
 
+/* Núcleo: elipses que respiram, nomes que flutuam. */
+.nucleo-palco { margin: 6px auto 10px; max-width: 1100px; }
+.nucleo-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nucleo-svg .anel { transform-box: fill-box; transform-origin: center; animation: respirar var(--d) ease-in-out var(--a) infinite; }
+.anel-3 { animation-direction: reverse !important; }
+.anel-miolo { fill: url(#nucleo-miolo); }
+.anel-fio { fill: none; stroke: url(#nucleo-fio); stroke-width: 2.4; opacity: .75; filter: url(#nucleo-brilho); }
+.anel-poeira {
+  fill: none; stroke: #efe2c4; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 34; opacity: .35;
+  animation: deriva calc(var(--d) * 4) linear infinite;
+}
+.anel-2 .anel-poeira { animation-direction: reverse; }
+@keyframes respirar {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.022, 1.012) rotate(.7deg); }
+}
+@keyframes deriva { to { stroke-dashoffset: -700; } }
+.laco { animation: flutuar 16s ease-in-out -4s infinite; --fx: 6px; --fy: 10px; }
+.laco-oval { fill: rgba(157, 134, 224, .06); stroke: url(#nucleo-fio); stroke-width: 2; opacity: .8; }
+.nome-nucleo { cursor: pointer; outline: none; }
+.nome-nucleo .flutua { animation: flutuar var(--d) ease-in-out var(--a) infinite; }
+.nome-nucleo text {
+  font-size: 36px; fill: #ece5d8; letter-spacing: .04em;
+  paint-order: stroke; stroke: rgba(20, 19, 23, .75); stroke-width: 7px; stroke-linejoin: round;
+  transition: fill .5s, opacity .5s;
+  animation: surgir 1.4s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: calc(var(--i) * 60ms);
+}
+.nome-nucleo.circulo-1 text { font-size: 40px; }
+.nome-nucleo.circulo-3 text { fill: #cfc7d8; }
+.nome-nucleo:hover text, .nome-nucleo:focus-visible text { fill: var(--ouro); filter: url(#nucleo-brilho); }
+.nucleo-svg:has(.nome-nucleo:hover) .nome-nucleo:not(:hover) text { opacity: .45; }
+@keyframes flutuar {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(var(--fx), calc(var(--fy) * -1)); }
+  50% { transform: translate(calc(var(--fx) * -.6), calc(var(--fy) * -1.5)); }
+  75% { transform: translate(calc(var(--fx) * -1), calc(var(--fy) * -.4)); }
+}
+@keyframes surgir { from { opacity: 0; filter: blur(10px); } }
+.nucleo-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; margin-top: 8px; }
+.nucleo-lista .chips a { text-decoration: none; }
+@media (max-width: 700px) {
+  .nome-nucleo text { font-size: 50px; stroke-width: 9px; }
+  .nome-nucleo.circulo-1 text { font-size: 54px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nucleo-svg *, .nucleo-svg .anel, .nome-nucleo text { animation: none !important; }
+}
+
 /* Objetivos: árvore com fios, como o diagrama. */
 .objetivos { max-width: 860px; }
 .objetivos ul { list-style: none; margin: 0; padding: 0; }

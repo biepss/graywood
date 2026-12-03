@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=8';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=9';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -659,6 +659,92 @@ function painelArquivo(d) {
   return secao;
 }
 
+// ---------- Núcleo ----------
+
+// A nova família de Vesper, desenhada como no diagrama do usuário (1920 x 1080):
+// três elipses que respiram devagar e nomes que flutuam. Clicar num nome abre a ficha.
+const SVG = 'http://www.w3.org/2000/svg';
+function s(tag, atributos, ...filhos) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [nome, valor] of Object.entries(atributos || {})) {
+    if (valor == null || valor === false) continue;
+    if (nome.startsWith('on')) el.addEventListener(nome.slice(2), valor);
+    else el.setAttribute(nome, valor);
+  }
+  for (const filho of filhos.flat(Infinity)) {
+    if (filho == null || filho === false) continue;
+    el.append(filho instanceof Node ? filho : String(filho));
+  }
+  return el;
+}
+
+// Elipses do desenho original, de fora para dentro.
+const ANEIS_NUCLEO = [
+  { circulo: 3, cx: 960, cy: 540, rx: 792, ry: 509, d: 26 },
+  { circulo: 2, cx: 978, cy: 540, rx: 630, ry: 398, d: 19 },
+  { circulo: 1, cx: 978, cy: 540, rx: 442, ry: 306, d: 14 },
+];
+const NOMES_CIRCULO = { 1: 'Círculo de dentro', 2: 'Círculo do meio', 3: 'Círculo de fora' };
+
+// Número pseudoaleatório fixo por índice, para cada nome ter um ritmo próprio sem mudar a cada visita.
+const acaso = i => { const x = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return x - Math.floor(x); };
+
+function painelNucleo(d) {
+  const membros = d.nucleo
+    .map(n => ({ ...n, pessoa: d.pessoas.find(p => p.id === Number(n.pessoa_id)) }))
+    .filter(n => n.pessoa);
+  if (!membros.length) return painel('nucleo', 'Núcleo', 'O Núcleo ainda está vazio.');
+
+  const nome = (n, i) => {
+    const estilo = `--fx:${(6 + acaso(i) * 10).toFixed(1)}px;--fy:${(8 + acaso(i + 40) * 12).toFixed(1)}px;` +
+      `--d:${(7 + acaso(i + 80) * 6).toFixed(1)}s;--a:-${(acaso(i + 120) * 9).toFixed(1)}s;--i:${i}`;
+    return s('a', { href: `#pessoa/${Number(n.pessoa.id)}`, class: `nome-nucleo circulo-${n.circulo}`,
+      'aria-label': `${n.pessoa.nome}, ${NOMES_CIRCULO[n.circulo].toLowerCase()}`,
+      onclick: e => entrarNoSonho(e, n.circulo) },
+      s('g', { class: 'flutua', style: estilo },
+        s('text', { x: n.x, y: n.y, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, n.rotulo)));
+  };
+
+  // Ovais pequenos que juntam pessoas (no desenho: Evelyn e Nerval). Eles flutuam junto com os nomes.
+  const lacos = [...agrupar(membros.filter(n => n.laco), 'laco')].map(([, grupo]) => {
+    const xs = grupo.map(n => n.x), ys = grupo.map(n => n.y);
+    const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    return s('g', { class: 'laco' },
+      s('ellipse', { class: 'laco-oval', cx, cy, rx: 88, ry: (Math.max(...ys) - Math.min(...ys)) / 2 + 44 }),
+      grupo.map(n => nome(n, membros.indexOf(n))));
+  });
+
+  const desenho = s('svg', { class: 'nucleo-svg', viewBox: '140 10 1640 1060', role: 'group', 'aria-label': 'O Núcleo, em três círculos' },
+    s('defs', null,
+      s('linearGradient', { id: 'nucleo-fio', x1: '0', y1: '0', x2: '1', y2: '1' },
+        s('stop', { offset: '0', 'stop-color': '#c9a46a' }),
+        s('stop', { offset: '.5', 'stop-color': '#9d86e0' }),
+        s('stop', { offset: '1', 'stop-color': '#c9a46a' })),
+      s('radialGradient', { id: 'nucleo-miolo' },
+        s('stop', { offset: '0', 'stop-color': 'rgba(157,134,224,.16)' }),
+        s('stop', { offset: '1', 'stop-color': 'rgba(157,134,224,0)' })),
+      s('filter', { id: 'nucleo-brilho', x: '-20%', y: '-20%', width: '140%', height: '140%' },
+        s('feGaussianBlur', { stdDeviation: '5', result: 'borrao' }),
+        s('feMerge', null, s('feMergeNode', { in: 'borrao' }), s('feMergeNode', { in: 'SourceGraphic' })))),
+    ANEIS_NUCLEO.map(a => s('g', { class: `anel anel-${a.circulo}`, style: `--d:${a.d}s;--a:-${a.circulo * 3}s` },
+      a.circulo === 1 && s('ellipse', { class: 'anel-miolo', cx: a.cx, cy: a.cy, rx: a.rx, ry: a.ry }),
+      s('ellipse', { class: 'anel-fio', cx: a.cx, cy: a.cy, rx: a.rx, ry: a.ry }),
+      s('ellipse', { class: 'anel-poeira', cx: a.cx, cy: a.cy, rx: a.rx, ry: a.ry }))),
+    lacos,
+    membros.filter(n => !n.laco).map(n => nome(n, membros.indexOf(n))));
+
+  const lista = h('div', { class: 'nucleo-lista' }, [1, 2, 3].map(c => {
+    const deste = membros.filter(n => n.circulo === c);
+    return deste.length > 0 && h('div', null,
+      h('h3', { class: 'grupo' }, NOMES_CIRCULO[c]),
+      h('ul', { class: 'chips' }, deste.map(n => h('li', null, h('a', { href: `#pessoa/${Number(n.pessoa.id)}` }, n.pessoa.nome)))));
+  }));
+
+  return painel('nucleo', 'Núcleo', 'A nova família de Vesper. Clique num nome para abrir a ficha.',
+    h('div', { class: 'nucleo-palco' }, desenho), lista);
+}
+
 // ---------- Objetivos ----------
 
 // Cores dos objetivos. O significado do laranja e do roxo veio do usuário (Dúvidas, id 32);
@@ -839,7 +925,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   const d = {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
-    poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], ...dados,
+    poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [], ...dados,
   };
   estado.d = d;
   estado.raiz = raiz;
@@ -850,7 +936,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
+    ['visao', nomeProtagonista], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -860,7 +946,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   marcarSom(botaoSom, somLigado());
 
   const ficha = h('section', { id: 'painel-ficha', class: 'painel ficha', hidden: true });
-  raiz.replaceChildren(nav, botaoSom, ficha, painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
+  raiz.replaceChildren(nav, botaoSom, ficha, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d));
 
   if (!ouvindo) {
