@@ -5,153 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Graywood</title>
-<style>
-body{margin:0;background:#17161a;color:#d9d6d0;font:16px/1.6 Georgia,serif}
-main{max-width:820px;margin:auto;padding:32px 20px}
-h1{font-size:2.4rem;margin:0 0 20px;letter-spacing:.08em;text-transform:uppercase}
-input,button{font:inherit;color:inherit;border-radius:8px;border:1px solid #4a4750;padding:10px 14px;background:#222026}
-input{box-sizing:border-box;width:100%}
-button{cursor:pointer}
-button:disabled{opacity:.5;cursor:wait}
-form{max-width:340px;display:grid;gap:12px}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-nav button{border-radius:20px;background:none}
-nav button.on{background:#b0413e;border-color:#b0413e;color:#fff}
-#sair{margin-left:auto}
-details,.card{background:#222026;border:1px solid #322f37;border-radius:10px;padding:14px 16px;margin-top:12px}
-summary{cursor:pointer;color:#c9a46a}
-.texto{white-space:pre-wrap;overflow-wrap:anywhere}
-.nota{color:#8f8b93;font-size:.9rem;border-top:1px solid #322f37;padding-top:8px}
-#aviso{color:#e08a86;min-height:1.6em}
-[hidden]{display:none!important}
-</style>
+<link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<header class="topo">
+  <a class="marca" href="#visao">Graywood</a>
+  <button id="sair" class="discreto" hidden>Sair</button>
+</header>
+
 <main>
-<h1>Graywood</h1>
-<p id="aviso" role="status">Carregando…</p>
-<noscript><p>Este site precisa de JavaScript.</p></noscript>
+  <p id="aviso" role="status">Carregando…</p>
+  <noscript><p>Este site precisa de JavaScript.</p></noscript>
 
-<!-- Os campos não têm "name" de propósito: se o script falhar, a senha nunca vai parar no endereço da página. -->
-<form id="login" method="post" hidden>
-<input id="email" type="email" placeholder="E-mail" autocomplete="username" required>
-<input id="senha" type="password" placeholder="Senha" autocomplete="current-password" required>
-<button id="entrar">Entrar</button>
-</form>
+  <!-- Os campos não têm "name" de propósito: se o script falhar, a senha nunca vai parar no endereço da página. -->
+  <form id="login" method="post" hidden>
+    <h1>Entrar</h1>
+    <input id="email" type="email" placeholder="E-mail" autocomplete="username" required>
+    <input id="senha" type="password" placeholder="Senha" autocomplete="current-password" required>
+    <button id="entrar">Entrar</button>
+  </form>
 
-<div id="app" hidden>
-<nav>
-<button data-aba="personagem" class="on">Personagem</button>
-<button data-aba="obsidianas">Obsidianas</button>
-<button data-aba="regras">Regras</button>
-<button data-aba="nomes">Nomes citados</button>
-<button id="sair">Sair</button>
-</nav>
-<input id="busca" type="search" placeholder="Procurar nos textos">
-<div id="lista"></div>
-</div>
+  <div id="app" hidden></div>
 </main>
 
-<script type="module">
-const $ = id => document.getElementById(id);
-const avisar = texto => { $('aviso').textContent = texto; };
-
-// Endereço e chave "publicável" do Supabase. Podem ficar no código:
-// quem protege os dados são as regras de acesso do banco.
-const URL_BANCO = 'https://euypylimyxmpjwoxtpdh.supabase.co';
-const CHAVE_PUBLICA = 'sb_publishable_-vRmHChd1NyE3JA3y8GOXg_uUUVpu-L';
-
-let banco, fragmentos = [], aba = 'personagem';
-
-function criar(tag, texto, classe) {
-  const el = document.createElement(tag);
-  if (texto) el.textContent = texto;
-  if (classe) el.className = classe;
-  return el;
-}
-
-function abaDe(f) {
-  const assunto = f.assunto || '';
-  if (assunto.startsWith('Texto de obsidiana')) return 'obsidianas';
-  if (assunto.startsWith('Regras do servidor') || assunto.startsWith('Sistema de obsidianas')) return 'regras';
-  return 'personagem';
-}
-
-function cartao(f) {
-  const el = criar('details');
-  el.append(criar('summary', f.assunto || 'Sem assunto'), criar('p', f.conteudo, 'texto'));
-  if (f.observacoes) el.append(criar('p', 'Nota: ' + f.observacoes, 'nota'));
-  return el;
-}
-
-function desenhar() {
-  const termo = $('busca').value.trim().toLowerCase();
-  const lista = $('lista');
-  lista.replaceChildren();
-  if (aba === 'nomes') {
-    const nomes = new Map();
-    for (const f of fragmentos)
-      for (const nome of f.mencionados || []) nomes.set(nome, [...(nomes.get(nome) || []), f.assunto]);
-    for (const [nome, assuntos] of [...nomes].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))) {
-      if (!nome.toLowerCase().includes(termo)) continue;
-      const el = criar('div', '', 'card');
-      el.append(criar('strong', nome), criar('div', assuntos.join(' · '), 'nota'));
-      lista.append(el);
-    }
-  } else {
-    lista.append(...fragmentos
-      .filter(f => abaDe(f) === aba)
-      .filter(f => (f.assunto + ' ' + f.conteudo).toLowerCase().includes(termo))
-      .map(cartao));
-  }
-  if (!lista.children.length) lista.append(criar('p', 'Nada por aqui.'));
-}
-
-async function mostrar(sessao) {
-  $('login').hidden = !!sessao;
-  $('app').hidden = true;
-  fragmentos = [];
-  $('lista').replaceChildren();
-  if (!sessao) return avisar('');
-  avisar('Buscando…');
-  const { data, error } = await banco.from('fragmentos').select('*').order('id');
-  if (error) avisar('Não consegui buscar os dados: ' + error.message);
-  else if (!data.length) avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
-  else avisar('');
-  fragmentos = data || [];
-  $('app').hidden = false;
-  desenhar();
-}
-
-try {
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  banco = createClient(URL_BANCO, CHAVE_PUBLICA);
-
-  $('login').addEventListener('submit', async evento => {
-    evento.preventDefault();
-    $('entrar').disabled = true;
-    avisar('Entrando…');
-    const { data, error } = await banco.auth.signInWithPassword({ email: $('email').value, password: $('senha').value });
-    $('entrar').disabled = false;
-    if (error) return avisar('Não deu para entrar. Confira o e-mail e a senha.');
-    $('senha').value = '';
-    mostrar(data.session);
-  });
-
-  $('sair').addEventListener('click', async () => { await banco.auth.signOut(); mostrar(null); });
-  $('busca').addEventListener('input', desenhar);
-  document.querySelectorAll('[data-aba]').forEach(botao => botao.addEventListener('click', () => {
-    aba = botao.dataset.aba;
-    document.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('on', b === botao));
-    desenhar();
-  }));
-
-  const { data } = await banco.auth.getSession();
-  await mostrar(data.session);
-} catch (erro) {
-  avisar('O site não carregou. Verifique a internet e atualize a página.');
-  console.error(erro);
-}
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
