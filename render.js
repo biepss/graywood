@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=7';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=8';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -12,6 +12,7 @@ const CATEGORIAS = {
   regras: 'Regras do servidor',
   poderes: 'Poderes',
   objetivos: 'Objetivos',
+  respostas: 'Respostas às dúvidas',
 };
 
 // Seções da ficha, na ordem em que aparecem. A primeira coluna é o nome da seção no banco.
@@ -608,7 +609,7 @@ function cartaoObsidiana(o) {
 
 function painelObsidianas(d) {
   return painel('obsidianas', 'Obsidianas',
-    'Três Fragmentos levam a uma Lapidação; só o próprio personagem vê a forma deles. A ordem abaixo é a de envio e ainda precisa ser confirmada.',
+    'Três Fragmentos levam a uma Lapidação; só o próprio personagem vê a forma deles. A Lapidação acontece no RP, em corpo, mente e alma; os textos trazem em metáforas os aspectos psicológicos de Vesper. A ordem abaixo é a de envio.',
     h('div', { class: 'grade' }, d.obsidianas.map(cartaoObsidiana)));
 }
 
@@ -660,8 +661,20 @@ function painelArquivo(d) {
 
 // ---------- Objetivos ----------
 
+// Cores dos objetivos. O significado do laranja e do roxo veio do usuário (Dúvidas, id 32);
+// as outras ficam livres. Os nomes precisam bater com a regra "objetivos_cor_check" do banco.
+const CORES_OBJETIVO = [
+  ['laranja', 'Laranja', 'mais rápido'],
+  ['roxo', 'Roxo', 'leva mais tempo'],
+  ['verde', 'Verde', ''],
+  ['azul', 'Azul', ''],
+  ['vermelho', 'Vermelho', ''],
+  ['rosa', 'Rosa', ''],
+  ['cinza', 'Cinza', ''],
+];
+
 // Árvore de objetivos (tabela objetivos, pai_id). O dono escreve direto no site:
-// clicar num objetivo abre o editor com título, anotações, sub-objetivos e ordem.
+// clicar num objetivo abre o editor com título, anotações, cor, sub-objetivos e ordem.
 function painelObjetivos(d) {
   const api = estado.objetivos;
   const arvore = h('div', { class: 'objetivos' });
@@ -715,15 +728,25 @@ function painelObjetivos(d) {
     const titulo = h('input', { type: 'text', value: o.titulo, maxlength: 300, 'aria-label': 'Objetivo' });
     const notas = h('textarea', { rows: 4, maxlength: 20000, placeholder: 'Anotações, ideias, próximos passos…', 'aria-label': 'Anotações' });
     notas.value = o.notas || '';
+    let cor = o.cor || null;
+    const amostras = h('div', { class: 'cores', role: 'radiogroup', 'aria-label': 'Cor' },
+      [[null, 'Sem cor', ''], ...CORES_OBJETIVO].map(([valor, nome, sentido]) => h('button', {
+        type: 'button', role: 'radio', class: `cor-amostra${valor ? ' cor-' + valor : ' sem-cor'}`,
+        'aria-checked': String(cor === valor), title: sentido ? `${nome}: ${sentido}` : nome, 'aria-label': sentido ? `${nome}, ${sentido}` : nome,
+        onclick: e => {
+          cor = valor;
+          for (const b of amostras.children) b.setAttribute('aria-checked', String(b === e.currentTarget));
+        } })));
     const salvar = () => {
       const novo = titulo.value.trim();
       if (!novo) { status.textContent = 'O objetivo precisa de um título.'; titulo.focus(); return; }
-      executar('Salvando…', () => api.mudar(o.id, { titulo: novo, notas: notas.value.trim() || null }), 'Salvo.', null);
+      executar('Salvando…', () => api.mudar(o.id, { titulo: novo, notas: notas.value.trim() || null, cor }), 'Salvo.', null);
     };
     const quantos = descendentes(Number(o.id)).length;
     return h('div', { class: 'objetivo-editor' },
       h('label', null, h('span', null, 'Objetivo'), titulo),
       h('label', null, h('span', null, 'Anotações'), notas),
+      h('div', { class: 'cores-campo' }, h('span', null, 'Cor'), amostras),
       h('div', { class: 'objetivo-acoes' },
         h('button', { type: 'button', class: 'botao', onclick: salvar }, 'Salvar'),
         h('button', { type: 'button', class: 'discreto', onclick: () => { aberto = null; desenhar(); } }, 'Fechar'),
@@ -759,8 +782,12 @@ function painelObjetivos(d) {
     const raizes = filhos(null);
     const feitos = d.objetivos.filter(o => o.concluido).length;
     status.textContent = mensagem;
+    const legenda = CORES_OBJETIVO.filter(([, , sentido]) => sentido);
     arvore.replaceChildren(
-      h('p', { class: 'contador' }, `${feitos} de ${d.objetivos.length} concluídos`),
+      h('div', { class: 'objetivos-topo' },
+        h('p', { class: 'contador' }, `${feitos} de ${d.objetivos.length} concluídos`),
+        h('ul', { class: 'cores-legenda', 'aria-label': 'O que as cores querem dizer' }, legenda.map(([valor, nome, sentido]) =>
+          h('li', null, h('span', { class: `cor-ponto cor-${valor}`, 'aria-hidden': 'true' }), `${nome}: ${sentido}`)))),
       raizes.length ? h('ul', { class: 'objetivos-raiz' }, raizes.map(item)) : h('p', { class: 'intro' }, 'Nenhum objetivo ainda.'),
       api && campoNovo(null, 'Novo objetivo'),
       api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'));
@@ -769,7 +796,7 @@ function painelObjetivos(d) {
   desenhar();
 
   return painel('objetivos', 'Objetivos',
-    'O que Vesper quer alcançar. Clique num objetivo para escrever nele, criar sub-objetivos ou mudar a ordem; marque a caixinha quando estiver feito.',
+    'O que Vesper quer alcançar. Clique num objetivo para escrever nele, mudar a cor, criar sub-objetivos ou mudar a ordem; marque a caixinha quando estiver feito.',
     arvore);
 }
 
@@ -777,12 +804,20 @@ function painelObjetivos(d) {
 
 function painelDuvidas(d) {
   const abertas = d.pendencias.filter(p => !p.resolvida);
+  const respondidas = d.pendencias.filter(p => p.resolvida && p.resposta).reverse();
   return painel('duvidas', 'Dúvidas em aberto',
     'Perguntas e contradições que apareceram nos textos. Responda quando quiser, sem pressa.',
-    h('ol', { class: 'duvidas' }, abertas.map(p => h('li', null,
+    // O número de cada dúvida é o id dela, para não mudar quando outras forem respondidas.
+    h('ol', { class: 'duvidas' }, abertas.map(p => h('li', { value: Number(p.id) },
       h('strong', null, p.pergunta),
       p.contexto && h('p', null, p.contexto),
-      fontes(p.fontes)))));
+      p.resposta && h('p', { class: 'duvida-resposta' }, h('b', null, 'Você disse: '), p.resposta),
+      fontes(p.fontes)))),
+    respondidas.length > 0 && h('details', { class: 'respondidas' },
+      h('summary', null, `Já respondidas (${respondidas.length})`),
+      h('ul', { class: 'duvidas' }, respondidas.map(p => h('li', null,
+        h('strong', null, p.pergunta),
+        h('p', { class: 'duvida-resposta' }, p.resposta))))));
 }
 
 function painelConclusoes(d) {
