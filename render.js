@@ -16,6 +16,7 @@ const CATEGORIAS = {
   perfil: 'Perfil',
   historia: 'Histórias',
   obsidiana: 'Textos de obsidiana',
+  nucleo: 'Fichas do núcleo',
   linha_do_tempo: 'Linha do tempo',
   regras: 'Regras do servidor',
 };
@@ -128,7 +129,9 @@ function painelPessoas(d) {
   const porId = new Map(d.pessoas.map(p => [p.id, p]));
   const visiveis = d.pessoas.filter(p => p.grupo !== 'Protagonista');
   const grupos = [];
-  for (const [grupo, pessoas] of agrupar(visiveis, 'grupo')) {
+  // O núcleo de Vesper vem primeiro; os outros grupos seguem a ordem do banco.
+  const ordenados = [...agrupar(visiveis, 'grupo')].sort(([a], [b]) => (b === 'O núcleo') - (a === 'O núcleo'));
+  for (const [grupo, pessoas] of ordenados) {
     grupos.push(h('h3', { class: 'grupo' }, grupo));
     grupos.push(h('div', { class: 'grade' }, pessoas.map(p => {
       const relacoes = d.relacoes.filter(r => r.origem_id === p.id || r.destino_id === p.id);
