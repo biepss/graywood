@@ -1,7 +1,8 @@
 :root {
   --fundo: #141317;
-  --cartao: #1e1c22;
-  --cartao-2: #26232b;
+  /* Cartões translúcidos: o fundo de sonho aparece de leve atrás deles. */
+  --cartao: rgba(30, 28, 34, .68);
+  --cartao-2: rgba(42, 38, 48, .72);
   --borda: #34303a;
   --texto: #ddd9d2;
   --suave: #9a95a0;
@@ -52,10 +53,11 @@ button:disabled { opacity: .5; cursor: wait; }
 
 /* Abas */
 .abas {
-  position: sticky; top: 0; z-index: 5;
+  position: sticky; top: 8px; z-index: 5;
   display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
-  padding: 12px 0; margin-bottom: 8px;
-  background: linear-gradient(var(--fundo) 80%, transparent);
+  padding: 6px; margin: 4px 0 10px; border-radius: 999px;
+  background: rgba(20, 19, 23, .55); border: 1px solid rgba(255, 255, 255, .06);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
 .abas::-webkit-scrollbar { display: none; }
 .abas a {
@@ -299,8 +301,8 @@ button.som:hover { opacity: 1; }
 .fundo-sonho { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; view-transition-name: fundo-sonho; }
 .fundo-sonho canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .nevoa { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; will-change: transform; }
-.nevoa-1 { top: -28vmax; left: -22vmax; background: radial-gradient(circle, rgba(110, 80, 170, .2), transparent 62%); animation: deriva-1 80s ease-in-out infinite alternate; }
-.nevoa-2 { bottom: -32vmax; right: -26vmax; background: radial-gradient(circle, rgba(150, 45, 62, .15), transparent 62%); animation: deriva-2 100s ease-in-out infinite alternate; }
+.nevoa-1 { top: -28vmax; left: -22vmax; background: radial-gradient(circle, rgba(110, 80, 170, .26), transparent 62%); animation: deriva-1 80s ease-in-out infinite alternate; }
+.nevoa-2 { bottom: -32vmax; right: -26vmax; background: radial-gradient(circle, rgba(150, 45, 62, .2), transparent 62%); animation: deriva-2 100s ease-in-out infinite alternate; }
 .nevoa-3 { top: 28%; left: 30%; width: 52vmax; height: 52vmax; background: radial-gradient(circle, rgba(201, 164, 106, .07), transparent 60%); animation: deriva-3 130s ease-in-out infinite alternate; }
 @keyframes deriva-1 { to { transform: translate(18vw, 22vh) scale(1.18); } }
 @keyframes deriva-2 { to { transform: translate(-22vw, -16vh) scale(1.12); } }
@@ -315,7 +317,7 @@ button.som:hover { opacity: 1; }
   .ficha-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cabeca" "trilho" "corpo"; }
   .trilho {
     top: 56px; margin: 0 -20px 16px; padding: 8px 20px 12px; overflow-x: auto; scrollbar-width: none;
-    background: linear-gradient(rgba(20, 19, 23, .94) 72%, transparent);
+    background: rgba(20, 19, 23, .6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   }
   .trilho::-webkit-scrollbar { display: none; }
   .trilho::before, .orbe { display: none; }

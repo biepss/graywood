@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Graywood</title>
-<link rel="stylesheet" href="estilo.css">
+<!-- O "?v=" força o navegador a buscar a versão nova a cada publicação (o GitHub deixa os arquivos
+     guardados por 10 minutos). Ao publicar, aumente o número aqui, em app.js e em render.js. -->
+<link rel="stylesheet" href="estilo.css?v=3">
 </head>
 <body>
 <header class="topo">
@@ -28,7 +30,7 @@
   <div id="app" hidden></div>
 </main>
 
-<script type="module" src="fundo.js"></script>
-<script type="module" src="app.js"></script>
+<script type="module" src="fundo.js?v=3"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
