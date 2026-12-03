@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=9';
+import { desenharTudo } from './render.js?v=10';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -43,6 +43,8 @@ const objetivos = editavel('objetivos');
 // Balde privado "fotos", uma pasta por pessoa (pessoa-17/...). Só o dono lê e envia.
 // Nomes: "<tipo>-<hora>-<nome original>", com tipo 1 para fotos comuns e 0 para a foto
 // de perfil escolhida (a mais recente vale). O nome original liga a foto à tabela fotos_legendas.
+// Numa ficha com vários nomes (Penélope / Calypso / Kali), o nome original ganha na frente
+// de quem é a foto: "1-<hora>-kali--<nome original>".
 
 const BALDE = 'fotos';
 const LADO_MAXIMO = 1600;
@@ -96,8 +98,18 @@ const fotos = {
     }
     return mapa;
   },
-  async enviar(pessoaId, arquivo) {
-    await guardar(pessoaId, await reduzir(arquivo), '1', limparNome(arquivo.name));
+  async enviar(pessoaId, arquivo, quem) {
+    const nome = limparNome(arquivo.name);
+    await guardar(pessoaId, await reduzir(arquivo), '1', quem ? `${quem}--${nome}` : nome);
+  },
+  // Troca de quem é a foto (regrava com o nome novo, como em tornarCapa).
+  async marcar(pessoaId, caminho, quem) {
+    const atual = lerNome(caminho.split('/').pop());
+    const nome = atual.base.replace(/^[a-z0-9]+--/, '');
+    const { data: blob, error } = await banco.storage.from(BALDE).download(caminho);
+    if (error) throw error;
+    await guardar(pessoaId, blob, atual.perfil ? '0' : '1', quem ? `${quem}--${nome}` : nome);
+    await fotos.apagar(caminho);
   },
   // Para virar foto de perfil, a foto é regravada com o tipo 0 (o armazenamento não renomeia).
   async tornarCapa(pessoaId, caminho) {

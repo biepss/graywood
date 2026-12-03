@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=9';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=10';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -78,16 +78,24 @@ function painel(id, titulo, introducao, ...conteudo) {
 const protagonista = () => estado.d.pessoas.find(p => p.grupo === 'Protagonista') || estado.d.pessoas[0];
 const ehProtagonista = p => p && p.id === protagonista()?.id;
 const linkPessoa = p => (ehProtagonista(p) ? '#visao' : `#pessoa/${p.id}`);
-const iniciais = nome => String(nome).replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase();
+const iniciais = nome => String(nome).replace(/\(.*?\)/g, '').trim().split(/[\s/]+/).filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase();
 // Nomes pelos quais a pessoa aparece nos textos: o primeiro nome (sem títulos como "Mestre")
 // e o que estiver entre parênteses. "Maria (Daphne)" vira Maria e Daphne.
+// Uma ficha com vários nomes separados por "/" conta cada um: "Penélope / Calypso / Kali".
 const TITULOS = new Set(['mestre', 'seu', 'dona', 'senhor', 'senhora', 'sir', 'lady', 'lorde']);
-const nomesDe = p => {
-  const nome = String(p.nome);
-  const fora = nome.replace(/\(.*?\)/g, ' ').split(/[^\p{L}]+/u).filter(Boolean);
+const nomesDe = p => String(p.nome).split('/').flatMap(parte => {
+  const fora = parte.replace(/\(.*?\)/g, ' ').split(/[^\p{L}]+/u).filter(Boolean);
   const primeiro = fora.find(s => !TITULOS.has(s.toLowerCase()));
-  const dentro = [...nome.matchAll(/\(([^)]*)\)/g)].flatMap(m => m[1].split(/[^\p{L}]+/u));
-  return [primeiro, ...dentro].filter(s => s && s.length > 3);
+  const dentro = [...parte.matchAll(/\(([^)]*)\)/g)].flatMap(m => m[1].split(/[^\p{L}]+/u));
+  return [primeiro, ...dentro];
+}).filter(s => s && s.length > 3);
+
+// As partes de uma ficha com vários nomes, cada uma com uma chave simples para as fotos
+// ("Penélope" vira "penelope"). Ficha de um nome só não tem partes.
+const chaveDe = nome => String(nome).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const partesDe = p => {
+  const nomes = String(p.nome).split('/').map(s => s.trim()).filter(Boolean);
+  return nomes.length > 1 ? nomes.map(nome => ({ nome, chave: chaveDe(nome) })) : [];
 };
 
 // ---------- Fotos ----------
@@ -97,8 +105,9 @@ const nomesDe = p => {
 function fotosDe(p) {
   const legendas = new Map(estado.d.fotos_legendas.filter(l => l.pessoa_id === p.id).map(l => [l.arquivo, l]));
   const lista = (estado.mapaFotos.get(p.id) || []).map(f => {
-    const l = legendas.get(f.base) || {};
-    return { ...f, legenda: l.legenda || '', secao: l.secao || null, ordem: l.ordem ?? 9999, perfilPadrao: !!l.perfil };
+    const marca = /^([a-z0-9]+)--(.*)$/.exec(f.base || '');
+    const l = legendas.get(f.base) || (marca && legendas.get(marca[2])) || {};
+    return { ...f, quem: marca ? marca[1] : null, legenda: l.legenda || '', secao: l.secao || null, ordem: l.ordem ?? 9999, perfilPadrao: !!l.perfil };
   });
   const escolhida = lista.filter(f => f.perfil).sort((a, b) => b.tempo - a.tempo)[0]
     || lista.find(f => f.perfilPadrao);
@@ -444,8 +453,16 @@ function painelVinculos(p) {
   return caixa;
 }
 
+// Numa ficha com vários nomes, a galeria tem uma subaba para cada um (e "Todas").
+const filtroFotos = new Map();
+
 function secaoFotos(p) {
-  const lista = fotosDe(p);
+  const todas = fotosDe(p);
+  const capa = todas[0];
+  const partes = partesDe(p);
+  const filtro = partes.some(x => x.chave === filtroFotos.get(p.id)) ? filtroFotos.get(p.id) : '';
+  const parte = partes.find(x => x.chave === filtro);
+  const lista = filtro ? todas.filter(f => f.quem === filtro) : todas;
   const aviso = h('p', { class: 'contador', role: 'status' });
   if (!estado.fotos) return h('p', { class: 'intro' }, 'As fotos não estão disponíveis aqui.');
 
@@ -455,27 +472,42 @@ function secaoFotos(p) {
     if (arquivos.length) executarFoto(aviso, `Enviando ${arquivos.length} foto(s)…`, async () => {
       for (const [n, arquivo] of arquivos.entries()) {
         aviso.textContent = `Enviando ${n + 1} de ${arquivos.length}…`;
-        await estado.fotos.enviar(p.id, arquivo);
+        await estado.fotos.enviar(p.id, arquivo, filtro || null);
       }
     });
   });
 
+  const abas = partes.length > 0 && h('div', { class: 'fotos-abas', role: 'tablist', 'aria-label': 'De quem são as fotos' },
+    [{ chave: '', nome: 'Todas' }, ...partes].map(x => {
+      const quantas = x.chave ? todas.filter(f => f.quem === x.chave).length : todas.length;
+      return h('button', { type: 'button', role: 'tab', class: 'chip', 'aria-selected': String(x.chave === filtro),
+        onclick: () => { if (x.chave !== filtro) { filtroFotos.set(p.id, x.chave); tocarAba(partes.indexOf(x) + 1); mostrarRota(false); } } },
+        x.nome, h('span', { class: 'fotos-abas-conta' }, String(quantas)));
+    }));
+
+  const deQuem = f => h('select', { class: 'foto-quem', 'aria-label': 'De quem é esta foto',
+    onchange: e => executarFoto(aviso, 'Mudando…', () => estado.fotos.marcar(p.id, f.caminho, e.target.value || null)) },
+    h('option', { value: '' }, '— de quem? —'),
+    partes.map(x => h('option', { value: x.chave, selected: f.quem === x.chave }, x.nome)));
+
   return [
     h('p', { class: 'intro' }, 'Clique numa foto para vê-la grande. A foto de perfil aparece no topo da ficha e na lista de pessoas. As fotos ficam guardadas só para o seu usuário.'),
-    h('label', { class: 'botao' }, 'Adicionar fotos', entrada),
+    abas,
+    h('label', { class: 'botao' }, parte ? `Adicionar fotos de ${parte.nome}` : 'Adicionar fotos', entrada),
     aviso,
     lista.length ? h('div', { class: 'galeria' }, lista.map((f, i) => h('figure', { class: 'foto' },
       h('button', { type: 'button', class: 'miniatura', onclick: () => abrirGaleria(p, lista, i) },
-        h('img', { src: f.url, alt: f.legenda || `Foto ${i + 1} de ${p.nome}`, loading: 'lazy' })),
+        h('img', { src: f.url, alt: f.legenda || `Foto ${i + 1} de ${parte ? parte.nome : p.nome}`, loading: 'lazy' })),
       h('figcaption', null,
         f.legenda && h('span', { class: 'foto-legenda' }, f.legenda),
         h('span', { class: 'foto-acoes' },
-          i === 0 ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil') : botaoPerfil(p, f, aviso),
+          f.caminho === capa?.caminho ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil') : botaoPerfil(p, f, aviso),
           f.secao && h('span', { class: 'etiqueta' }, f.secao),
+          partes.length > 0 && deQuem(f),
           h('button', { type: 'button', class: 'discreto', onclick: () => {
             if (confirm('Apagar esta foto? Não dá para desfazer.')) executarFoto(aviso, 'Apagando…', () => estado.fotos.apagar(f.caminho));
           } }, 'Apagar'))))))
-      : h('p', { class: 'contador' }, 'Nenhuma foto ainda.'),
+      : h('p', { class: 'contador' }, parte ? `Nenhuma foto de ${parte.nome} ainda.` : 'Nenhuma foto ainda.'),
   ];
 }
 
@@ -699,7 +731,7 @@ function painelNucleo(d) {
     const estilo = `--fx:${(6 + acaso(i) * 10).toFixed(1)}px;--fy:${(8 + acaso(i + 40) * 12).toFixed(1)}px;` +
       `--d:${(7 + acaso(i + 80) * 6).toFixed(1)}s;--a:-${(acaso(i + 120) * 9).toFixed(1)}s;--i:${i}`;
     return s('a', { href: `#pessoa/${Number(n.pessoa.id)}`, class: `nome-nucleo circulo-${n.circulo}`,
-      'aria-label': `${n.pessoa.nome}, ${NOMES_CIRCULO[n.circulo].toLowerCase()}`,
+      'aria-label': `${n.rotulo}, ${NOMES_CIRCULO[n.circulo].toLowerCase()}`,
       onclick: e => entrarNoSonho(e, n.circulo) },
       s('g', { class: 'flutua', style: estilo },
         s('text', { x: n.x, y: n.y, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, n.rotulo)));
@@ -738,7 +770,7 @@ function painelNucleo(d) {
     const deste = membros.filter(n => n.circulo === c);
     return deste.length > 0 && h('div', null,
       h('h3', { class: 'grupo' }, NOMES_CIRCULO[c]),
-      h('ul', { class: 'chips' }, deste.map(n => h('li', null, h('a', { href: `#pessoa/${Number(n.pessoa.id)}` }, n.pessoa.nome)))));
+      h('ul', { class: 'chips' }, deste.map(n => h('li', null, h('a', { href: `#pessoa/${Number(n.pessoa.id)}` }, n.rotulo)))));
   }));
 
   return painel('nucleo', 'Núcleo', 'A nova família de Vesper. Clique num nome para abrir a ficha.',

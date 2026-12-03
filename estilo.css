@@ -154,6 +154,16 @@ details.cartao[open] { border-color: #4b4553; background: var(--cartao-2); }
 .filtros { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .chip { padding: 5px 12px; border-radius: 999px; font-size: .85rem; background: none; }
 .chip[aria-pressed="true"] { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+/* Subabas da galeria numa ficha com vários nomes. */
+.fotos-abas { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.fotos-abas .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; transition: background .3s, border-color .3s, color .3s; }
+.fotos-abas .chip[aria-selected="true"] { background: rgba(201, 164, 106, .16); border-color: var(--ouro); color: var(--ouro); }
+.fotos-abas-conta { font-size: .72rem; color: var(--suave); }
+.foto-quem {
+  font: inherit; font-size: .8rem; color: inherit; padding: 4px 8px; border-radius: 8px;
+  border: 1px solid var(--borda); background: var(--cartao-2);
+}
+.foto-quem option { background: #1e1c22; color: var(--texto); }
 .busca { margin-bottom: 6px; }
 .contador { color: var(--suave); font-size: .85rem; margin: 0 0 10px; }
 .lista { display: grid; gap: 10px; }
