@@ -1,6 +1,8 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js';
+
 const CATEGORIAS = {
   perfil: 'Perfil',
   historia: 'Histórias',
@@ -327,31 +329,63 @@ function paginaPessoa(p, sub, base) {
       epigrafe && h('blockquote', null, epigrafe.valor),
       chips.length > 0 && h('ul', { class: 'chips' }, chips.map(t => h('li', null, t)))));
 
-  const voltar = atual
-    ? h('a', { class: 'voltar', href: base }, `← Ficha de ${p.nome}`)
-    : !ehProtagonista(p) && h('a', { class: 'voltar', href: '#pessoas' }, '← Pessoas');
+  const voltar = !ehProtagonista(p) && h('a', { class: 'voltar', href: '#pessoas' }, '← Pessoas');
 
+  let corpo;
   if (atual) {
-    const pilulas = h('nav', { class: 'sub-abas', 'aria-label': 'Partes da ficha' }, secoes.map(s =>
-      h('a', { href: `${base}/${s.chave}`, 'aria-current': s === atual ? 'page' : null }, s.titulo)));
-    return [voltar, topo, pilulas,
-      h('section', { class: 'secao-ficha' }, h('h2', null, atual.titulo, atual.adulto && ' (+18)'), atual.conteudo())];
+    corpo = h('section', { class: 'secao-ficha' }, h('h2', null, atual.titulo, atual.adulto && ' (+18)'), atual.conteudo());
+  } else {
+    const resumo = (p.descricao || p.para_ele) && h('div', { class: 'resumo' },
+      p.descricao && h('p', null, p.descricao),
+      p.para_ele && h('p', { class: 'para-ele' }, h('b', null, `Para ${protagonista().nome.split(' ')[0]}: `), p.para_ele),
+      fontes(p.fontes));
+    const cartoes = h('div', { class: 'grade-secoes' }, secoes.map((s, i) =>
+      h('a', { class: `cartao-secao${s.adulto ? ' adulto' : ''}`, href: `${base}/${s.chave}`, onclick: e => entrarNoSonho(e, i + 1) },
+        h('strong', null, s.titulo, s.adulto && h('span', { class: 'etiqueta' }, '+18')),
+        s.descricao && h('span', { class: 'papel' }, s.descricao),
+        h('span', { class: 'quantos' }, s.quantos ? `${s.quantos} ${s.quantos === 1 ? 'item' : 'itens'}` : 'vazio'))));
+    const todas = fotosDe(p);
+    const vitrine = todas.length > 1 && h('div', { class: 'vitrine' },
+      faixaFotos(p, todas.slice(1, 7), todas),
+      h('a', { href: `${base}/fotos`, class: 'ver-todas' }, `Ver todas as fotos (${todas.length})`));
+    corpo = [resumo, vitrine, h('p', { class: 'intro' }, 'Escolha uma parte da ficha, aqui ou na lateral.'), cartoes];
   }
 
-  const resumo = (p.descricao || p.para_ele) && h('div', { class: 'resumo' },
-    p.descricao && h('p', null, p.descricao),
-    p.para_ele && h('p', { class: 'para-ele' }, h('b', null, `Para ${protagonista().nome.split(' ')[0]}: `), p.para_ele),
-    fontes(p.fontes));
-  const cartoes = h('div', { class: 'grade-secoes' }, secoes.map(s =>
-    h('a', { class: `cartao-secao${s.adulto ? ' adulto' : ''}`, href: `${base}/${s.chave}` },
-      h('strong', null, s.titulo, s.adulto && h('span', { class: 'etiqueta' }, '+18')),
-      s.descricao && h('span', { class: 'papel' }, s.descricao),
-      h('span', { class: 'quantos' }, s.quantos ? `${s.quantos} ${s.quantos === 1 ? 'item' : 'itens'}` : 'vazio'))));
-  const todas = fotosDe(p);
-  const vitrine = todas.length > 1 && h('div', { class: 'vitrine' },
-    faixaFotos(p, todas.slice(1, 7), todas),
-    h('a', { href: `${base}/fotos`, class: 'ver-todas' }, `Ver todas as fotos (${todas.length})`));
-  return [voltar, topo, resumo, vitrine, h('p', { class: 'intro' }, 'Escolha uma parte da ficha para abrir.'), cartoes];
+  return [h('div', { class: 'ficha-layout' },
+    h('div', { class: 'ficha-cabeca' }, voltar, topo),
+    trilho(secoes, atual, base),
+    h('div', { class: 'ficha-corpo' }, corpo))];
+}
+
+// A lateral com as partes da ficha. O "orbe" marca a parte aberta e, nos navegadores
+// que têm transições de página, desliza pelo fio até a nova parte.
+function trilho(secoes, atual, base) {
+  const itens = [{ chave: null, titulo: 'Visão geral' }, ...secoes];
+  return h('nav', { class: 'trilho', 'aria-label': 'Partes da ficha' },
+    h('ul', null, itens.map((s, i) => {
+      const ativo = s.chave ? s === atual : !atual;
+      return h('li', null, h('a', {
+        href: s.chave ? `${base}/${s.chave}` : base,
+        class: s.adulto ? 'adulto' : null,
+        'aria-current': ativo ? 'page' : null,
+        onclick: e => entrarNoSonho(e, i),
+      },
+      h('span', { class: 'trilho-nome' }, s.titulo),
+      s.adulto && h('span', { class: 'etiqueta' }, '+18'),
+      s.quantos != null && h('span', { class: 'trilho-quantos' }, String(s.quantos)),
+      ativo && h('span', { class: 'orbe', 'aria-hidden': 'true' })));
+    })));
+}
+
+// Som de sonho e um sopro de poeira de luz saindo do botão clicado.
+function entrarNoSonho(evento, indice) {
+  const botao = evento.currentTarget;
+  if (botao.getAttribute('aria-current') === 'page') return;
+  tocarSonho(indice);
+  const caixa = botao.getBoundingClientRect();
+  const x = evento.clientX || caixa.left + caixa.width / 2;
+  const y = evento.clientY || caixa.top + caixa.height / 2;
+  window.dispatchEvent(new CustomEvent('sonho', { detail: { x, y } }));
 }
 
 // ---------- Pessoas ----------
@@ -508,31 +542,55 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     duvidas: d.pendencias.filter(p => !p.resolvida).length,
   };
 
-  const nav = h('nav', { class: 'abas', 'aria-label': 'Seções' }, abas.map(([id, rotulo]) =>
-    h('a', { href: `#${id}`, 'data-aba': id }, rotulo,
+  const nav = h('nav', { class: 'abas', 'aria-label': 'Seções' }, abas.map(([id, rotulo], i) =>
+    h('a', { href: `#${id}`, 'data-aba': id, onclick: e => { if (!e.currentTarget.hasAttribute('aria-current')) tocarAba(i); } }, rotulo,
       contagem[id] ? h('span', { class: 'contagem' }, String(contagem[id])) : null)));
+  const botaoSom = h('button', { type: 'button', class: 'som', onclick: alternarSom }, '☾');
+  marcarSom(botaoSom, somLigado());
 
   const ficha = h('section', { id: 'painel-ficha', class: 'painel ficha', hidden: true });
-  raiz.replaceChildren(nav, ficha, painelTempo(d), painelPessoas(), painelLugares(d),
+  raiz.replaceChildren(nav, botaoSom, ficha,painelTempo(d), painelPessoas(), painelLugares(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d));
 
   if (!ouvindo) {
-    window.addEventListener('hashchange', () => mostrarRota(true));
+    window.addEventListener('hashchange', trocarRota);
+    aoMudarSom(ligado => marcarSom(document.querySelector('button.som'), ligado));
     ouvindo = true;
   }
+  estado.fichaAberta = null;
   mostrarRota(false);
+}
+
+function marcarSom(botao, ligado) {
+  if (!botao) return;
+  botao.setAttribute('aria-pressed', String(ligado));
+  botao.setAttribute('aria-label', ligado ? 'Som ligado (clique para desligar)' : 'Som desligado (clique para ligar)');
+  botao.title = botao.getAttribute('aria-label');
+}
+
+// Troca de página com dissolução de sonho, nos navegadores que sabem fazer isso.
+const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
+function trocarRota() {
+  if (document.startViewTransition && !poucoMovimento.matches && !document.hidden) {
+    document.startViewTransition(() => mostrarRota(true));
+  } else {
+    mostrarRota(true);
+  }
 }
 
 function mostrarRota(rolar) {
   const [aba, alvo, sub] = decodeURIComponent(location.hash.slice(1)).split('/');
   let painelAtivo = abas.some(([id]) => id === aba) ? aba : 'visao';
   let abaMarcada = painelAtivo;
+  let mesmaFicha = false;
 
   if (aba === 'pessoa' || painelAtivo === 'visao') {
     const pessoa = aba === 'pessoa' ? estado.d.pessoas.find(p => p.id === Number(alvo)) : protagonista();
     const ficha = document.getElementById('painel-ficha');
     if (pessoa) {
       const base = ehProtagonista(pessoa) ? '#visao' : `#pessoa/${pessoa.id}`;
+      mesmaFicha = estado.fichaAberta === pessoa.id && !ficha.hidden;
+      estado.fichaAberta = pessoa.id;
       ficha.replaceChildren(...paginaPessoa(pessoa, aba === 'pessoa' ? sub : alvo, base).filter(Boolean));
     } else {
       ficha.replaceChildren(h('p', { class: 'intro' }, 'Pessoa não encontrada.'), h('a', { href: '#pessoas' }, '← Pessoas'));
@@ -555,5 +613,24 @@ function mostrarRota(rolar) {
       return;
     }
   }
-  if (rolar) window.scrollTo({ top: 0 });
+  if (painelAtivo === 'ficha') centralizarTrilho();
+  if (!rolar) return;
+  if (mesmaFicha) {
+    // Dentro da mesma ficha a página não pula para o topo: só sobe até o começo do conteúdo, se ele ficou para trás.
+    const corpo = document.querySelector('#painel-ficha .ficha-corpo');
+    const folga = (document.querySelector('.abas')?.offsetHeight || 0) + (innerWidth <= 820 ? 60 : 12);
+    const topo = corpo ? corpo.getBoundingClientRect().top - folga : 0;
+    if (topo < 0) window.scrollBy({ top: topo });
+    return;
+  }
+  window.scrollTo({ top: 0 });
+}
+
+// No celular a lateral vira uma faixa que corre para o lado: deixa a parte aberta à vista.
+function centralizarTrilho() {
+  const trilho = document.querySelector('#painel-ficha .trilho');
+  const ativo = trilho?.querySelector('[aria-current]');
+  if (!ativo || trilho.scrollWidth <= trilho.clientWidth) return;
+  const item = ativo.parentElement;
+  trilho.scrollLeft = item.offsetLeft - (trilho.clientWidth - item.offsetWidth) / 2;
 }
