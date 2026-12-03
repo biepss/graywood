@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=4';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=5';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -182,12 +182,37 @@ function retrato(p, classe, href) {
 
 // ---------- Ficha de uma pessoa ----------
 
+// Explicações longas mostram o começo e guardam o resto atrás de "Continuar lendo".
+function explicacao(texto, rotulo) {
+  const partes = paragrafos(texto);
+  const visiveis = partes.length > 3 ? partes.slice(0, 2) : partes;
+  const resto = partes.slice(visiveis.length);
+  return h('div', { class: 'explica' },
+    rotulo && h('p', { class: 'explica-rotulo' }, rotulo),
+    visiveis,
+    resto.length > 0 && h('details', { class: 'explica-mais' },
+      h('summary', null, h('span', { class: 'abrir' }, 'Continuar lendo'), h('span', { class: 'fechar' }, 'Mostrar menos')),
+      resto));
+}
+
 function itemCampo(c) {
   return h('div', { class: 'campo' },
     h('dt', null, c.campo),
     h('dd', null, c.valor,
-      c.explicacao && h('div', { class: 'explica' }, h('p', { class: 'explica-rotulo' }, 'O que isso quer dizer'), paragrafos(c.explicacao)),
+      c.explicacao && explicacao(c.explicacao, 'O que isso quer dizer'),
       fontes(c.fontes)));
+}
+
+// Links para as leituras do Claude (aba Conclusões) ligadas a uma parte da ficha.
+function leiturasDaSecao(p, secao) {
+  const lista = estado.d.conclusoes.filter(c => Number(c.pessoa_id) === p.id && c.secao === secao);
+  if (!lista.length) return null;
+  return h('aside', { class: 'leituras' },
+    h('p', { class: 'explica-rotulo' }, 'Leituras do Claude sobre esta parte'),
+    h('p', { class: 'leituras-aviso' }, 'Interpretações, não fatos da história. Ficam na aba Conclusões.'),
+    h('ul', null, lista.map(c => h('li', null,
+      h('a', { href: `#conclusoes/${Number(c.id)}` }, c.titulo),
+      c.tipo && h('span', { class: 'etiqueta' }, c.tipo)))));
 }
 
 function itemTraco(c) {
@@ -198,7 +223,7 @@ function itemTraco(c) {
       h('span', { class: 'barra', role: 'img', 'aria-label': `${c.campo}: ${n} de 100` },
         h('span', { class: 'barra-cheia', style: `width:${n}%` })),
       h('span', { class: 'traco-valor' }, String(n))),
-    c.explicacao && h('div', { class: 'explica' }, paragrafos(c.explicacao)));
+    c.explicacao && explicacao(c.explicacao));
 }
 
 // Campos com valor numérico (0 a 100) viram barras; os vizinhos ficam juntos num bloco.
@@ -244,7 +269,7 @@ function montarSecoes(p, campos) {
       conteudo: () => {
         const todas = fotosDe(p);
         const daqui = todas.filter(f => f.secao === nome);
-        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), listaCampos(daSecao)];
+        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), listaCampos(daSecao), leiturasDaSecao(p, nome)];
       } });
   }
 
@@ -511,7 +536,7 @@ function painelDuvidas(d) {
 function painelConclusoes(d) {
   return painel('conclusoes', 'Conclusões',
     'A leitura do Claude sobre o personagem, de fora. Não são fatos da história: são interpretações e hipóteses, para você concordar, discordar ou usar como quiser.',
-    h('div', { class: 'conclusoes' }, d.conclusoes.map(c => h('article', { class: 'conclusao' },
+    h('div', { class: 'conclusoes' }, d.conclusoes.map(c => h('article', { class: 'conclusao', id: `c${Number(c.id)}` },
       h('p', { class: 'tipo' }, c.tipo),
       h('h3', null, c.titulo),
       paragrafos(c.corpo),
@@ -605,6 +630,15 @@ function mostrarRota(rolar) {
     if (el) {
       document.getElementById('painel-arquivo').limparFiltros?.();
       el.open = true;
+      el.scrollIntoView({ block: 'start' });
+      return;
+    }
+  }
+  if (painelAtivo === 'conclusoes' && alvo) {
+    const el = document.getElementById(`c${Number(alvo)}`);
+    if (el) {
+      for (const outro of document.querySelectorAll('.conclusao.em-foco')) outro.classList.remove('em-foco');
+      el.classList.add('em-foco');
       el.scrollIntoView({ block: 'start' });
       return;
     }

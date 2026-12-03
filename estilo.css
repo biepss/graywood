@@ -334,6 +334,35 @@ button.som:hover { opacity: 1; }
 .explica p { margin: 0 0 8px; }
 .explica p:last-child { margin-bottom: 0; }
 .explica-rotulo { font-size: .72rem !important; text-transform: uppercase; letter-spacing: .1em; color: var(--ouro); }
+.explica-mais summary {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  margin: 2px 0 4px; padding: 3px 12px; border-radius: 999px; font-size: .8rem;
+  color: var(--ouro); border: 1px solid rgba(201, 164, 106, .35); transition: background-color .3s;
+}
+.explica-mais summary::-webkit-details-marker { display: none; }
+.explica-mais summary:hover { background: rgba(201, 164, 106, .1); }
+.explica-mais summary::after { content: '▾'; font-size: .7rem; transition: transform .3s; }
+.explica-mais[open] summary::after { transform: rotate(180deg); }
+.explica-mais .fechar, .explica-mais[open] .abrir { display: none; }
+.explica-mais[open] .fechar { display: inline; }
+.explica-mais[open] > p { animation: explica-surge .5s ease both; }
+@keyframes explica-surge { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Links para as leituras da aba Conclusões, no fim de cada parte da ficha. */
+.leituras {
+  margin: 26px 0 6px; padding: 14px 18px; border-radius: var(--raio);
+  background: rgba(239, 232, 220, .05); border: 1px dashed rgba(201, 164, 106, .35);
+}
+.leituras p { margin: 0 0 4px; }
+.leituras-aviso { font-size: .85rem; color: var(--suave); }
+.leituras ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.leituras li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.leituras a { text-decoration: none; }
+.leituras a:hover { text-decoration: underline; }
+.leituras .etiqueta { font-size: .65rem; }
+.conclusao.em-foco { outline: 2px solid var(--ouro); outline-offset: 4px; animation: foco-brilha 2.4s ease; }
+@keyframes foco-brilha { 0%, 40% { box-shadow: 0 0 0 8px rgba(201, 164, 106, .35), 0 8px 24px rgba(0, 0, 0, .35); } }
+@media (prefers-reduced-motion: reduce) { .explica-mais[open] > p, .conclusao.em-foco { animation: none; } }
 .tracos { margin-top: 16px; }
 .traco-bloco { padding: 4px 0 8px; border-top: 1px solid var(--borda); }
 .traco-bloco:first-of-type { border-top: 0; }
