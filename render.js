@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=6';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=7';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -11,6 +11,7 @@ const CATEGORIAS = {
   linha_do_tempo: 'Linha do tempo',
   regras: 'Regras do servidor',
   poderes: 'Poderes',
+  objetivos: 'Objetivos',
 };
 
 // Seções da ficha, na ordem em que aparecem. A primeira coluna é o nome da seção no banco.
@@ -415,7 +416,7 @@ function painelVinculos(p) {
     const adicionar = () => {
       const nome = novoNome.value.trim();
       if (!nome) { status.textContent = 'Escreva um nome primeiro.'; novoNome.focus(); return; }
-      executar('Adicionando…', () => api.adicionar(p.id, nome, qualCategoria(novaCategoria.value)), `${nome} entrou na lista.`);
+      executar('Adicionando…', () => api.adicionar({ pessoa_id: p.id, nome, categoria_id: qualCategoria(novaCategoria.value) }), `${nome} entrou na lista.`);
     };
     novoNome.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); adicionar(); } });
 
@@ -657,6 +658,121 @@ function painelArquivo(d) {
   return secao;
 }
 
+// ---------- Objetivos ----------
+
+// Árvore de objetivos (tabela objetivos, pai_id). O dono escreve direto no site:
+// clicar num objetivo abre o editor com título, anotações, sub-objetivos e ordem.
+function painelObjetivos(d) {
+  const api = estado.objetivos;
+  const arvore = h('div', { class: 'objetivos' });
+  const status = h('p', { class: 'contador objetivos-status', role: 'status' });
+  let aberto = null;
+
+  const filhos = paiId => d.objetivos.filter(o => (o.pai_id == null ? null : Number(o.pai_id)) === paiId)
+    .sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+  const descendentes = id => filhos(id).flatMap(f => [f, ...descendentes(Number(f.id))]);
+  const proximaOrdem = paiId => Math.max(0, ...filhos(paiId).map(o => o.ordem)) + 1;
+
+  const executar = async (texto, acao, feito, manterAberto = aberto) => {
+    status.textContent = texto;
+    for (const el of arvore.querySelectorAll('input, textarea, button')) el.disabled = true;
+    try {
+      await acao();
+      d.objetivos = await api.carregar();
+      aberto = manterAberto;
+      desenhar(feito);
+    } catch (erro) {
+      desenhar('Não deu certo: ' + erro.message);
+    }
+  };
+
+  const adicionar = (entrada, paiId) => {
+    const titulo = entrada.value.trim();
+    if (!titulo) { status.textContent = 'Escreva o objetivo primeiro.'; entrada.focus(); return; }
+    executar('Adicionando…', () => api.adicionar({ titulo, pai_id: paiId, ordem: proximaOrdem(paiId) }), `"${titulo}" entrou na lista.`);
+  };
+  const campoNovo = (paiId, texto) => {
+    const entrada = h('input', { type: 'text', placeholder: texto, 'aria-label': texto, maxlength: 300 });
+    entrada.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); adicionar(entrada, paiId); } });
+    return h('div', { class: 'objetivo-novo' }, entrada,
+      h('button', { type: 'button', class: 'botao', onclick: () => adicionar(entrada, paiId) }, 'Adicionar'));
+  };
+
+  // Troca de lugar com o vizinho de cima (-1) ou de baixo (+1).
+  const mover = (o, passo) => {
+    const irmaos = filhos(o.pai_id == null ? null : Number(o.pai_id));
+    const i = irmaos.findIndex(x => x.id === o.id);
+    const outro = irmaos[i + passo];
+    if (!outro) return;
+    executar('Mudando a ordem…', async () => {
+      await api.mudar(o.id, { ordem: i + passo + 1 });
+      await api.mudar(outro.id, { ordem: i + 1 });
+      for (const [j, x] of irmaos.entries()) if (x !== o && x !== outro && x.ordem !== j + 1) await api.mudar(x.id, { ordem: j + 1 });
+    }, 'Ordem salva.');
+  };
+
+  const editor = o => {
+    const titulo = h('input', { type: 'text', value: o.titulo, maxlength: 300, 'aria-label': 'Objetivo' });
+    const notas = h('textarea', { rows: 4, maxlength: 20000, placeholder: 'Anotações, ideias, próximos passos…', 'aria-label': 'Anotações' });
+    notas.value = o.notas || '';
+    const salvar = () => {
+      const novo = titulo.value.trim();
+      if (!novo) { status.textContent = 'O objetivo precisa de um título.'; titulo.focus(); return; }
+      executar('Salvando…', () => api.mudar(o.id, { titulo: novo, notas: notas.value.trim() || null }), 'Salvo.', null);
+    };
+    const quantos = descendentes(Number(o.id)).length;
+    return h('div', { class: 'objetivo-editor' },
+      h('label', null, h('span', null, 'Objetivo'), titulo),
+      h('label', null, h('span', null, 'Anotações'), notas),
+      h('div', { class: 'objetivo-acoes' },
+        h('button', { type: 'button', class: 'botao', onclick: salvar }, 'Salvar'),
+        h('button', { type: 'button', class: 'discreto', onclick: () => { aberto = null; desenhar(); } }, 'Fechar'),
+        h('button', { type: 'button', class: 'discreto', 'aria-label': 'Subir', title: 'Subir', onclick: () => mover(o, -1) }, '↑'),
+        h('button', { type: 'button', class: 'discreto', 'aria-label': 'Descer', title: 'Descer', onclick: () => mover(o, 1) }, '↓'),
+        h('button', { type: 'button', class: 'discreto perigo', onclick: () => {
+          const aviso = quantos ? `Apagar "${o.titulo}" e os ${quantos} sub-objetivo(s) dentro dele? Não dá para desfazer.` : `Apagar "${o.titulo}"? Não dá para desfazer.`;
+          if (confirm(aviso)) executar('Apagando…', () => api.remover(o.id), 'Apagado.', null);
+        } }, 'Apagar')),
+      campoNovo(Number(o.id), 'Novo sub-objetivo'));
+  };
+
+  const item = o => {
+    const id = Number(o.id);
+    const sub = filhos(id);
+    const feitos = descendentes(id).filter(x => x.concluido).length;
+    const total = descendentes(id).length;
+    const editando = api && aberto === id;
+    return h('li', { class: `objetivo${o.concluido ? ' feito' : ''}${o.cor ? ' cor-' + o.cor : ''}` },
+      h('div', { class: 'objetivo-linha' },
+        h('input', { type: 'checkbox', checked: !!o.concluido, disabled: !api, 'aria-label': `Concluído: ${o.titulo}`,
+          onchange: e => executar('Salvando…', () => api.mudar(id, { concluido: e.target.checked }),
+            e.target.checked ? 'Marcado como feito.' : 'Desmarcado.') }),
+        h(api ? 'button' : 'span', { type: api ? 'button' : null, class: 'objetivo-titulo', 'aria-expanded': api ? String(editando) : null,
+          onclick: api ? () => { aberto = editando ? null : id; desenhar(); } : null },
+          o.titulo, o.notas && h('span', { class: 'objetivo-tem-notas', title: 'Tem anotações' }, ' ✎')),
+        total > 0 && h('span', { class: 'objetivo-conta' }, `${feitos}/${total}`)),
+      editando ? editor(o) : o.notas && h('div', { class: 'objetivo-notas' }, paragrafos(o.notas)),
+      sub.length > 0 && h('ul', null, sub.map(item)));
+  };
+
+  const desenhar = (mensagem = '') => {
+    const raizes = filhos(null);
+    const feitos = d.objetivos.filter(o => o.concluido).length;
+    status.textContent = mensagem;
+    arvore.replaceChildren(
+      h('p', { class: 'contador' }, `${feitos} de ${d.objetivos.length} concluídos`),
+      raizes.length ? h('ul', { class: 'objetivos-raiz' }, raizes.map(item)) : h('p', { class: 'intro' }, 'Nenhum objetivo ainda.'),
+      api && campoNovo(null, 'Novo objetivo'),
+      api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'));
+    if (aberto != null) arvore.querySelector('.objetivo-editor input')?.focus({ preventScroll: true });
+  };
+  desenhar();
+
+  return painel('objetivos', 'Objetivos',
+    'O que Vesper quer alcançar. Clique num objetivo para escrever nele, criar sub-objetivos ou mudar a ordem; marque a caixinha quando estiver feito.',
+    arvore);
+}
+
 // ---------- Dúvidas e conclusões ----------
 
 function painelDuvidas(d) {
@@ -688,17 +804,18 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   const d = {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
-    poderes: [], vinculo_categorias: [], vinculos: [], ...dados,
+    poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], ...dados,
   };
   estado.d = d;
   estado.raiz = raiz;
   estado.fotos = opcoes.fotos || null;
   estado.vinculos = opcoes.vinculos || null;
+  estado.objetivos = opcoes.objetivos || null;
   estado.mapaFotos = opcoes.mapaFotos || new Map();
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
+    ['visao', nomeProtagonista], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -708,7 +825,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   marcarSom(botaoSom, somLigado());
 
   const ficha = h('section', { id: 'painel-ficha', class: 'painel ficha', hidden: true });
-  raiz.replaceChildren(nav, botaoSom, ficha,painelTempo(d), painelPessoas(), painelLugares(d),
+  raiz.replaceChildren(nav, botaoSom, ficha, painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d));
 
   if (!ouvindo) {
