@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=11';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=12';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -13,6 +13,7 @@ const CATEGORIAS = {
   poderes: 'Poderes',
   objetivos: 'Objetivos',
   respostas: 'Respostas às dúvidas',
+  sessoes: 'Sessões',
 };
 
 // Seções da ficha, na ordem em que aparecem. A primeira coluna é o nome da seção no banco.
