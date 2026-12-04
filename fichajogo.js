@@ -247,7 +247,7 @@ export function painelFichaJogo(linha, ctx) {
     c = calcular(f, poderes, vinculos());
     for (const [el, fn] of vivos) {
       const r = fn();
-      if (r && typeof r === 'object') { el.textContent = r.texto; if (r.dica != null) el.title = r.dica; }
+      if (r && typeof r === 'object') { if (r.texto !== undefined) el.textContent = r.texto; if (r.dica != null) el.title = r.dica; }
       else el.textContent = r;
     }
     const barra = corpo.querySelector('.fj-barra-cheia');
@@ -346,7 +346,7 @@ export function painelFichaJogo(linha, ctx) {
 
   function cabecalho() {
     const linha1 = h('div', { class: 'fj-cabeca' },
-      h('div', { class: 'fj-nome' }, campo(f, 'nome', { rotulo: 'Nome do personagem', classe: 'fj-txt fj-titulo' })),
+      h('div', { class: 'fj-nome' }, campo(f, 'nome', { rotulo: 'Nome do personagem', classe: 'fj-txt fj-titulo' }), barraDescanso()),
       h('div', { class: 'fj-dados' },
         rotulado('Classe', campo(f, 'classe', { rotulo: 'Classe' })),
         rotulado('Raça', campo(f, 'raca', { rotulo: 'Raça' })),
@@ -368,7 +368,7 @@ export function painelFichaJogo(linha, ctx) {
       tile('Proficiência', () => fmt(c.proficiencia)),
       f.recursos.map(r => h('div', { class: 'mec-numero' }, h('span', null, r.nome || 'Recurso'),
         vivo(() => ({ texto: `${num(r.atual)} / ${c.recurso(r).max}`, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica' }))));
-    return [linha1, numeros, barraDescanso()];
+    return [linha1, numeros];
   }
 
   // ---- descanso ----
@@ -396,13 +396,15 @@ export function painelFichaJogo(linha, ctx) {
   }
   function barraDescanso() {
     if (so) return null;
+    // Só os botões; o quanto cada um recupera aparece ao parar o mouse em cima.
     return h('div', { class: 'fj-descanso' },
-      h('span', { class: 'fj-mini' }, 'Descanso (8 h)'),
-      h('div', { class: 'fj-descanso-botoes' }, DESCANSOS.map(d => {
+      h('div', { class: 'fj-descanso-botoes', role: 'group', 'aria-label': 'Descanso de 8 horas' }, DESCANSOS.map(d => {
         const [emoji, nome, fator, exemplos] = d;
-        return h('button', { type: 'button', class: 'fj-descanso-botao', title: `${nome}: recupera ${fator === 0.5 ? 'metade do' : fator === 1 ? 'o' : `${fator}× o`} nível em PV e PM.\nEx.: ${exemplos}.`,
-          onclick: () => descansar(d) },
-          `${emoji} ${nome} `, vivo(() => `+${Math.floor(c.nivel * fator)}`, 'span', { class: 'fj-descanso-ganho' }));
+        const botaoDescanso = h('button', { type: 'button', class: 'fj-descanso-botao', onclick: () => descansar(d) }, `${emoji} ${nome}`);
+        vivos.push([botaoDescanso, () => ({ dica: [`Descanso ${nome.toLowerCase()} (8 h)`,
+          `Recupera ${fator === 0.5 ? 'metade do' : fator === 1 ? 'o' : `${fator === 2 ? 'o dobro do' : 'o triplo do'}`} nível em PV e PM: +${Math.floor(c.nivel * fator)} agora (nível ${c.nivel}).`,
+          `Ex.: ${exemplos}.`].join('\n') })]);
+        return botaoDescanso;
       })),
       ultimoDescanso && h('p', { class: 'fj-descanso-feito', role: 'status' }, ultimoDescanso.texto, ' ',
         h('button', { type: 'button', class: 'discreto', onclick: desfazerDescanso }, 'Desfazer')));
