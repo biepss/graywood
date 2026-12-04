@@ -368,18 +368,20 @@ export function painelFichaJogo(linha, ctx) {
         h('div', { class: 'fj-pv-linha' }, contador(f.pv, 'atual', 'PV atual', () => c.pvMax),
           h('span', { class: 'fj-de' }, '/'), vivo(() => ({ texto: c.pvMax, dica: c.pvDica }), 'strong', { class: 'fj-dica' })),
         h('div', { class: 'fj-pv-temp' }, rotulado('Temporário', campo(f.pv, 'temp', { tipo: 'number', rotulo: 'PV temporário' })))),
-      // PM ao lado do PV, com os mesmos botões − e +.
-      pm && h('div', { class: 'mec-numero fj-pv fj-pm' }, h('span', null, 'PM'),
-        h('div', { class: 'fj-pv-linha' }, contador(pm, 'atual', 'PM atual', () => c.recurso(pm).max),
-          h('span', { class: 'fj-de' }, '/'), vivo(() => ({ texto: c.recurso(pm).max, dica: c.recurso(pm).dica }), 'strong', { class: 'fj-dica' }))),
+      // PM ao lado do PV; os outros recursos (Sortudo, Profeta do Caos...) vêm no fim, todos com − e +.
+      pm && quadroRecurso(pm, 'PM'),
       tile('CA', () => ({ texto: c.ca, dica: c.caTexto })),
       tile('Iniciativa', () => ({ texto: fmt(c.iniciativa), dica: c.pericia('Iniciativa').dica })),
       tile('Percepção passiva', () => ({ texto: c.passiva, dica: `10 + Percepção (${fmt(c.pericia('Percepção').total)})` })),
       tile('Movimento', () => `${c.movimento} m`),
       tile('Proficiência', () => fmt(c.proficiencia)),
-      f.recursos.filter(r => r !== pm).map(r => h('div', { class: 'mec-numero' }, h('span', null, r.nome || 'Recurso'),
-        vivo(() => ({ texto: `${num(r.atual)} / ${c.recurso(r).max}`, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica' }))));
+      f.recursos.filter(r => r !== pm).map(r => quadroRecurso(r, r.nome || 'Recurso')));
     return [linha1, numeros];
+  }
+  function quadroRecurso(r, nome) {
+    return h('div', { class: 'mec-numero fj-pv fj-pm' }, h('span', null, nome),
+      h('div', { class: 'fj-pv-linha' }, contador(r, 'atual', `${nome} atual`, () => c.recurso(r).max),
+        h('span', { class: 'fj-de' }, '/'), vivo(() => ({ texto: c.recurso(r).max, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica' })));
   }
 
   // ---- descanso ----
