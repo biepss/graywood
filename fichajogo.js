@@ -376,21 +376,30 @@ export function painelFichaJogo(linha, ctx) {
   function descansar([emoji, nome, fator]) {
     const ganho = Math.floor(c.nivel * fator);
     const pm = f.recursos.find(ehPM);
-    const antes = { pv: num(f.pv.atual), pm: pm ? num(pm.atual) : null };
+    const antes = { pv: num(f.pv.atual), recursos: Object.fromEntries(f.recursos.map(r => [r.id, num(r.atual)])) };
     // Recupera até o máximo; quem já está acima do máximo não perde nada.
     const subir = (atual, max) => Math.max(atual, Math.min(max, atual + ganho));
     f.pv.atual = subir(antes.pv, c.pvMax);
-    if (pm) pm.atual = subir(antes.pm, c.recurso(pm).max);
     const partes = [`+${f.pv.atual - antes.pv} PV (${antes.pv} → ${f.pv.atual})`];
-    if (pm) partes.push(`+${pm.atual - antes.pm} PM (${antes.pm} → ${pm.atual})`);
-    ultimoDescanso = { texto: `${emoji} Descanso ${nome.toLowerCase()}: ${partes.join(', ')}.`, antes, pmId: pm?.id };
+    if (pm) {
+      pm.atual = subir(num(pm.atual), c.recurso(pm).max);
+      partes.push(`+${pm.atual - antes.recursos[pm.id]} PM (${antes.recursos[pm.id]} → ${pm.atual})`);
+    }
+    // Recursos marcados "Enche no descanso" (ex.: Sortudo, Profeta do Caos) voltam ao máximo.
+    for (const r of f.recursos) {
+      if (r === pm || !r.encheNoDescanso) continue;
+      const max = c.recurso(r).max;
+      if (num(r.atual) >= max) continue;
+      partes.push(`${r.nome || 'recurso'} ${num(r.atual)} → ${max}`);
+      r.atual = max;
+    }
+    ultimoDescanso = { texto: `${emoji} Descanso ${nome.toLowerCase()}: ${partes.join(', ')}.`, antes };
     mudou(true);
   }
   function desfazerDescanso() {
     if (!ultimoDescanso) return;
     f.pv.atual = ultimoDescanso.antes.pv;
-    const pm = f.recursos.find(r => r.id === ultimoDescanso.pmId);
-    if (pm && ultimoDescanso.antes.pm != null) pm.atual = ultimoDescanso.antes.pm;
+    for (const r of f.recursos) if (r.id in ultimoDescanso.antes.recursos) r.atual = ultimoDescanso.antes.recursos[r.id];
     ultimoDescanso = null;
     mudou(true);
   }
@@ -403,7 +412,9 @@ export function painelFichaJogo(linha, ctx) {
         const botaoDescanso = h('button', { type: 'button', class: 'fj-descanso-botao', onclick: () => descansar(d) }, `${emoji} ${nome}`);
         vivos.push([botaoDescanso, () => ({ dica: [`Descanso ${nome.toLowerCase()} (8 h)`,
           `Recupera ${fator === 0.5 ? 'metade do' : fator === 1 ? 'o' : `${fator === 2 ? 'o dobro do' : 'o triplo do'}`} nível em PV e PM: +${Math.floor(c.nivel * fator)} agora (nível ${c.nivel}).`,
-          `Ex.: ${exemplos}.`].join('\n') })]);
+          `Ex.: ${exemplos}.`,
+          ...(() => { const cheios = f.recursos.filter(r => !ehPM(r) && r.encheNoDescanso).map(r => r.nome || 'recurso');
+            return cheios.length ? [`Também enche: ${cheios.join(', ')}.`] : []; })()].join('\n') })]);
         return botaoDescanso;
       })),
       ultimoDescanso && h('p', { class: 'fj-descanso-feito', role: 'status' }, ultimoDescanso.texto, ' ',
@@ -500,6 +511,12 @@ export function painelFichaJogo(linha, ctx) {
         vivo(() => ({ texto: c.recurso(r).max, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica fj-max' }),
         rotulado('base', campo(r, 'max', { tipo: 'number', rotulo: `Máximo base de ${r.nome || 'recurso'}` })),
         botao('Encher', () => { r.atual = c.recurso(r).max; mudou(true); }, 'discreto', `Encher ${r.nome}`),
+        // O PM segue a regra do descanso (nível × qualidade); os outros podem encher de vez.
+        !ehPM(r) && (() => {
+          const caixa = h('input', { type: 'checkbox', checked: !!r.encheNoDescanso, disabled: so });
+          caixa.addEventListener('change', () => { r.encheNoDescanso = caixa.checked; mudou(true); });
+          return h('label', { class: 'fj-check', title: 'Ao usar um dos botões de descanso, este recurso volta ao máximo.' }, caixa, 'Enche no descanso');
+        })(),
         botao('✕', remover(f.recursos, r, `o recurso ${r.nome || ''}`), 'discreto perigo', 'Apagar recurso')))),
       botao('+ recurso', () => { f.recursos.push({ id: novoId(), nome: 'Novo recurso', atual: 0, max: 1 }); mudou(true); }));
 
