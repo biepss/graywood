@@ -889,3 +889,6 @@ button.fj-descanso-botao:hover { border-color: var(--ouro); }
   .fj-descanso-botoes { justify-content: flex-start; }
   .fj-descanso-feito { text-align: left; }
 }
+/* PV e PM lado a lado, com o contador na mesma altura */
+.fj-pv { align-content: start; }
+.fj-pv-linha { margin-top: 4px; }

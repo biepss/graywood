@@ -247,7 +247,12 @@ export function painelFichaJogo(linha, ctx) {
     c = calcular(f, poderes, vinculos());
     for (const [el, fn] of vivos) {
       const r = fn();
-      if (r && typeof r === 'object') { if (r.texto !== undefined) el.textContent = r.texto; if (r.dica != null) el.title = r.dica; }
+      if (r && typeof r === 'object') {
+        if (r.texto !== undefined) el.textContent = r.texto;
+        if (r.dica != null) el.title = r.dica;
+        // Campo que aparece em dois lugares (ex.: PM no topo e em Combate): os dois mostram o mesmo valor.
+        if (r.valor !== undefined && document.activeElement !== el && el.value !== String(r.valor)) el.value = r.valor;
+      }
       else el.textContent = r;
     }
     const barra = corpo.querySelector('.fj-barra-cheia');
@@ -305,6 +310,7 @@ export function painelFichaJogo(linha, ctx) {
   // Botão − / + com o campo no meio (PV, recursos).
   const contador = (obj, chave, rotulo, maximo) => {
     const el = campo(obj, chave, { tipo: 'number', rotulo, classe: 'fj-num fj-num-grande' });
+    vivos.push([el, () => ({ valor: num(obj[chave]) })]);
     const passo = n => () => {
       let v = num(obj[chave]) + n;
       const teto = maximo?.();
@@ -356,17 +362,22 @@ export function painelFichaJogo(linha, ctx) {
         rotulado('XP', campo(f, 'xp', { tipo: 'number', rotulo: 'Experiência' })),
         rotulado('Inspiração', campo(f, 'inspiracao', { tipo: 'number', rotulo: 'Inspiração' }))));
     const tile = (rotulo, fn, extra) => h('div', { class: 'mec-numero' }, h('span', null, rotulo), vivo(fn, 'strong'), extra);
+    const pm = f.recursos.find(ehPM);
     const numeros = h('div', { class: 'mec-numeros fj-numeros' },
       h('div', { class: 'mec-numero fj-pv' }, h('span', null, 'PV'),
         h('div', { class: 'fj-pv-linha' }, contador(f.pv, 'atual', 'PV atual', () => c.pvMax),
           h('span', { class: 'fj-de' }, '/'), vivo(() => ({ texto: c.pvMax, dica: c.pvDica }), 'strong', { class: 'fj-dica' })),
         h('div', { class: 'fj-pv-temp' }, rotulado('Temporário', campo(f.pv, 'temp', { tipo: 'number', rotulo: 'PV temporário' })))),
+      // PM ao lado do PV, com os mesmos botões − e +.
+      pm && h('div', { class: 'mec-numero fj-pv fj-pm' }, h('span', null, 'PM'),
+        h('div', { class: 'fj-pv-linha' }, contador(pm, 'atual', 'PM atual', () => c.recurso(pm).max),
+          h('span', { class: 'fj-de' }, '/'), vivo(() => ({ texto: c.recurso(pm).max, dica: c.recurso(pm).dica }), 'strong', { class: 'fj-dica' }))),
       tile('CA', () => ({ texto: c.ca, dica: c.caTexto })),
       tile('Iniciativa', () => ({ texto: fmt(c.iniciativa), dica: c.pericia('Iniciativa').dica })),
       tile('Percepção passiva', () => ({ texto: c.passiva, dica: `10 + Percepção (${fmt(c.pericia('Percepção').total)})` })),
       tile('Movimento', () => `${c.movimento} m`),
       tile('Proficiência', () => fmt(c.proficiencia)),
-      f.recursos.map(r => h('div', { class: 'mec-numero' }, h('span', null, r.nome || 'Recurso'),
+      f.recursos.filter(r => r !== pm).map(r => h('div', { class: 'mec-numero' }, h('span', null, r.nome || 'Recurso'),
         vivo(() => ({ texto: `${num(r.atual)} / ${c.recurso(r).max}`, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica' }))));
     return [linha1, numeros];
   }
