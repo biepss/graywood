@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=12';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=13';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -595,8 +595,10 @@ function painelPessoas() {
   const d = estado.d;
   const visiveis = d.pessoas.filter(p => !ehProtagonista(p));
   const grupos = [];
-  // O núcleo vem primeiro; os outros grupos seguem a ordem do banco.
-  const ordenados = [...agrupar(visiveis, 'grupo')].sort(([a], [b]) => (b === 'O núcleo') - (a === 'O núcleo'));
+  // O núcleo vem primeiro e o grupo de Vesper logo depois; os outros seguem a ordem do banco.
+  const PRIMEIROS = ['O núcleo', 'O grupo'];
+  const posicao = g => (PRIMEIROS.includes(g) ? PRIMEIROS.indexOf(g) : PRIMEIROS.length);
+  const ordenados = [...agrupar(visiveis, 'grupo')].sort(([a], [b]) => posicao(a) - posicao(b));
   const cartoes = pessoas => h('div', { class: 'grade' }, pessoas.map(p => h('a', { class: 'cartao pessoa-link', href: `#pessoa/${p.id}` },
     retrato(p, 'mini'),
     h('div', null,
