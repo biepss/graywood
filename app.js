@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=21';
+import { desenharTudo } from './render.js?v=22';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -15,6 +15,7 @@ const TABELAS = {
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
   calendario_estado: 'id', lembretes: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
+  ficha_jogo: 'id',
 };
 
 let banco;
@@ -46,6 +47,11 @@ const lembretes = editavel('lembretes');
 const calendario = {
   marcarHoje: ({ ano, mes, dia }) => conferir(banco.from('calendario_estado')
     .upsert({ id: 1, ano, mes, dia, atualizado_em: new Date().toISOString() })),
+};
+
+// Ficha de jogo: uma linha só (id 1) com a ficha inteira em JSON. Só o dono lê e grava.
+const fichaJogo = {
+  salvar: dados => conferir(banco.from('ficha_jogo').update({ dados, atualizado_em: new Date().toISOString() }).eq('id', 1)),
 };
 
 // ---------- Fotos ----------
@@ -157,7 +163,7 @@ async function mostrar(sessao) {
     let mapaFotos = new Map();
     try { mapaFotos = await fotos.carregar(); } catch (erro) { console.warn('Fotos indisponíveis:', erro); }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);

@@ -1,0 +1,624 @@
+// Ficha de jogo editável (aba Ficha).
+// O modelo e as contas vêm da ficha do site La Magie (github.com/hfp-br/La-Magie, do grupo de RPG,
+// usada com permissão). A ficha inteira fica numa linha só da tabela ficha_jogo (coluna dados, JSON).
+// Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
+// calculados aqui a cada mudança, como na ficha original.
+
+const ATRIBUTOS = [
+  ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
+  ['int', 'INT', 'Inteligência'], ['wis', 'SAB', 'Sabedoria'], ['cha', 'CAR', 'Carisma'],
+];
+const SIGLA = Object.fromEntries(ATRIBUTOS.map(([k, s]) => [k, s]));
+const NOME_ATRIBUTO = Object.fromEntries(ATRIBUTOS.map(([k, , n]) => [k, n]));
+
+const PERICIAS = [
+  ['Acrobacia', 'dex'], ['Adestramento', 'cha'], ['Atletismo', 'str'], ['Atuação', 'cha'], ['Cavalgar', 'dex'],
+  ['Conhecimento', 'int'], ['Cura', 'wis'], ['Diplomacia', 'cha'], ['Enganação', 'cha'], ['Fortitude', 'con'],
+  ['Furtividade', 'dex'], ['Guerra', 'int'], ['Iniciativa', 'dex'], ['Intimidação', 'cha'], ['Intuição', 'wis'],
+  ['Investigação', 'int'], ['Jogatina', 'cha'], ['Ladinagem', 'dex'], ['Luta', 'str'], ['Misticismo', 'int'],
+  ['Nobreza', 'int'], ['Ofício', 'int'], ['Percepção', 'wis'], ['Pilotagem', 'dex'], ['Pontaria', 'dex'],
+  ['Reflexos', 'dex'], ['Religião', 'wis'], ['Sobrevivência', 'wis'], ['Vontade', 'wis'],
+];
+const ATRIBUTO_DA_PERICIA = Object.fromEntries(PERICIAS);
+
+// Progressão de perícia da La Magie: já inclui a metade do nível.
+const PROGRESSAO = [
+  [1, 0, 2], [2, 1, 3], [4, 2, 4], [6, 3, 5], [7, 3, 7], [10, 5, 9], [14, 7, 11], [15, 7, 13], [20, 10, 16],
+];
+
+const TIPOS_EFEITO = [
+  ['skill', 'Perícia'], ['attribute', 'Atributo'], ['ac', 'CA'], ['maxHp', 'PV máximo'], ['hpPerLevel', 'PV por nível'],
+  ['attack', 'Ataques'], ['spell', 'Conjuração'], ['movement', 'Movimento'], ['carryCapacity', 'Peso carregável'],
+];
+
+const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['notas', 'Anotações']];
+
+const num = v => Number(v) || 0;
+const mod = total => Math.floor((total - 10) / 2);
+const fmt = n => (n >= 0 ? `+${n}` : String(n));
+const novoId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+const kg = n => `${(Math.round(n * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg`;
+
+// Garante que todas as partes existam, para a ficha nunca quebrar por falta de um campo.
+function normalizar(f) {
+  f.atributos = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...(f.atributos || {}) };
+  f.treinadas = Array.isArray(f.treinadas) ? f.treinadas : [];
+  f.pv = { atual: 0, temp: 0, nivel1: 0, porNivel: 0, ...(f.pv || {}) };
+  f.ca = { modo: 'natural', manual: 10, modos: [], ...(f.ca || {}) };
+  if (!f.ca.modos.length) f.ca.modos.push({ id: 'natural', nome: 'Defesa sem armadura', base: 10, atributos: ['dex'], limites: {}, bonusFixo: 0 });
+  if (!f.ca.modos.some(m => m.manual)) f.ca.modos.push({ id: 'manual', nome: 'CA manual', manual: true });
+  f.conjuracao = { atributo: 'cha', formula: 'legacy', ...(f.conjuracao || {}) };
+  f.dinheiro = { t: 0, po: 0, pp: 0, pc: 0, pl: 0, ...(f.dinheiro || {}) };
+  for (const chave of ['recursos', 'marcadores', 'grupos', 'ataques', 'inventario']) if (!Array.isArray(f[chave])) f[chave] = [];
+  for (const g of f.grupos) {
+    g.id ||= novoId();
+    g.itens = Array.isArray(g.itens) ? g.itens : [];
+    for (const it of g.itens) { it.id ||= novoId(); it.efeitos = it.efeitos || []; }
+  }
+  for (const lista of [f.ataques, f.inventario, f.recursos, f.marcadores]) for (const x of lista) x.id ||= novoId();
+  f.efeitosPoderes = f.efeitosPoderes || {};
+  f.nivel = Math.max(1, num(f.nivel) || 1);
+  return f;
+}
+
+// ---------- Contas (iguais às da La Magie) ----------
+
+function calcular(f, poderes) {
+  const ativo = e => !e.marcador || f.marcadores.some(m => m.id === e.marcador && m.ativo);
+  const todos = [];
+  for (const g of f.grupos) for (const it of g.itens) for (const e of it.efeitos) todos.push({ ...e, fonte: it.nome || 'Habilidade' });
+  for (const [chave, lista] of Object.entries(f.efeitosPoderes)) {
+    const fonte = chave.startsWith('obs') ? `Obsidiana ${chave.slice(3)}` : poderes.find(p => `p${p.id}` === chave)?.nome || 'Poder';
+    for (const e of lista) todos.push({ ...e, fonte });
+  }
+  const ativos = todos.filter(ativo);
+  const de = tipo => ativos.filter(e => e.tipo === tipo);
+  const soma = lista => lista.reduce((s, e) => s + num(e.bonus), 0);
+  const nivel = Math.max(1, num(f.nivel));
+
+  const atributo = {};
+  for (const [k] of ATRIBUTOS) {
+    const efs = de('attribute').filter(e => e.atributo === k);
+    const base = num(f.atributos[k]);
+    const total = base + soma(efs);
+    atributo[k] = { base, efs, total, mod: mod(total) };
+  }
+  const modDe = k => atributo[k]?.mod ?? 0;
+
+  const progressao = treinada => {
+    let bonus = treinada ? 2 : 0;
+    for (const [n, sem, com] of PROGRESSAO) if (nivel >= n) bonus = treinada ? com : sem;
+    return bonus;
+  };
+  const pericia = nome => {
+    const k = ATRIBUTO_DA_PERICIA[nome];
+    const treinada = f.treinadas.includes(nome);
+    const prog = progressao(treinada);
+    const efs = de('skill').filter(e => e.pericia === nome);
+    const total = modDe(k) + prog + soma(efs);
+    const linhas = [nome, '', `${SIGLA[k]} ${atributo[k].total}: ${fmt(modDe(k))}`, `½ nível (${nivel}): ${fmt(Math.floor(nivel / 2))}`,
+      treinada ? `Treinamento: ${fmt(prog - Math.floor(nivel / 2))} (progressão total ${fmt(prog)})` : `Não treinada: progressão ${fmt(prog)}`];
+    if (efs.length) {
+      linhas.push('', 'Habilidades:');
+      for (const e of efs) linhas.push(`• ${e.fonte}${num(e.bonus) ? `: ${fmt(num(e.bonus))}` : ''}${e.texto ? (num(e.bonus) ? ` — ${e.texto}` : `\n  ${e.texto}`) : ''}`);
+    }
+    linhas.push('', `Total: ${fmt(total)}`);
+    return { total, treinada, k, prog, efs, dica: linhas.join('\n') };
+  };
+
+  // PV máximo: nível 1 + (níveis seguintes × (PV por nível + bônus por nível)) + bônus no máximo.
+  const porNivel = soma(de('hpPerLevel'));
+  const pvMax = num(f.pv.nivel1) + (nivel - 1) * (num(f.pv.porNivel) + porNivel) + soma(de('maxHp'));
+  const pvDica = [`Nível 1: ${num(f.pv.nivel1)} PV`,
+    nivel > 1 && `Níveis 2–${nivel}: ${nivel - 1} × (${num(f.pv.porNivel)}${porNivel ? ` + bônus ${fmt(porNivel)}` : ''}) = ${(nivel - 1) * (num(f.pv.porNivel) + porNivel)}`,
+    ...de('hpPerLevel').map(e => `• ${e.fonte}: ${fmt(num(e.bonus))} por nível após o 1º`),
+    ...de('maxHp').map(e => `• ${e.fonte}: ${fmt(num(e.bonus))} no PV máximo`),
+    `Total: ${pvMax}`].filter(Boolean).join('\n');
+
+  // CA: base do modo escolhido + modificadores (com limite, se houver) + bônus fixo + efeitos de CA.
+  const modo = f.ca.modos.find(m => m.id === f.ca.modo) || f.ca.modos[0];
+  const linhasCa = [];
+  if (!modo || modo.manual) linhasCa.push(['CA manual', num(f.ca.manual)]);
+  else {
+    linhasCa.push([modo.nome || 'Base', num(modo.base)]);
+    for (const k of modo.atributos || []) {
+      const limite = modo.limites?.[k];
+      const valor = limite === undefined || limite === null || limite === '' ? modDe(k) : Math.min(modDe(k), num(limite));
+      if (valor) linhasCa.push([SIGLA[k], valor]);
+    }
+    if (num(modo.bonusFixo)) linhasCa.push(['Bônus fixo', num(modo.bonusFixo)]);
+  }
+  for (const e of de('ac')) if (num(e.bonus)) linhasCa.push([e.fonte, num(e.bonus)]);
+  const ca = linhasCa.reduce((s, [, v]) => s + v, 0);
+  const caTexto = `${linhasCa.map(([n, v], i) => (i ? `${n} ${v}` : `${n}: ${v}`)).join(' + ')} = ${ca}`;
+
+  const proficiencia = 2 + Math.floor((nivel - 1) / 4);
+  const movimento = num(f.movimento) + soma(de('movement'));
+  const carga = Math.max(0, atributo.str.total * 15 * 0.453592 + soma(de('carryCapacity')));
+  const peso = f.inventario.reduce((s, i) => s + num(i.peso) * num(i.quantidade), 0);
+
+  const efsMagia = de('spell');
+  const modMagia = modDe(f.conjuracao.atributo);
+  const cd = (f.conjuracao.formula === 't20' ? 10 + Math.floor(nivel / 2) : 8 + proficiencia) + modMagia + soma(efsMagia);
+  const ataqueMagico = modMagia + proficiencia + efsMagia.reduce((s, e) => s + num(e.acerto), 0);
+
+  const efsAtaque = de('attack');
+  const ataque = a => {
+    const k = a.atributo || 'none';
+    const p = a.pericia ? pericia(a.pericia) : null;
+    const acerto = (k === 'none' ? 0 : modDe(k)) + (p ? p.prog + soma(p.efs) : 0) + soma(efsAtaque);
+    const kDano = a.atributoDano || k;
+    const bonusDano = kDano === 'none' ? 0 : modDe(kDano);
+    const extras = efsAtaque.map(e => String(e.dano || '').trim()).filter(Boolean);
+    const dano = [a.dado || '—', bonusDano > 0 ? `+${bonusDano}` : bonusDano < 0 ? String(bonusDano) : ''].join('') +
+      extras.map(x => (/^[+-]/.test(x) ? x : `+${x}`)).join('');
+    const margem = num(a.margem) || 20;
+    return { acerto, dano, critico: `${margem < 20 ? `${margem}–20` : '20'} / ×${num(a.multiplicador) || 2}` };
+  };
+
+  return {
+    nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque,
+    iniciativa: pericia('Iniciativa').total, passiva: 10 + pericia('Percepção').total,
+  };
+}
+
+// ---------- Tela ----------
+
+let pendente = null;
+let ouvindoSaida = false;
+
+export function painelFichaJogo(linha, ctx) {
+  const { h, painel, textoMarcado, poderes = [], api } = ctx;
+  const f = normalizar(structuredClone(linha.dados || {}));
+  const raiz = painel('mecanica', null, null);
+  raiz.classList.add('fj');
+  const corpo = h('div', { class: 'fj-corpo' });
+  const status = h('span', { class: 'fj-status', 'aria-live': 'polite' }, api ? '' : 'Só leitura: entre no site para editar.');
+  let parte = sessionStorage.getItem('fj-parte') || 'ficha';
+  const abertos = new Set();   // cartões abertos (sobrevivem ao redesenho)
+  const editando = new Set();  // habilidades em modo de edição
+  let vivos = [];              // [elemento, função] dos números calculados
+  let c = calcular(f, poderes);
+
+  // ---- salvar ----
+  let espera = null;
+  let fila = Promise.resolve();
+  const salvarAgora = () => {
+    clearTimeout(espera); espera = null;
+    const copia = structuredClone(f);
+    fila = fila.then(async () => {
+      try { await api.salvar(copia); if (!espera) status.textContent = 'Salvo'; status.classList.remove('erro'); }
+      catch (erro) { status.textContent = `Não salvou: ${erro.message}`; status.classList.add('erro'); }
+    });
+  };
+  const mudou = (redesenhar = false) => {
+    if (redesenhar) desenhar(); else atualizar();
+    if (!api) return;
+    status.textContent = 'Salvando…'; status.classList.remove('erro');
+    clearTimeout(espera);
+    espera = setTimeout(salvarAgora, 700);
+  };
+  // Ao fechar ou esconder a página, grava na hora o que ainda estava esperando.
+  pendente = () => { if (espera) salvarAgora(); };
+  if (!ouvindoSaida) {
+    addEventListener('pagehide', () => pendente?.());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pendente?.(); });
+    ouvindoSaida = true;
+  }
+
+  // ---- peças de formulário ----
+  const so = !api;
+  const vivo = (fn, tag = 'span', attrs = {}) => {
+    const el = h(tag, attrs);
+    vivos.push([el, fn]);
+    return el;
+  };
+  function atualizar() {
+    c = calcular(f, poderes);
+    for (const [el, fn] of vivos) {
+      const r = fn();
+      if (r && typeof r === 'object') { el.textContent = r.texto; if (r.dica != null) el.title = r.dica; }
+      else el.textContent = r;
+    }
+    const barra = corpo.querySelector('.fj-barra-cheia');
+    if (barra) {
+      barra.style.width = `${Math.min(100, c.carga ? (c.peso / c.carga) * 100 : 0)}%`;
+      barra.classList.toggle('pesado', c.peso > c.carga);
+    }
+  }
+  const campo = (obj, chave, { tipo = 'text', rotulo, classe, lista, aoMudar } = {}) => {
+    const el = h('input', { type: tipo, class: classe || (tipo === 'number' ? 'fj-num' : 'fj-txt'), 'aria-label': rotulo, title: rotulo,
+      inputmode: tipo === 'number' ? 'decimal' : null, step: tipo === 'number' ? 'any' : null, list: lista, disabled: so });
+    el.value = obj[chave] ?? '';
+    el.addEventListener('input', () => {
+      obj[chave] = tipo === 'number' ? (el.value === '' ? 0 : Number(el.value)) : el.value;
+      aoMudar ? aoMudar() : mudou();
+    });
+    return el;
+  };
+  const texto = (obj, chave, rotulo, linhas = 3) => {
+    const el = h('textarea', { class: 'fj-area', 'aria-label': rotulo, rows: linhas, disabled: so });
+    el.value = obj[chave] ?? '';
+    const ajustar = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
+    el.addEventListener('input', () => { obj[chave] = el.value; ajustar(); mudou(); });
+    requestAnimationFrame(ajustar);
+    return el;
+  };
+  const escolha = (obj, chave, opcoes, rotulo, aoMudar) => {
+    const el = h('select', { class: 'fj-sel', 'aria-label': rotulo, title: rotulo, disabled: so },
+      opcoes.map(([v, t]) => h('option', { value: v }, t)));
+    // Valor que não está na lista (ex.: efeito novo) fica com a primeira opção.
+    if (!opcoes.some(([v]) => v === (obj[chave] ?? ''))) obj[chave] = opcoes[0]?.[0];
+    el.value = obj[chave] ?? '';
+    el.addEventListener('change', () => { obj[chave] = el.value; aoMudar ? aoMudar() : mudou(true); });
+    return el;
+  };
+  const botao = (rotulo, acao, classe = 'discreto', dica) =>
+    !so && h('button', { type: 'button', class: classe, title: dica, 'aria-label': dica, onclick: acao }, rotulo);
+  const rotulado = (rotulo, ...el) => h('label', { class: 'fj-rotulo' }, h('span', null, rotulo), el);
+  const remover = (lista, item, nome) => () => {
+    if (!confirm(`Apagar ${nome}?`)) return;
+    lista.splice(lista.indexOf(item), 1);
+    mudou(true);
+  };
+  const mover = (lista, item, passo) => () => {
+    const i = lista.indexOf(item), j = i + passo;
+    if (j < 0 || j >= lista.length) return;
+    [lista[i], lista[j]] = [lista[j], lista[i]];
+    mudou(true);
+  };
+  const cartao = (id, resumo, ...conteudo) => {
+    const el = h('details', { class: 'cartao fj-cartao', open: abertos.has(id) }, h('summary', null, resumo), conteudo);
+    el.addEventListener('toggle', () => (el.open ? abertos.add(id) : abertos.delete(id)));
+    return el;
+  };
+  // Botão − / + com o campo no meio (PV, recursos).
+  const contador = (obj, chave, rotulo, maximo) => {
+    const el = campo(obj, chave, { tipo: 'number', rotulo, classe: 'fj-num fj-num-grande' });
+    const passo = n => () => {
+      let v = num(obj[chave]) + n;
+      const teto = maximo?.();
+      if (teto != null && n > 0) v = Math.min(v, teto);
+      obj[chave] = v; el.value = v; mudou();
+    };
+    return h('div', { class: 'fj-contador' }, botao('−', passo(-1), 'fj-passo', `Tirar 1 de ${rotulo}`), el,
+      botao('+', passo(1), 'fj-passo', `Somar 1 em ${rotulo}`));
+  };
+
+  // ---- editor de efeitos (o mesmo da La Magie: tipo, alvo, bônus, texto e marcador) ----
+  function editorEfeitos(lista) {
+    const opMarcador = [['', 'Sempre ativo'], ...f.marcadores.map(m => [m.id, `Só com: ${m.nome}`])];
+    const linhaEfeito = e => h('div', { class: 'fj-efeito' },
+      escolha(e, 'tipo', TIPOS_EFEITO, 'Tipo do efeito'),
+      e.tipo === 'attribute' && escolha(e, 'atributo', ATRIBUTOS.map(([k, s]) => [k, s]), 'Atributo', () => mudou()),
+      e.tipo === 'skill' && escolha(e, 'pericia', PERICIAS.map(([n]) => [n, n]), 'Perícia', () => mudou()),
+      rotulado(e.tipo === 'attack' ? 'Acerto' : e.tipo === 'spell' ? 'CD' : 'Bônus', campo(e, 'bonus', { tipo: 'number', rotulo: 'Bônus' })),
+      e.tipo === 'attack' && rotulado('Dano', campo(e, 'dano', { rotulo: 'Dano extra (ex.: 1d6)', classe: 'fj-txt fj-curto' })),
+      e.tipo === 'spell' && rotulado('Ataque', campo(e, 'acerto', { tipo: 'number', rotulo: 'Bônus no ataque mágico' })),
+      campo(e, 'texto', { rotulo: 'Observação (aparece no detalhe da perícia)', classe: 'fj-txt fj-efeito-texto' }),
+      escolha(e, 'marcador', opMarcador, 'Quando vale', () => mudou()),
+      botao('✕', remover(lista, e, 'este efeito'), 'discreto perigo', 'Apagar efeito'));
+    return h('div', { class: 'fj-efeitos' },
+      lista.length > 0 && h('p', { class: 'fj-mini' }, 'Efeitos na ficha'),
+      lista.map(linhaEfeito),
+      botao('+ efeito', () => { lista.push({ tipo: 'skill', pericia: 'Acrobacia', bonus: 0 }); mudou(true); }, 'discreto', 'Adicionar efeito'));
+  }
+  const resumoEfeitos = lista => {
+    const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, ac: () => 'CA', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
+      attack: () => 'ataques', spell: () => 'CD', movement: () => 'movimento', carryCapacity: () => 'carga' };
+    const partes = lista.filter(e => num(e.bonus) || e.dano).map(e => `${(nomes[e.tipo] || (() => e.tipo))(e)} ${fmt(num(e.bonus))}${e.dano ? ` +${e.dano}` : ''}${e.marcador ? '*' : ''}`);
+    return partes.length ? h('span', { class: 'fj-etiqueta', title: '* só vale com o marcador ligado' }, partes.join(' · ')) : null;
+  };
+
+  // ---------- partes da ficha ----------
+
+  function cabecalho() {
+    const linha1 = h('div', { class: 'fj-cabeca' },
+      h('div', { class: 'fj-nome' }, campo(f, 'nome', { rotulo: 'Nome do personagem', classe: 'fj-txt fj-titulo' })),
+      h('div', { class: 'fj-dados' },
+        rotulado('Classe', campo(f, 'classe', { rotulo: 'Classe' })),
+        rotulado('Raça', campo(f, 'raca', { rotulo: 'Raça' })),
+        rotulado('Antecedente', campo(f, 'antecedente', { rotulo: 'Antecedente' })),
+        rotulado('Origem', campo(f, 'origem', { rotulo: 'Origem' })),
+        rotulado('Nível', campo(f, 'nivel', { tipo: 'number', rotulo: 'Nível', aoMudar: () => { f.nivel = Math.max(1, num(f.nivel)); mudou(); } })),
+        rotulado('XP', campo(f, 'xp', { tipo: 'number', rotulo: 'Experiência' })),
+        rotulado('Inspiração', campo(f, 'inspiracao', { tipo: 'number', rotulo: 'Inspiração' }))));
+    const tile = (rotulo, fn, extra) => h('div', { class: 'mec-numero' }, h('span', null, rotulo), vivo(fn, 'strong'), extra);
+    const numeros = h('div', { class: 'mec-numeros fj-numeros' },
+      h('div', { class: 'mec-numero fj-pv' }, h('span', null, 'PV'),
+        h('div', { class: 'fj-pv-linha' }, contador(f.pv, 'atual', 'PV atual', () => c.pvMax),
+          h('span', { class: 'fj-de' }, '/'), vivo(() => ({ texto: c.pvMax, dica: c.pvDica }), 'strong', { class: 'fj-dica' })),
+        h('div', { class: 'fj-pv-temp' }, rotulado('Temporário', campo(f.pv, 'temp', { tipo: 'number', rotulo: 'PV temporário' })))),
+      tile('CA', () => ({ texto: c.ca, dica: c.caTexto })),
+      tile('Iniciativa', () => ({ texto: fmt(c.iniciativa), dica: c.pericia('Iniciativa').dica })),
+      tile('Percepção passiva', () => ({ texto: c.passiva, dica: `10 + Percepção (${fmt(c.pericia('Percepção').total)})` })),
+      tile('Movimento', () => `${c.movimento} m`),
+      tile('Proficiência', () => fmt(c.proficiencia)),
+      f.recursos.map(r => h('div', { class: 'mec-numero' }, h('span', null, r.nome || 'Recurso'),
+        vivo(() => `${num(r.atual)} / ${num(r.max)}`, 'strong'))));
+    return [linha1, numeros];
+  }
+
+  function parteFicha() {
+    const atributos = h('div', { class: 'mec-atributos' }, ATRIBUTOS.map(([k, s, nome]) => h('div', { class: 'mec-atributo fj-atributo' },
+      h('span', { class: 'mec-sigla' }, s),
+      vivo(() => {
+        const a = c.atributo[k];
+        return { texto: a.total, dica: [nome, '', `Base: ${a.base}`, ...a.efs.map(e => `• ${e.fonte}: ${fmt(num(e.bonus))}`), '', `Valor final: ${a.total}`, `Modificador: ${fmt(a.mod)}`].join('\n') };
+      }, 'strong', { class: 'fj-dica' }),
+      vivo(() => fmt(c.atributo[k].mod), 'span', { class: 'mec-mod' }),
+      rotulado('base', campo(f.atributos, k, { tipo: 'number', rotulo: `${nome} (base)` })))));
+
+    const pericias = h('ul', { class: 'mec-pericias fj-pericias' }, PERICIAS.map(([nome, k]) => {
+      const caixa = h('input', { type: 'checkbox', checked: f.treinadas.includes(nome), disabled: so, 'aria-label': `${nome} treinada` });
+      const li = h('li', { class: f.treinadas.includes(nome) ? 'treinada' : null },
+        h('label', { class: 'fj-pericia' }, caixa, h('span', { class: 'mec-nome' }, nome)),
+        h('span', { class: 'mec-attr' }, SIGLA[k]),
+        vivo(() => ({ texto: fmt(c.pericia(nome).total), dica: c.pericia(nome).dica }), 'span', { class: 'mec-bonus fj-dica' }));
+      caixa.addEventListener('change', () => {
+        f.treinadas = caixa.checked ? [...new Set([...f.treinadas, nome])] : f.treinadas.filter(n => n !== nome);
+        li.classList.toggle('treinada', caixa.checked);
+        mudou();
+      });
+      return li;
+    }));
+
+    const outros = h('div', { class: 'grade-blocos' },
+      h('div', { class: 'bloco' }, h('h3', null, 'Proficiências e línguas'),
+        rotulado('Proficiências', texto(f, 'proficiencias', 'Proficiências', 2)),
+        rotulado('Línguas', texto(f, 'linguas', 'Línguas', 2))),
+      h('div', { class: 'bloco' }, h('h3', null, 'Conjuração'),
+        h('div', { class: 'fj-linha' },
+          rotulado('Atributo', escolha(f.conjuracao, 'atributo', ATRIBUTOS.map(([k, s]) => [k, s]), 'Atributo de conjuração', () => mudou())),
+          rotulado('Fórmula da CD', escolha(f.conjuracao, 'formula', [['legacy', 'Clássica: 8 + proficiência + atributo'], ['t20', 'T20: 10 + ½ nível + atributo']], 'Fórmula da CD', () => mudou()))),
+        h('p', { class: 'fj-resultado' }, 'CD ', vivo(() => c.cd, 'strong'), ' · ataque mágico ', vivo(() => fmt(c.ataqueMagico), 'strong'))));
+
+    return [
+      h('h3', { class: 'grupo' }, 'Atributos'),
+      h('p', { class: 'papel' }, 'Mude o valor base; o total já soma os bônus das habilidades. Pare o mouse sobre um número para ver a conta.'),
+      atributos,
+      h('h3', { class: 'grupo' }, 'Perícias'),
+      h('p', { class: 'papel' }, 'Marque a caixinha para treinar a perícia.'),
+      pericias,
+      h('h3', { class: 'grupo' }, 'Outros dados'),
+      outros,
+    ];
+  }
+
+  function parteCombate() {
+    // PV e defesa
+    const modo = f.ca.modos.find(m => m.id === f.ca.modo) || f.ca.modos[0];
+    // PV atual e temporário ficam no quadro do topo; aqui, a conta do máximo.
+    const pv = h('div', { class: 'bloco' }, h('h3', null, 'Pontos de vida'),
+      h('div', { class: 'fj-linha' },
+        rotulado('No nível 1', campo(f.pv, 'nivel1', { tipo: 'number', rotulo: 'PV no nível 1' })),
+        rotulado('Por nível', campo(f.pv, 'porNivel', { tipo: 'number', rotulo: 'PV por nível' }))),
+      h('p', { class: 'fj-resultado' }, 'Máximo: ', vivo(() => c.pvMax, 'strong')),
+      vivo(() => c.pvDica, 'p', { class: 'fj-conta' }),
+      botao('Descanso: PV cheio', () => { f.pv.atual = c.pvMax; mudou(true); }, 'botao'));
+
+    const ca = h('div', { class: 'bloco' }, h('h3', null, 'Classe de armadura'),
+      h('div', { class: 'fj-linha' },
+        rotulado('Fórmula', escolha(f.ca, 'modo', f.ca.modos.map(m => [m.id, m.nome || 'Fórmula']), 'Fórmula da CA')),
+        modo?.manual && rotulado('CA manual', campo(f.ca, 'manual', { tipo: 'number', rotulo: 'CA manual' }))),
+      modo && !modo.manual && h('div', { class: 'fj-linha' },
+        rotulado('Nome', campo(modo, 'nome', { rotulo: 'Nome da fórmula' })),
+        rotulado('Base', campo(modo, 'base', { tipo: 'number', rotulo: 'Base da CA' })),
+        rotulado('Bônus fixo', campo(modo, 'bonusFixo', { tipo: 'number', rotulo: 'Bônus fixo' }))),
+      modo && !modo.manual && h('div', { class: 'fj-atributos-ca' }, h('span', { class: 'fj-mini' }, 'Soma o modificador de:'),
+        ATRIBUTOS.map(([k, s]) => {
+          const caixa = h('input', { type: 'checkbox', checked: (modo.atributos || []).includes(k), disabled: so });
+          caixa.addEventListener('change', () => {
+            modo.atributos = caixa.checked ? [...new Set([...(modo.atributos || []), k])] : (modo.atributos || []).filter(x => x !== k);
+            mudou();
+          });
+          return h('label', { class: 'fj-check' }, caixa, s);
+        })),
+      h('p', { class: 'fj-resultado' }, 'CA ', vivo(() => c.ca, 'strong')),
+      vivo(() => c.caTexto, 'p', { class: 'fj-conta' }),
+      h('div', { class: 'fj-linha' },
+        botao('+ fórmula de CA', () => { const m = { id: novoId(), nome: 'Nova fórmula de CA', base: 10, atributos: ['dex'], limites: {}, bonusFixo: 0 }; f.ca.modos.push(m); f.ca.modo = m.id; mudou(true); }),
+        modo && !modo.manual && f.ca.modos.filter(m => !m.manual).length > 1 &&
+          botao('Apagar esta fórmula', () => { if (!confirm('Apagar esta fórmula de CA?')) return; f.ca.modos.splice(f.ca.modos.indexOf(modo), 1); f.ca.modo = f.ca.modos[0].id; mudou(true); }, 'discreto perigo')));
+
+    const recursos = h('div', { class: 'bloco' }, h('h3', null, 'Recursos'),
+      h('div', { class: 'fj-recursos' }, f.recursos.map(r => h('div', { class: 'fj-recurso' },
+        campo(r, 'nome', { rotulo: 'Nome do recurso', classe: 'fj-txt', aoMudar: () => mudou() }),
+        contador(r, 'atual', r.nome || 'recurso', () => num(r.max)),
+        h('span', { class: 'fj-de' }, '/'),
+        campo(r, 'max', { tipo: 'number', rotulo: `Máximo de ${r.nome || 'recurso'}` }),
+        botao('Encher', () => { r.atual = num(r.max); mudou(true); }, 'discreto', `Encher ${r.nome}`),
+        botao('✕', remover(f.recursos, r, `o recurso ${r.nome || ''}`), 'discreto perigo', 'Apagar recurso')))),
+      botao('+ recurso', () => { f.recursos.push({ id: novoId(), nome: 'Novo recurso', atual: 0, max: 1 }); mudou(true); }));
+
+    const marcadores = h('div', { class: 'bloco' }, h('h3', null, 'Marcadores de combate'),
+      h('p', { class: 'papel' }, 'Ligue um marcador quando a situação acontecer: os bônus que dependem dele passam a contar.'),
+      h('ul', { class: 'fj-marcadores' }, f.marcadores.map(m => {
+        const caixa = h('input', { type: 'checkbox', checked: !!m.ativo, disabled: so, 'aria-label': `Ligar ${m.nome}` });
+        caixa.addEventListener('change', () => { m.ativo = caixa.checked; mudou(); });
+        return h('li', null, caixa, campo(m, 'nome', { rotulo: 'Nome do marcador', aoMudar: () => mudou() }),
+          botao('✕', remover(f.marcadores, m, `o marcador ${m.nome}`), 'discreto perigo', 'Apagar marcador'));
+      })),
+      h('div', { class: 'fj-linha' },
+        botao('+ marcador', () => { f.marcadores.push({ id: novoId(), nome: 'Novo marcador', ativo: false }); mudou(true); }),
+        botao('Desligar todos', () => { f.marcadores.forEach(m => { m.ativo = false; }); mudou(true); })));
+
+    const opPericia = [['', 'Sem perícia'], ...PERICIAS.map(([n]) => [n, n])];
+    const opAtributo = [...ATRIBUTOS.map(([k, s]) => [k, s]), ['none', 'Sem atributo']];
+    const ataques = [h('h3', { class: 'grupo' }, 'Ataques'), h('div', { class: 'mec-habilidades' }, f.ataques.map(a => cartao(`a-${a.id}`,
+      [h('strong', null, a.nome || 'Ataque'),
+        vivo(() => { const r = c.ataque(a); return `${fmt(r.acerto)} · ${r.dano}`; }, 'span', { class: 'mec-acao' })],
+      h('div', { class: 'fj-linha' },
+        rotulado('Nome', campo(a, 'nome', { rotulo: 'Nome do ataque', aoMudar: () => mudou() })),
+        rotulado('Dado', campo(a, 'dado', { rotulo: 'Dado de dano', classe: 'fj-txt fj-curto' })),
+        rotulado('Tipo', campo(a, 'tipo', { rotulo: 'Tipo de dano', classe: 'fj-txt fj-curto' }))),
+      h('div', { class: 'fj-linha' },
+        rotulado('Atributo', escolha(a, 'atributo', opAtributo, 'Atributo do acerto', () => mudou())),
+        rotulado('Atributo no dano', escolha(a, 'atributoDano', [['', 'Mesmo do acerto'], ...opAtributo], 'Atributo no dano', () => mudou())),
+        rotulado('Perícia', escolha(a, 'pericia', opPericia, 'Perícia do ataque', () => mudou())),
+        rotulado('Margem', campo(a, 'margem', { tipo: 'number', rotulo: 'Margem de ameaça' })),
+        rotulado('Crítico ×', campo(a, 'multiplicador', { tipo: 'number', rotulo: 'Multiplicador de crítico' }))),
+      h('p', { class: 'fj-resultado' }, 'Acerto ', vivo(() => fmt(c.ataque(a).acerto), 'strong'), ' · dano ', vivo(() => c.ataque(a).dano, 'strong'),
+        ' · crítico ', vivo(() => c.ataque(a).critico, 'strong')),
+      rotulado('Anotações', texto(a, 'texto', 'Anotações do ataque', 2)),
+      h('div', { class: 'fj-linha' }, botao('↑', mover(f.ataques, a, -1), 'discreto', 'Subir'), botao('↓', mover(f.ataques, a, 1), 'discreto', 'Descer'),
+        botao('Apagar ataque', remover(f.ataques, a, `o ataque ${a.nome}`), 'discreto perigo'))))),
+    botao('+ ataque', () => { const a = { id: novoId(), nome: 'Novo ataque', dado: '1d6', atributo: 'str', pericia: 'Luta', margem: 20, multiplicador: 2 }; f.ataques.push(a); abertos.add(`a-${a.id}`); mudou(true); })];
+
+    return [h('div', { class: 'grade-blocos' }, pv, ca), ataques, h('div', { class: 'grade-blocos' }, recursos, marcadores)];
+  }
+
+  function parteHabilidades() {
+    const cartaoHabilidade = (g, it) => {
+      const id = `h-${it.id}`;
+      const emEdicao = editando.has(id);
+      const leitura = [it.texto ? h('div', { class: 'mec-texto' }, it.texto) : h('p', { class: 'papel' }, 'Sem descrição.'),
+        it.efeitos.length > 0 && h('ul', { class: 'fj-lista-efeitos' }, it.efeitos.map(e => h('li', null, descreverEfeito(e))))];
+      const alvo = { g: g.id };
+      const edicao = [
+        h('div', { class: 'fj-linha' },
+          rotulado('Nome', campo(it, 'nome', { rotulo: 'Nome da habilidade', aoMudar: () => mudou() })),
+          rotulado('Ação', campo(it, 'acao', { rotulo: 'Tipo de ação', lista: 'fj-acoes', classe: 'fj-txt fj-curto' }))),
+        rotulado('Descrição', texto(it, 'texto', 'Descrição', 4)),
+        editorEfeitos(it.efeitos),
+        h('div', { class: 'fj-linha' },
+          botao('↑', mover(g.itens, it, -1), 'discreto', 'Subir'), botao('↓', mover(g.itens, it, 1), 'discreto', 'Descer'),
+          // "Mover para" troca o item de grupo.
+          rotulado('Mover para', escolha(alvo, 'g', f.grupos.map(x => [x.id, x.nome]), 'Mover para o grupo', () => {
+            const destino = f.grupos.find(x => x.id === alvo.g);
+            if (!destino || destino === g) return;
+            g.itens.splice(g.itens.indexOf(it), 1); destino.itens.push(it); mudou(true);
+          })),
+          botao('Apagar habilidade', remover(g.itens, it, `a habilidade ${it.nome}`), 'discreto perigo'))];
+      return cartao(id, [h('strong', null, it.nome || 'Habilidade'), it.acao && h('span', { class: 'mec-acao' }, it.acao), resumoEfeitos(it.efeitos)],
+        botao(emEdicao ? 'Pronto' : 'Editar', () => { emEdicao ? editando.delete(id) : editando.add(id); abertos.add(id); desenhar(); }, 'discreto fj-editar'),
+        emEdicao ? edicao : leitura);
+    };
+
+    // Poderes sem Obsidiana entram no grupo Raça (regra do usuário: o que não cabe em outra categoria vai para Raça).
+    const daRaca = poderes.filter(x => x.obsidiana == null).sort((a, b) => a.ordem - b.ordem);
+    const grupoRaca = f.grupos.find(g => /^ra[çc]a$/i.test(g.nome.trim()));
+    const grupos = f.grupos.map(g => {
+      const id = `g-${g.id}`;
+      const emEdicao = editando.has(id);
+      return h('section', { class: 'fj-grupo' },
+        h('div', { class: 'fj-grupo-cabeca' },
+          emEdicao ? campo(g, 'nome', { rotulo: 'Nome do grupo', classe: 'fj-txt fj-grupo-nome', aoMudar: () => mudou() }) : h('h3', { class: 'grupo' }, g.nome),
+          botao(emEdicao ? 'Pronto' : 'Mudar grupo', () => { emEdicao ? editando.delete(id) : editando.add(id); desenhar(); }),
+          emEdicao && botao('↑', mover(f.grupos, g, -1), 'discreto', 'Subir grupo'),
+          emEdicao && botao('↓', mover(f.grupos, g, 1), 'discreto', 'Descer grupo'),
+          emEdicao && botao('Apagar grupo', () => {
+            if (g.itens.length && !confirm(`O grupo ${g.nome} tem ${g.itens.length} habilidades. Apagar tudo?`)) return;
+            f.grupos.splice(f.grupos.indexOf(g), 1); mudou(true);
+          }, 'discreto perigo')),
+        h('div', { class: 'mec-habilidades' }, g.itens.map(it => cartaoHabilidade(g, it)), g === grupoRaca && daRaca.map(cartaoPoder)),
+        botao(`+ habilidade em ${g.nome}`, () => {
+          const it = { id: novoId(), nome: 'Nova habilidade', acao: '', texto: '', efeitos: [] };
+          g.itens.push(it); abertos.add(`h-${it.id}`); editando.add(`h-${it.id}`); mudou(true);
+        }));
+    });
+
+    // Poderes das Obsidianas: o texto vem da tabela poderes (parte Poderes da ficha do Vesper);
+    // aqui só se editam os efeitos deles na conta da ficha. Poder sem Obsidiana conta como Raça.
+    function cartaoPoder(x) {
+      const id = `p-${x.id}`;
+      const chave = `p${x.id}`;
+      const lista = f.efeitosPoderes[chave] || [];
+      const acao = /^\|\s*Ativação\s*\|\s*([^|]+?)\s*\|/m.exec(x.texto || '')?.[1];
+      return cartao(id, [h('strong', null, x.nome), acao && h('span', { class: 'mec-acao' }, acao), resumoEfeitos(lista)],
+        h('div', { class: 'mec-poder' }, x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo), textoMarcado(x.texto)),
+        editando.has(id) ? editorEfeitos((f.efeitosPoderes[chave] ||= [])) : lista.length > 0 && h('ul', { class: 'fj-lista-efeitos' }, lista.map(e => h('li', null, descreverEfeito(e)))),
+        botao(editando.has(id) ? 'Pronto' : 'Editar efeitos', () => { editando.has(id) ? editando.delete(id) : editando.add(id); abertos.add(id); desenhar(); }, 'discreto'));
+    }
+    const ordenados = [...poderes].sort((a, b) => (a.obsidiana ?? 99) - (b.obsidiana ?? 99) || a.ordem - b.ordem);
+    const porObsidiana = new Map();
+    for (const x of ordenados) {
+      if (x.obsidiana == null && grupoRaca) continue; // já aparece no grupo Raça
+      const k = x.obsidiana ?? 'raca';
+      if (!porObsidiana.has(k)) porObsidiana.set(k, []);
+      porObsidiana.get(k).push(x);
+    }
+    const obsidianas = [...porObsidiana].map(([n, lista]) => {
+      const chave = `obs${n}`;
+      const geral = f.efeitosPoderes[chave] || [];
+      const id = `o-${n}`;
+      return h('section', { class: 'fj-grupo' },
+        h('h3', { class: 'grupo' }, n === 'raca' ? 'Poderes da Raça' : `Obsidiana ${n}`),
+        h('div', { class: 'mec-habilidades' }, lista.map(cartaoPoder)),
+        n !== 'raca' && (geral.length > 0 || editando.has(id)) && h('div', { class: 'fj-obs-geral' },
+          h('span', { class: 'fj-mini' }, `Efeitos da Obsidiana ${n} sem poder definido`),
+          editando.has(id) ? editorEfeitos((f.efeitosPoderes[chave] ||= [])) : h('ul', { class: 'fj-lista-efeitos' }, geral.map(e => h('li', null, descreverEfeito(e))))),
+        n !== 'raca' && botao(editando.has(id) ? 'Pronto' : `Efeitos gerais da Obsidiana ${n}`, () => { editando.has(id) ? editando.delete(id) : editando.add(id); desenhar(); }));
+    });
+
+    return [
+      h('p', { class: 'papel' }, 'Clique numa habilidade para abrir; "Editar" muda o texto e os efeitos (bônus que entram nas contas da ficha).'),
+      grupos,
+      botao('+ grupo de habilidades', () => {
+        let nome = 'Novo grupo', i = 2;
+        while (f.grupos.some(g => g.nome === nome)) nome = `Novo grupo ${i++}`;
+        const g = { id: novoId(), nome, itens: [] };
+        f.grupos.push(g); editando.add(`g-${g.id}`); mudou(true);
+      }),
+      obsidianas,
+      h('datalist', { id: 'fj-acoes' }, ['Ação padrão', 'Ação de movimento', 'Ação bônus', 'Ação livre', 'Ação completa', 'Reação'].map(v => h('option', { value: v }))),
+    ];
+  }
+
+  function descreverEfeito(e) {
+    const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia || 'Perícia', ac: 'CA', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
+      attack: 'Acerto dos ataques', spell: 'CD de magia', movement: 'Movimento', carryCapacity: 'Peso carregável' }[e.tipo] || e.tipo;
+    const marcador = e.marcador && f.marcadores.find(m => m.id === e.marcador)?.nome;
+    return [num(e.bonus) || !e.texto ? `${alvo} ${fmt(num(e.bonus))}` : alvo,
+      e.dano ? ` · dano +${e.dano}` : '', num(e.acerto) ? ` · ataque mágico ${fmt(num(e.acerto))}` : '',
+      e.texto ? ` — ${e.texto}` : '', marcador ? ` (só com: ${marcador})` : ''].join('');
+  }
+
+  function parteInventario() {
+    const linhas = f.inventario.map(i => h('tr', null,
+      h('td', null, campo(i, 'nome', { rotulo: 'Item' })),
+      h('td', null, campo(i, 'quantidade', { tipo: 'number', rotulo: `Quantidade de ${i.nome}` })),
+      h('td', null, campo(i, 'peso', { tipo: 'number', rotulo: `Peso (kg) de cada ${i.nome}` })),
+      h('td', { class: 'fj-peso' }, vivo(() => kg(num(i.peso) * num(i.quantidade)))),
+      h('td', { class: 'fj-acoes-item' }, botao('↑', mover(f.inventario, i, -1), 'discreto', 'Subir'), botao('✕', remover(f.inventario, i, i.nome || 'este item'), 'discreto perigo', 'Apagar item'))));
+    const moedas = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
+    return [
+      h('div', { class: 'grade-blocos' },
+        h('div', { class: 'bloco' }, h('h3', null, 'Carga'),
+          h('p', { class: 'fj-resultado' }, vivo(() => kg(c.peso), 'strong'), ' de ', vivo(() => kg(c.carga), 'strong')),
+          h('div', { class: 'fj-barra' }, vivo(() => '', 'span', { class: 'fj-barra-cheia' })),
+          h('p', { class: 'fj-conta' }, 'Capacidade: Força total × 15 × 0,4536 kg.')),
+        h('div', { class: 'bloco' }, h('h3', null, 'Dinheiro'),
+          h('div', { class: 'fj-linha' }, moedas.map(([k, r]) => rotulado(r, campo(f.dinheiro, k, { tipo: 'number', rotulo: r })))))),
+      h('h3', { class: 'grupo' }, `Itens (${f.inventario.length})`),
+      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'tabela fj-tabela' },
+        h('thead', null, h('tr', null, h('th', null, 'Item'), h('th', null, 'Qtd.'), h('th', null, 'Peso un.'), h('th', null, 'Total'), h('th', null, ''))),
+        h('tbody', null, linhas))),
+      botao('+ item', () => { f.inventario.push({ id: novoId(), nome: '', quantidade: 1, peso: 0, descricao: '' }); mudou(true);
+        requestAnimationFrame(() => corpo.querySelector('.fj-tabela tbody tr:last-child input')?.focus()); }),
+    ];
+  }
+
+  function parteNotas() {
+    return [h('div', { class: 'grade-blocos fj-notas' },
+      h('div', { class: 'bloco' }, h('h3', null, 'Anotações'), texto(f, 'notas', 'Anotações', 8)),
+      h('div', { class: 'bloco' }, h('h3', null, 'Anotações de combate'), texto(f, 'notasCombate', 'Anotações de combate', 8)),
+      h('div', { class: 'bloco' }, h('h3', null, 'Subtítulo da ficha'), texto(f, 'subtitulo', 'Subtítulo da ficha', 4)))];
+  }
+
+  function desenhar() {
+    vivos = [];
+    const foco = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+    const conteudo = { ficha: parteFicha, combate: parteCombate, habilidades: parteHabilidades, inventario: parteInventario, notas: parteNotas }[parte] || parteFicha;
+    const nav = h('nav', { class: 'fj-partes', 'aria-label': 'Partes da ficha' }, PARTES.map(([id, rotulo]) =>
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(id === parte), onclick: () => { parte = id; sessionStorage.setItem('fj-parte', id); desenhar(); } }, rotulo)));
+    corpo.replaceChildren(...cabecalho(), nav, h('div', { class: 'fj-parte' }, conteudo()),
+      h('p', { class: 'fontes mec-origem' }, f.copia || '', f.copia ? ' · ' : '', 'Modelo da ficha La Magie.'));
+    atualizar();
+    if (foco) corpo.querySelector(`[aria-label="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+  }
+
+  raiz.append(h('div', { class: 'fj-topo' }, h('h2', null, 'Ficha de jogo'), status), corpo);
+  desenhar();
+  return raiz;
+}

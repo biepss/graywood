@@ -1,8 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=21';
-import { montarCalendario } from './calendario.js?v=21';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=22';
+import { montarCalendario } from './calendario.js?v=22';
+import { painelFichaJogo } from './fichajogo.js?v=22';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1106,7 +1107,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [],
-    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ...dados,
+    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], ...dados,
   };
   estado.d = d;
   estado.raiz = raiz;
@@ -1134,8 +1135,15 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     lembretes: d.lembretes,
     api: opcoes.calendario && opcoes.lembretes ? { marcarHoje: opcoes.calendario.marcarHoje, lembretes: opcoes.lembretes } : null,
   });
+  // Aba Ficha: a ficha editável (tabela ficha_jogo). Sem ela, a cópia só de leitura (tabelas ficha_*).
+  const fichaJogo = d.ficha_jogo[0]
+    ? painelFichaJogo(d.ficha_jogo[0], {
+      h, painel, textoMarcado, api: opcoes.fichaJogo || null,
+      poderes: d.poderes.filter(x => Number(x.pessoa_id) === protagonista()?.id),
+    })
+    : painelMecanica(d);
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, painelMecanica(d), painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
+    nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {
