@@ -1,8 +1,8 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=18';
-import { montarCalendario } from './calendario.js?v=18';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=19';
+import { montarCalendario } from './calendario.js?v=19';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -370,7 +370,8 @@ function listaPoderes(p, poderes) {
     h('nav', { class: 'poderes-sumario', 'aria-label': 'Ir para um poder' }, ordenados.map(x =>
       h('button', { type: 'button', class: 'chip', onclick: () => ir(Number(x.id)) }, x.nome))),
     [...agrupar(ordenados, 'obsidiana')].map(([n, lista]) => h('section', { class: 'obsidiana-grupo' },
-      h('h3', { class: 'grupo' }, n === 'Outros' ? 'Outros' : `Obsidiana ${n}`),
+      // Sem Obsidiana = categoria Raça (o que não cabe em nenhuma outra, pela regra do usuário).
+      h('h3', { class: 'grupo' }, n === 'Outros' ? 'Raça' : `Obsidiana ${n}`),
       lista.map(x => h('article', { class: 'poder', id: `poder-${Number(x.id)}` },
         h('h4', null, x.nome),
         x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo),
@@ -982,17 +983,23 @@ function painelMecanica(d) {
   const grupoHabilidades = (grupo, cartoes) => [h('h3', { class: 'grupo' }, grupo), h('div', { class: 'mec-habilidades' }, cartoes)];
   const cartaoHabilidade = (nome, acao, corpo) => h('details', { class: 'cartao' },
     h('summary', null, h('strong', null, nome), acao && h('span', { class: 'mec-acao' }, acao)), corpo);
-  const grupos = [...agrupar(d.ficha_habilidades, 'grupo')].map(([grupo, lista]) => [grupo, grupoHabilidades(grupo, lista.map(x =>
-    cartaoHabilidade(x.nome, x.tipo_acao,
-      x.descricao ? h('div', { class: 'mec-texto' }, x.descricao) : h('p', { class: 'papel' }, 'Sem descrição na ficha.'))))]);
-  // Os poderes das Obsidianas vêm da tabela poderes (a mesma da parte Poderes da ficha do Vesper),
-  // no lugar dos "OB1" e "OB2" da ficha original. A etiqueta de ação sai da linha "| Ativação | ... |" do texto.
+  // Os poderes vêm da tabela poderes (a mesma da parte Poderes da ficha do Vesper), no lugar dos
+  // "OB1" e "OB2" da ficha original. A etiqueta de ação sai da linha "| Ativação | ... |" do texto.
+  // Poder sem Obsidiana vai para "Raça": é onde o usuário põe o que não cabe em nenhuma outra categoria.
+  const cartaoPoder = x => cartaoHabilidade(x.nome, /^\|\s*Ativação\s*\|\s*([^|]+?)\s*\|/m.exec(x.texto || '')?.[1],
+    h('div', { class: 'mec-poder' }, x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo), textoMarcado(x.texto)));
   const poderesVesper = d.poderes.filter(x => Number(x.pessoa_id) === protagonista()?.id)
     .sort((a, b) => (a.obsidiana ?? 99) - (b.obsidiana ?? 99) || a.ordem - b.ordem);
-  const obsidianas = [...agrupar(poderesVesper, 'obsidiana')].map(([n, lista]) => grupoHabilidades(
-    n === 'Outros' ? 'Outros poderes' : `Obsidiana ${n}`,
-    lista.map(x => cartaoHabilidade(x.nome, /^\|\s*Ativação\s*\|\s*([^|]+?)\s*\|/m.exec(x.texto || '')?.[1],
-      h('div', { class: 'mec-poder' }, x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo), textoMarcado(x.texto))))));
+  const daRaca = poderesVesper.filter(x => x.obsidiana == null);
+  const porGrupo = agrupar(d.ficha_habilidades, 'grupo');
+  if (daRaca.length && !porGrupo.has('Raça')) porGrupo.set('Raça', []);
+  const grupos = [...porGrupo].map(([grupo, lista]) => [grupo, grupoHabilidades(grupo, [
+    ...lista.map(x => cartaoHabilidade(x.nome, x.tipo_acao,
+      x.descricao ? h('div', { class: 'mec-texto' }, x.descricao) : h('p', { class: 'papel' }, 'Sem descrição na ficha.'))),
+    ...(grupo === 'Raça' ? daRaca.map(cartaoPoder) : []),
+  ])]);
+  const obsidianas = [...agrupar(poderesVesper.filter(x => x.obsidiana != null), 'obsidiana')].map(([n, lista]) =>
+    grupoHabilidades(`Obsidiana ${n}`, lista.map(cartaoPoder)));
   // Ordem: o que veio da ficha, as Obsidianas e, por último, os ataques.
   const habilidades = [...grupos.filter(([g]) => g !== 'Ataques').map(([, el]) => el), obsidianas,
     grupos.filter(([g]) => g === 'Ataques').map(([, el]) => el)];
