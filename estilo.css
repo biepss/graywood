@@ -723,3 +723,38 @@ button.objetivo-titulo[aria-expanded="true"] { color: var(--ouro); }
   }
 }
 @media (prefers-reduced-motion: reduce) { .calendario { transition: none; } }
+
+/* ---------- Ficha de jogo (cópia do site La Magie) ---------- */
+.mec-resumo { color: var(--suave); margin: 0 0 16px; }
+.mec-resumo strong { color: var(--texto); font-weight: normal; font-size: 1.15rem; }
+.mec-numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.mec-numero, .mec-atributo {
+  display: grid; justify-items: center; gap: 2px; padding: 12px 8px; text-align: center;
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio);
+}
+.mec-numero span, .mec-sigla { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); }
+.mec-numero strong { font-weight: normal; font-size: 1.3rem; color: var(--ouro); }
+.mec-atributos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.mec-atributo { border-top: 3px solid var(--ouro); }
+.mec-atributo strong { font-weight: normal; font-size: 1.7rem; line-height: 1.1; }
+.mec-mod { color: var(--ouro); }
+.mec-base { font-size: .72rem; color: var(--suave); }
+.mec-pericias, .mec-itens { list-style: none; padding: 0; margin: 0; columns: 3 220px; column-gap: 24px; }
+.mec-pericias li, .mec-itens li {
+  break-inside: avoid; display: flex; align-items: baseline; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--borda);
+}
+.mec-pericias li { color: var(--suave); }
+.mec-pericias li.treinada { color: var(--texto); }
+.mec-marca { color: var(--borda); font-size: .7rem; }
+.treinada .mec-marca { color: var(--ouro); }
+.mec-nome { flex: 1; }
+.mec-attr, .mec-qtd, .mec-peso { font-size: .75rem; color: var(--suave); }
+.mec-bonus { min-width: 2.2em; text-align: right; }
+.treinada .mec-bonus { color: var(--ouro); }
+.mec-habilidades { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; align-items: start; }
+.mec-habilidades details[open] { grid-column: 1 / -1; }
+.mec-habilidades summary strong { font-weight: normal; flex: 1; }
+.mec-acao { font-size: .72rem; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(201, 164, 106, .45); color: var(--ouro); }
+.mec-texto { white-space: pre-line; margin-top: 10px; line-height: 1.55; color: var(--texto); }
+.mec-origem { margin-top: 24px; }
+@media (max-width: 640px) { .mec-atributos { grid-template-columns: repeat(3, 1fr); } }

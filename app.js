@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=16';
+import { desenharTudo } from './render.js?v=17';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -14,6 +14,7 @@ const TABELAS = {
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
   calendario_estado: 'id', lembretes: 'id',
+  ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
 };
 
 let banco;

@@ -1,8 +1,8 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=16';
-import { montarCalendario } from './calendario.js?v=16';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=17';
+import { montarCalendario } from './calendario.js?v=17';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -15,6 +15,7 @@ const CATEGORIAS = {
   objetivos: 'Objetivos',
   respostas: 'Respostas às dúvidas',
   sessoes: 'Sessões',
+  ficha: 'Ficha de jogo',
 };
 
 // Seções da ficha, na ordem em que aparecem. A primeira coluna é o nome da seção no banco.
@@ -941,6 +942,85 @@ function painelObjetivos(d) {
     arvore);
 }
 
+// ---------- Ficha de jogo ----------
+// Cópia da parte mecânica da ficha do site La Magie (tabelas ficha_*). Só leitura.
+
+const sinal = n => (Number(n) >= 0 ? `+${Number(n)}` : String(Number(n)));
+const pesoKg = n => `${Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kg`;
+
+function painelMecanica(d) {
+  const dado = (secao, campo) => d.ficha_dados.find(x => x.secao === secao && x.campo === campo)?.valor;
+  if (!d.ficha_dados.length) {
+    return painel('mecanica', 'Ficha de jogo', 'A ficha ainda não foi copiada para o banco.');
+  }
+
+  const resumo = ['Classe', 'Raça', 'Antecedente', 'Origem'].map(c => dado('Personagem', c)).filter(Boolean);
+  const numeros = [
+    ['PV', `${dado('Combate', 'PV atual')} / ${dado('Combate', 'PV máximo')}`],
+    ['PM', dado('Recursos', 'Pontos de Mana')],
+    ['CA', dado('Combate', 'CA')],
+    ['Iniciativa', dado('Combate', 'Iniciativa')],
+    ['Percepção passiva', dado('Combate', 'Percepção passiva')],
+    ['Movimento', dado('Combate', 'Movimento')],
+    ['Proficiência', dado('Personagem', 'Proficiência')],
+  ].filter(([, v]) => v);
+
+  const atributos = h('div', { class: 'mec-atributos' }, d.ficha_atributos.map(a =>
+    h('div', { class: 'mec-atributo', title: a.nome },
+      h('span', { class: 'mec-sigla' }, a.sigla),
+      h('strong', null, String(a.total)),
+      h('span', { class: 'mec-mod' }, sinal(a.modificador)),
+      a.base != null && a.base !== a.total && h('span', { class: 'mec-base' }, `base ${a.base}`))));
+
+  const pericias = h('ul', { class: 'mec-pericias' }, d.ficha_pericias.map(p =>
+    h('li', { class: p.treinada ? 'treinada' : null },
+      h('span', { class: 'mec-marca', 'aria-label': p.treinada ? 'treinada' : null }, p.treinada ? '◆' : '◇'),
+      h('span', { class: 'mec-nome' }, p.nome),
+      h('span', { class: 'mec-attr' }, p.atributo),
+      h('span', { class: 'mec-bonus' }, sinal(p.bonus)))));
+
+  const habilidades = [...agrupar(d.ficha_habilidades, 'grupo')].map(([grupo, lista]) => [
+    h('h3', { class: 'grupo' }, grupo),
+    h('div', { class: 'mec-habilidades' }, lista.map(x => h('details', { class: 'cartao' },
+      h('summary', null, h('strong', null, x.nome), x.tipo_acao && h('span', { class: 'mec-acao' }, x.tipo_acao)),
+      x.descricao ? h('div', { class: 'mec-texto' }, x.descricao) : h('p', { class: 'papel' }, 'Sem descrição na ficha.')))),
+  ]);
+
+  const pesoTotal = d.ficha_itens.reduce((soma, i) => soma + Number(i.peso_kg || 0), 0);
+  const itens = h('ul', { class: 'mec-itens' }, d.ficha_itens.map(i => h('li', null,
+    h('span', { class: 'mec-nome' }, i.nome),
+    i.quantidade > 1 && h('span', { class: 'mec-qtd' }, `×${i.quantidade}`),
+    Number(i.peso_kg) > 0 && h('span', { class: 'mec-peso' }, pesoKg(i.peso_kg)))));
+
+  const outros = ['Recursos', 'Maestria', 'Carga e dinheiro'].map(secao => {
+    const linhas = d.ficha_dados.filter(x => x.secao === secao);
+    return linhas.length > 0 && h('div', { class: 'bloco' }, h('h3', null, secao),
+      h('dl', { class: 'campos' }, linhas.map(x => h('div', { class: 'campo' }, h('dt', null, x.campo), h('dd', null, x.valor)))));
+  });
+  const extras = [['Personagem', 'Línguas'], ['Personagem', 'Proficiências'], ['Combate', 'Cálculo da CA'],
+    ['Combate', 'Atributo de conjuração'], ['Combate', 'Modificadores de combate']]
+    .map(([s, c]) => [c, dado(s, c)]).filter(([, v]) => v);
+
+  return painel('mecanica', 'Ficha de jogo', null,
+    h('p', { class: 'mec-resumo' }, h('strong', null, dado('Personagem', 'Nome') || ''),
+      ` · Nível ${dado('Personagem', 'Nível') || '?'} · `, resumo.join(' · ')),
+    h('div', { class: 'mec-numeros' }, numeros.map(([rotulo, valor]) =>
+      h('div', { class: 'mec-numero' }, h('span', null, rotulo), h('strong', null, valor)))),
+    h('h3', { class: 'grupo' }, 'Atributos'), atributos,
+    h('h3', { class: 'grupo' }, 'Perícias'), h('p', { class: 'papel' }, '◆ treinada'), pericias,
+    habilidades,
+    h('h3', { class: 'grupo' }, 'Equipamento'),
+    h('p', { class: 'papel' }, `${d.ficha_itens.length} itens · ${pesoKg(pesoTotal)} de ${dado('Carga e dinheiro', 'Capacidade de carga') || '?'}`),
+    itens,
+    h('h3', { class: 'grupo' }, 'Outros dados'),
+    h('div', { class: 'grade-blocos' }, outros,
+      extras.length > 0 && h('div', { class: 'bloco' }, h('h3', null, 'Detalhes'),
+        h('dl', { class: 'campos' }, extras.map(([c, v]) => h('div', { class: 'campo' }, h('dt', null, c), h('dd', null, v)))))),
+    h('p', { class: 'fontes mec-origem' }, 'Copiada do site La Magie',
+      (/(\d{4})-(\d{2})-(\d{2})/.exec(dado('Cópia', 'Origem da cópia') || '') || []).slice(1).reverse().join('/').replace(/^(.+)$/, ' em $1'),
+      ' · ',h('a', { href: `#arquivo/${Number(d.ficha_dados[0].fontes?.[0] || 0)}` }, 'ver o texto bruto')));
+}
+
 // ---------- Dúvidas e conclusões ----------
 
 function painelDuvidas(d) {
@@ -981,7 +1061,8 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
-    calendario_estado: [], lembretes: [], ...dados,
+    calendario_estado: [], lembretes: [],
+    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ...dados,
   };
   estado.d = d;
   estado.raiz = raiz;
@@ -992,7 +1073,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
+    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -1009,7 +1090,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     api: opcoes.calendario && opcoes.lembretes ? { marcarHoje: opcoes.calendario.marcarHoje, lembretes: opcoes.lembretes } : null,
   });
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
+    nav, botaoSom, ficha, painelMecanica(d), painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {
