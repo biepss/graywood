@@ -137,6 +137,11 @@ details.cartao summary { cursor: pointer; list-style: none; display: flex; flex-
 details.cartao summary::-webkit-details-marker { display: none; }
 details.cartao[open] { border-color: #4b4553; background: var(--cartao-2); }
 .grupo { color: var(--ouro); font-weight: normal; letter-spacing: .05em; margin: 26px 0 10px; }
+.subgrupo {
+  margin: 16px 0 8px; font-weight: normal; font-size: .78rem; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--suave); display: flex; align-items: center; gap: 10px;
+}
+.subgrupo::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(201, 164, 106, .35), transparent); }
 .papel { color: var(--suave); font-size: .88rem; width: 100%; }
 .situacao { font-size: .72rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--borda); color: var(--suave); }
 .situacao.morto, .situacao.morta { border-color: #5a3836; color: #d39a96; }

@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=10';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=11';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -519,7 +519,8 @@ function paginaPessoa(p, sub, base) {
   const secoes = montarSecoes(p, campos);
   const atual = secoes.find(s => s.chave === sub);
 
-  const chips = [p.situacao, ...linhas.map(l => l.destaque)].filter(Boolean);
+  const nivel = nivelNoNucleo(p);
+  const chips = [nivel && `Núcleo · ${NOMES_CIRCULO[nivel].toLowerCase()}`, p.situacao, ...linhas.map(l => l.destaque)].filter(Boolean);
   const topo = h('header', { class: 'ficha-topo' },
     retrato(p, 'retrato', `${base}/fotos`),
     h('div', { class: 'ficha-titulo' },
@@ -595,14 +596,21 @@ function painelPessoas() {
   const grupos = [];
   // O núcleo vem primeiro; os outros grupos seguem a ordem do banco.
   const ordenados = [...agrupar(visiveis, 'grupo')].sort(([a], [b]) => (b === 'O núcleo') - (a === 'O núcleo'));
+  const cartoes = pessoas => h('div', { class: 'grade' }, pessoas.map(p => h('a', { class: 'cartao pessoa-link', href: `#pessoa/${p.id}` },
+    retrato(p, 'mini'),
+    h('div', null,
+      h('strong', null, p.nome),
+      p.situacao && h('span', { class: `situacao ${p.situacao.toLowerCase()}` }, p.situacao),
+      p.papel && h('span', { class: 'papel' }, p.papel)))));
   for (const [grupo, pessoas] of ordenados) {
     grupos.push(h('h3', { class: 'grupo' }, grupo));
-    grupos.push(h('div', { class: 'grade' }, pessoas.map(p => h('a', { class: 'cartao pessoa-link', href: `#pessoa/${p.id}` },
-      retrato(p, 'mini'),
-      h('div', null,
-        h('strong', null, p.nome),
-        p.situacao && h('span', { class: `situacao ${p.situacao.toLowerCase()}` }, p.situacao),
-        p.papel && h('span', { class: 'papel' }, p.papel))))));
+    if (grupo !== 'O núcleo') { grupos.push(cartoes(pessoas)); continue; }
+    // O núcleo vem separado por nível, como nos círculos da aba Núcleo.
+    for (const nivel of [1, 2, 3, null]) {
+      const deste = pessoas.filter(p => nivelNoNucleo(p) === nivel);
+      if (!deste.length) continue;
+      grupos.push(h('h4', { class: 'subgrupo' }, nivel ? NOMES_CIRCULO[nivel] : 'Ainda sem nível'), cartoes(deste));
+    }
   }
   return painel('pessoas', 'Pessoas', 'Clique em alguém para abrir a ficha completa.', grupos);
 }
@@ -716,7 +724,13 @@ const ANEIS_NUCLEO = [
   { circulo: 2, cx: 978, cy: 540, rx: 630, ry: 398, d: 19 },
   { circulo: 1, cx: 978, cy: 540, rx: 442, ry: 306, d: 14 },
 ];
-const NOMES_CIRCULO = { 1: 'Círculo de dentro', 2: 'Círculo do meio', 3: 'Círculo de fora' };
+// Cada círculo é um nível: o primeiro no centro, o terceiro mais para fora.
+const NOMES_CIRCULO = { 1: 'Primeiro nível', 2: 'Segundo nível', 3: 'Terceiro nível' };
+// O nível de uma pessoa no Núcleo (o mais de dentro, se ela aparecer mais de uma vez no desenho).
+const nivelNoNucleo = p => {
+  const niveis = estado.d.nucleo.filter(n => Number(n.pessoa_id) === p.id).map(n => n.circulo);
+  return niveis.length ? Math.min(...niveis) : null;
+};
 
 // Número pseudoaleatório fixo por índice, para cada nome ter um ritmo próprio sem mudar a cada visita.
 const acaso = i => { const x = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return x - Math.floor(x); };
@@ -747,7 +761,7 @@ function painelNucleo(d) {
       grupo.map(n => nome(n, membros.indexOf(n))));
   });
 
-  const desenho = s('svg', { class: 'nucleo-svg', viewBox: '140 10 1640 1060', role: 'group', 'aria-label': 'O Núcleo, em três círculos' },
+  const desenho = s('svg', { class: 'nucleo-svg', viewBox: '140 10 1640 1060', role: 'group', 'aria-label': 'O Núcleo, em três níveis' },
     s('defs', null,
       s('linearGradient', { id: 'nucleo-fio', x1: '0', y1: '0', x2: '1', y2: '1' },
         s('stop', { offset: '0', 'stop-color': '#c9a46a' }),
