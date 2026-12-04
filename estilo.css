@@ -55,7 +55,9 @@ button:disabled { opacity: .5; cursor: wait; }
 .abas {
   position: sticky; top: 8px; z-index: 5;
   display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
-  padding: 6px; margin: 4px 0 10px; border-radius: 999px;
+  /* A barra fica do tamanho das abas e centralizada; em tela estreita ocupa a largura toda e rola. */
+  width: fit-content; max-width: 100%;
+  padding: 6px; margin: 4px auto 10px; border-radius: 999px;
   background: rgba(20, 19, 23, .55); border: 1px solid rgba(255, 255, 255, .06);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
