@@ -1,8 +1,8 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=15';
-import { montarCalendario } from './calendario.js?v=15';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=16';
+import { montarCalendario } from './calendario.js?v=16';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -594,7 +594,8 @@ function entrarNoSonho(evento, indice) {
 
 // Grupos escondidos da aba Pessoas a pedido do usuário. As fichas continuam no banco
 // e abrem pelos links de outras páginas; para mostrar de novo, tire o nome daqui.
-const GRUPOS_OCULTOS = new Set(['A loja do pai']);
+// Vargradia volta a aparecer quando entrar a próxima pessoa de lá (pedido do usuário).
+const GRUPOS_OCULTOS = new Set(['A loja do pai', 'Vargradia']);
 
 function painelPessoas() {
   const d = estado.d;
