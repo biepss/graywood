@@ -1,8 +1,8 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=19';
-import { montarCalendario } from './calendario.js?v=19';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=20';
+import { montarCalendario } from './calendario.js?v=20';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -639,13 +639,37 @@ function painelTempo(d) {
     h('ol', { class: 'linha' }, d.eventos.map(itemEvento)));
 }
 
+// Lugares por grupo (coluna regiao, na ordem abaixo). Um lugar com pai_id aparece dentro do
+// cartão do lugar onde fica (a taberna dentro de Vargradia). "marca" é a etiqueta do cartão.
+const ORDEM_REGIOES = ['A jornada agora', 'Continente de Vargradia', 'Outros lugares', 'Planos'];
+
 function painelLugares(d) {
+  const porOrdem = (a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || a.id - b.id;
+  const ids = new Set(d.lugares.map(l => l.id));
+  const filhos = l => d.lugares.filter(x => Number(x.pai_id) === l.id).sort(porOrdem);
+  const topo = d.lugares.filter(l => !l.pai_id || !ids.has(Number(l.pai_id))).sort(porOrdem);
+  const regioes = agrupar(topo, 'regiao');
+  const nomes = [...ORDEM_REGIOES.filter(r => regioes.has(r)), ...[...regioes.keys()].filter(r => !ORDEM_REGIOES.includes(r))];
+  const rotulo = r => (r === 'Outros' ? 'Sem grupo' : r); // "Outros" = lugar sem regiao (agrupar)
+
+  const cartao = l => h('article', { class: 'cartao lugar', id: `lugar-${Number(l.id)}` },
+    h('div', { class: 'lugar-topo' }, h('h3', null, l.nome), l.marca && h('span', { class: 'lugar-marca' }, l.marca)),
+    l.tipo && h('p', { class: 'papel' }, l.tipo),
+    l.descricao && h('p', null, l.descricao),
+    filhos(l).length > 0 && h('div', { class: 'lugar-dentro' },
+      h('p', { class: 'lugar-dentro-titulo' }, `Em ${l.nome}`),
+      filhos(l).map(f => h('div', { class: 'lugar-filho' },
+        h('h4', null, f.nome, f.tipo && h('span', { class: 'lugar-tipo' }, f.tipo)),
+        f.descricao && h('p', null, f.descricao)))),
+    fontes(l.fontes));
+
   return painel('lugares', 'Lugares', null,
-    h('div', { class: 'grade' }, d.lugares.map(l => h('article', { class: 'cartao' },
-      h('h3', null, l.nome),
-      l.tipo && h('p', { class: 'papel' }, l.tipo),
-      l.descricao && h('p', null, l.descricao),
-      fontes(l.fontes)))));
+    h('nav', { class: 'lugares-sumario', 'aria-label': 'Grupos de lugares' }, nomes.map(r =>
+      h('button', { type: 'button', class: 'chip', onclick: () => document.getElementById(`regiao-${chaveDe(r)}`)
+        ?.scrollIntoView({ block: 'start', behavior: poucoMovimento.matches ? 'auto' : 'smooth' }) }, rotulo(r)))),
+    nomes.map(r => h('section', { class: 'lugares-grupo', id: `regiao-${chaveDe(r)}` },
+      h('h3', { class: 'grupo' }, rotulo(r)),
+      h('div', { class: r === 'A jornada agora' ? 'grade lugares-jornada' : 'grade' }, regioes.get(r).map(cartao)))));
 }
 
 function cartaoObsidiana(o) {
@@ -1073,6 +1097,8 @@ function painelConclusoes(d) {
 
 let ouvindo = false;
 let abas = [];
+// Abas escondidas do menu a pedido do usuário (os dados continuam no banco).
+const ABAS_OCULTAS = new Set(['obsidianas', 'arquivo', 'duvidas', 'conclusoes']);
 
 export function desenharTudo(dados, raiz, opcoes = {}) {
   const d = {
@@ -1095,7 +1121,8 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
-  const nav = h('nav', { class: 'abas', 'aria-label': 'Seções' }, abas.map(([id, rotulo], i) =>
+  // As abas de ABAS_OCULTAS saem do menu, mas continuam abrindo por link (ex.: #arquivo/45).
+  const nav = h('nav', { class: 'abas', 'aria-label': 'Seções' }, abas.map(([id, rotulo], i) => !ABAS_OCULTAS.has(id) &&
     h('a', { href: `#${id}`, 'data-aba': id, onclick: e => { if (!e.currentTarget.hasAttribute('aria-current')) tocarAba(i); } }, rotulo)));
   const botaoSom = h('button', { type: 'button', class: 'som', onclick: alternarSom }, '☾');
   marcarSom(botaoSom, somLigado());
