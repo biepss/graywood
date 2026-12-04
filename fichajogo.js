@@ -28,7 +28,8 @@ const PROGRESSAO = [
 
 const TIPOS_EFEITO = [
   ['skill', 'Perícia'], ['attribute', 'Atributo'], ['ac', 'CA'], ['maxHp', 'PV máximo'], ['hpPerLevel', 'PV por nível'],
-  ['attack', 'Ataques'], ['spell', 'Conjuração'], ['movement', 'Movimento'], ['carryCapacity', 'Peso carregável'],
+  ['attack', 'Ataques'], ['threat', 'Margem de ameaça'], ['maxResource', 'Máximo de recurso'], ['spell', 'Conjuração'],
+  ['movement', 'Movimento'], ['carryCapacity', 'Peso carregável'],
 ];
 
 const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['notas', 'Anotações']];
@@ -57,19 +58,25 @@ function normalizar(f) {
   }
   for (const lista of [f.ataques, f.inventario, f.recursos, f.marcadores]) for (const x of lista) x.id ||= novoId();
   f.efeitosPoderes = f.efeitosPoderes || {};
+  f.efeitosVinculos = f.efeitosVinculos || {}; // id da categoria de vínculo -> efeitos de cada pessoa nela
   f.nivel = Math.max(1, num(f.nivel) || 1);
   return f;
 }
 
 // ---------- Contas (iguais às da La Magie) ----------
 
-function calcular(f, poderes) {
+function calcular(f, poderes, vinc) {
   const ativo = e => !e.marcador || f.marcadores.some(m => m.id === e.marcador && m.ativo);
   const todos = [];
   for (const g of f.grupos) for (const it of g.itens) for (const e of it.efeitos) todos.push({ ...e, fonte: it.nome || 'Habilidade' });
   for (const [chave, lista] of Object.entries(f.efeitosPoderes)) {
     const fonte = chave.startsWith('obs') ? `Obsidiana ${chave.slice(3)}` : poderes.find(p => `p${p.id}` === chave)?.nome || 'Poder';
     for (const e of lista) todos.push({ ...e, fonte });
+  }
+  // Filho dos sonhos: cada pessoa com vínculo soma os efeitos da categoria dela.
+  for (const v of vinc.lista) {
+    const cat = vinc.categorias.find(x => Number(x.id) === Number(v.categoria_id));
+    for (const e of (cat && f.efeitosVinculos[cat.id]) || []) todos.push({ ...e, fonte: `${v.nome} (${cat.nome})` });
   }
   const ativos = todos.filter(ativo);
   const de = tipo => ativos.filter(e => e.tipo === tipo);
@@ -152,12 +159,22 @@ function calcular(f, poderes) {
     const extras = efsAtaque.map(e => String(e.dano || '').trim()).filter(Boolean);
     const dano = [a.dado || '—', bonusDano > 0 ? `+${bonusDano}` : bonusDano < 0 ? String(bonusDano) : ''].join('') +
       extras.map(x => (/^[+-]/.test(x) ? x : `+${x}`)).join('');
-    const margem = num(a.margem) || 20;
-    return { acerto, dano, critico: `${margem < 20 ? `${margem}–20` : '20'} / ×${num(a.multiplicador) || 2}` };
+    // Margem de ameaça: a da arma, menos os aumentos (ex.: vínculo Antagonista).
+    const ameaca = de('threat');
+    const margem = Math.max(2, (num(a.margem) || 20) - soma(ameaca));
+    const critico = `${margem < 20 ? `${margem}–20` : '20'} / ×${num(a.multiplicador) || 2}`;
+    const dicaCritico = [`Margem da arma: ${num(a.margem) || 20}`, ...ameaca.map(e => `• ${e.fonte}: ameaça +${num(e.bonus)}`), `Margem final: ${margem}`].join('\n');
+    return { acerto, dano, critico, dicaCritico };
+  };
+  // Máximo de um recurso (PM etc.): o valor digitado mais os efeitos "Máximo de recurso".
+  const recurso = r => {
+    const efs = de('maxResource').filter(e => e.recurso === r.id);
+    const max = num(r.max) + soma(efs);
+    return { max, dica: [`Base: ${num(r.max)}`, ...efs.map(e => `• ${e.fonte}: ${fmt(num(e.bonus))}`), `Máximo: ${max}`].join('\n') };
   };
 
   return {
-    nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque,
+    nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque, recurso,
     iniciativa: pericia('Iniciativa').total, passiva: 10 + pericia('Percepção').total,
   };
 }
@@ -168,7 +185,8 @@ let pendente = null;
 let ouvindoSaida = false;
 
 export function painelFichaJogo(linha, ctx) {
-  const { h, painel, textoMarcado, poderes = [], api } = ctx;
+  const { h, painel, textoMarcado, poderes = [], api, extraPoder = () => null } = ctx;
+  const vinculos = ctx.vinculos || (() => ({ lista: [], categorias: [] }));
   const f = normalizar(structuredClone(linha.dados || {}));
   const raiz = painel('mecanica', null, null);
   raiz.classList.add('fj');
@@ -178,7 +196,9 @@ export function painelFichaJogo(linha, ctx) {
   const abertos = new Set();   // cartões abertos (sobrevivem ao redesenho)
   const editando = new Set();  // habilidades em modo de edição
   let vivos = [];              // [elemento, função] dos números calculados
-  let c = calcular(f, poderes);
+  let c = calcular(f, poderes, vinculos());
+  // Quando a lista de vínculos muda (tabela do Filho dos sonhos), as contas são refeitas.
+  ctx.aoMudarVinculos?.(() => atualizar());
 
   // ---- salvar ----
   let espera = null;
@@ -214,7 +234,7 @@ export function painelFichaJogo(linha, ctx) {
     return el;
   };
   function atualizar() {
-    c = calcular(f, poderes);
+    c = calcular(f, poderes, vinculos());
     for (const [el, fn] of vivos) {
       const r = fn();
       if (r && typeof r === 'object') { el.textContent = r.texto; if (r.dica != null) el.title = r.dica; }
@@ -292,7 +312,8 @@ export function painelFichaJogo(linha, ctx) {
       escolha(e, 'tipo', TIPOS_EFEITO, 'Tipo do efeito'),
       e.tipo === 'attribute' && escolha(e, 'atributo', ATRIBUTOS.map(([k, s]) => [k, s]), 'Atributo', () => mudou()),
       e.tipo === 'skill' && escolha(e, 'pericia', PERICIAS.map(([n]) => [n, n]), 'Perícia', () => mudou()),
-      rotulado(e.tipo === 'attack' ? 'Acerto' : e.tipo === 'spell' ? 'CD' : 'Bônus', campo(e, 'bonus', { tipo: 'number', rotulo: 'Bônus' })),
+      e.tipo === 'maxResource' && escolha(e, 'recurso', f.recursos.map(r => [r.id, r.nome || 'Recurso']), 'Recurso', () => mudou()),
+      rotulado(e.tipo === 'attack' ? 'Acerto' : e.tipo === 'spell' ? 'CD' : e.tipo === 'threat' ? 'Aumento' : 'Bônus', campo(e, 'bonus', { tipo: 'number', rotulo: 'Bônus' })),
       e.tipo === 'attack' && rotulado('Dano', campo(e, 'dano', { rotulo: 'Dano extra (ex.: 1d6)', classe: 'fj-txt fj-curto' })),
       e.tipo === 'spell' && rotulado('Ataque', campo(e, 'acerto', { tipo: 'number', rotulo: 'Bônus no ataque mágico' })),
       campo(e, 'texto', { rotulo: 'Observação (aparece no detalhe da perícia)', classe: 'fj-txt fj-efeito-texto' }),
@@ -305,7 +326,8 @@ export function painelFichaJogo(linha, ctx) {
   }
   const resumoEfeitos = lista => {
     const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, ac: () => 'CA', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
-      attack: () => 'ataques', spell: () => 'CD', movement: () => 'movimento', carryCapacity: () => 'carga' };
+      attack: () => 'ataques', spell: () => 'CD', movement: () => 'movimento', carryCapacity: () => 'carga', threat: () => 'ameaça',
+      maxResource: e => `${f.recursos.find(r => r.id === e.recurso)?.nome || 'recurso'} máx.` };
     const partes = lista.filter(e => num(e.bonus) || e.dano).map(e => `${(nomes[e.tipo] || (() => e.tipo))(e)} ${fmt(num(e.bonus))}${e.dano ? ` +${e.dano}` : ''}${e.marcador ? '*' : ''}`);
     return partes.length ? h('span', { class: 'fj-etiqueta', title: '* só vale com o marcador ligado' }, partes.join(' · ')) : null;
   };
@@ -335,7 +357,7 @@ export function painelFichaJogo(linha, ctx) {
       tile('Movimento', () => `${c.movimento} m`),
       tile('Proficiência', () => fmt(c.proficiencia)),
       f.recursos.map(r => h('div', { class: 'mec-numero' }, h('span', null, r.nome || 'Recurso'),
-        vivo(() => `${num(r.atual)} / ${num(r.max)}`, 'strong'))));
+        vivo(() => ({ texto: `${num(r.atual)} / ${c.recurso(r).max}`, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica' }))));
     return [linha1, numeros];
   }
 
@@ -424,10 +446,11 @@ export function painelFichaJogo(linha, ctx) {
     const recursos = h('div', { class: 'bloco' }, h('h3', null, 'Recursos'),
       h('div', { class: 'fj-recursos' }, f.recursos.map(r => h('div', { class: 'fj-recurso' },
         campo(r, 'nome', { rotulo: 'Nome do recurso', classe: 'fj-txt', aoMudar: () => mudou() }),
-        contador(r, 'atual', r.nome || 'recurso', () => num(r.max)),
+        contador(r, 'atual', r.nome || 'recurso', () => c.recurso(r).max),
         h('span', { class: 'fj-de' }, '/'),
-        campo(r, 'max', { tipo: 'number', rotulo: `Máximo de ${r.nome || 'recurso'}` }),
-        botao('Encher', () => { r.atual = num(r.max); mudou(true); }, 'discreto', `Encher ${r.nome}`),
+        vivo(() => ({ texto: c.recurso(r).max, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica fj-max' }),
+        rotulado('base', campo(r, 'max', { tipo: 'number', rotulo: `Máximo base de ${r.nome || 'recurso'}` })),
+        botao('Encher', () => { r.atual = c.recurso(r).max; mudou(true); }, 'discreto', `Encher ${r.nome}`),
         botao('✕', remover(f.recursos, r, `o recurso ${r.nome || ''}`), 'discreto perigo', 'Apagar recurso')))),
       botao('+ recurso', () => { f.recursos.push({ id: novoId(), nome: 'Novo recurso', atual: 0, max: 1 }); mudou(true); }));
 
@@ -456,10 +479,10 @@ export function painelFichaJogo(linha, ctx) {
         rotulado('Atributo', escolha(a, 'atributo', opAtributo, 'Atributo do acerto', () => mudou())),
         rotulado('Atributo no dano', escolha(a, 'atributoDano', [['', 'Mesmo do acerto'], ...opAtributo], 'Atributo no dano', () => mudou())),
         rotulado('Perícia', escolha(a, 'pericia', opPericia, 'Perícia do ataque', () => mudou())),
-        rotulado('Margem', campo(a, 'margem', { tipo: 'number', rotulo: 'Margem de ameaça' })),
+        rotulado('Margem da arma', campo(a, 'margem', { tipo: 'number', rotulo: 'Margem de ameaça da arma' })),
         rotulado('Crítico ×', campo(a, 'multiplicador', { tipo: 'number', rotulo: 'Multiplicador de crítico' }))),
       h('p', { class: 'fj-resultado' }, 'Acerto ', vivo(() => fmt(c.ataque(a).acerto), 'strong'), ' · dano ', vivo(() => c.ataque(a).dano, 'strong'),
-        ' · crítico ', vivo(() => c.ataque(a).critico, 'strong')),
+        ' · crítico ', vivo(() => ({ texto: c.ataque(a).critico, dica: c.ataque(a).dicaCritico }), 'strong', { class: 'fj-dica' })),
       rotulado('Anotações', texto(a, 'texto', 'Anotações do ataque', 2)),
       h('div', { class: 'fj-linha' }, botao('↑', mover(f.ataques, a, -1), 'discreto', 'Subir'), botao('↓', mover(f.ataques, a, 1), 'discreto', 'Descer'),
         botao('Apagar ataque', remover(f.ataques, a, `o ataque ${a.nome}`), 'discreto perigo'))))),
@@ -526,9 +549,31 @@ export function painelFichaJogo(linha, ctx) {
       const lista = f.efeitosPoderes[chave] || [];
       const acao = /^\|\s*Ativação\s*\|\s*([^|]+?)\s*\|/m.exec(x.texto || '')?.[1];
       return cartao(id, [h('strong', null, x.nome), acao && h('span', { class: 'mec-acao' }, acao), resumoEfeitos(lista)],
-        h('div', { class: 'mec-poder' }, x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo), textoMarcado(x.texto)),
+        h('div', { class: 'mec-poder' }, x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo), textoMarcado(x.texto), extraPoder(x)),
+        x.especial === 'vinculos' && efeitosDosVinculos(),
         editando.has(id) ? editorEfeitos((f.efeitosPoderes[chave] ||= [])) : lista.length > 0 && h('ul', { class: 'fj-lista-efeitos' }, lista.map(e => h('li', null, descreverEfeito(e)))),
         botao(editando.has(id) ? 'Pronto' : 'Editar efeitos', () => { editando.has(id) ? editando.delete(id) : editando.add(id); abertos.add(id); desenhar(); }, 'discreto'));
+    }
+    // Benefício de cada categoria de vínculo, em efeitos de ficha. Vale uma vez para cada pessoa na categoria.
+    function efeitosDosVinculos() {
+      const { categorias } = vinculos();
+      return h('div', { class: 'fj-vinculos' },
+        h('h5', { class: 'poder-titulo' }, 'Benefícios na ficha'),
+        h('p', { class: 'papel' }, 'Cada pessoa da tabela soma os efeitos da categoria dela. Mude uma pessoa de categoria na tabela e as contas mudam junto.'),
+        categorias.map(cat => {
+          const id = `v-${cat.id}`;
+          const efs = f.efeitosVinculos[cat.id] || [];
+          // "Quem" se atualiza sozinho quando a tabela de vínculos muda.
+          const quem = () => vinculos().lista.filter(v => Number(v.categoria_id) === Number(cat.id)).map(v => v.nome).join(', ');
+          return h('div', { class: 'fj-vinculo' },
+            h('div', { class: 'fj-vinculo-linha' },
+              h('strong', null, `${cat.emoji ? cat.emoji + ' ' : ''}${cat.nome}`),
+              h('span', { class: 'fj-mini-texto' }, cat.beneficio),
+              efs.length ? resumoEfeitos(efs) || h('span', { class: 'fj-mini-texto' }, 'sem bônus numérico') : h('span', { class: 'fj-mini-texto vazio' }, 'sem efeito na ficha'),
+              vivo(quem, 'span', { class: 'fj-vinculo-quem' }),
+              botao(editando.has(id) ? 'Pronto' : 'Editar', () => { editando.has(id) ? editando.delete(id) : editando.add(id); desenhar(); }, 'discreto')),
+            editando.has(id) && editorEfeitos((f.efeitosVinculos[cat.id] ||= [])));
+        }));
     }
     const ordenados = [...poderes].sort((a, b) => (a.obsidiana ?? 99) - (b.obsidiana ?? 99) || a.ordem - b.ordem);
     const porObsidiana = new Map();
@@ -567,7 +612,8 @@ export function painelFichaJogo(linha, ctx) {
 
   function descreverEfeito(e) {
     const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia || 'Perícia', ac: 'CA', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
-      attack: 'Acerto dos ataques', spell: 'CD de magia', movement: 'Movimento', carryCapacity: 'Peso carregável' }[e.tipo] || e.tipo;
+      attack: 'Acerto dos ataques', spell: 'CD de magia', movement: 'Movimento', carryCapacity: 'Peso carregável',
+      threat: 'Margem de ameaça', maxResource: `${f.recursos.find(r => r.id === e.recurso)?.nome || 'Recurso'} máximo` }[e.tipo] || e.tipo;
     const marcador = e.marcador && f.marcadores.find(m => m.id === e.marcador)?.nome;
     return [num(e.bonus) || !e.texto ? `${alvo} ${fmt(num(e.bonus))}` : alvo,
       e.dano ? ` · dano +${e.dano}` : '', num(e.acerto) ? ` · ataque mágico ${fmt(num(e.acerto))}` : '',

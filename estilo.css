@@ -864,4 +864,14 @@ button.fj-passo:hover { border-color: var(--ouro); color: var(--ouro); }
 @media (max-width: 600px) {
   .fj-pv { grid-column: 1 / -1; }
   .fj-tabela td:first-child { min-width: 150px; }
-}
+}.fj-max { color: var(--ouro); font-weight: normal; min-width: 1.6em; }
+.fj-recurso .fj-rotulo { grid-template-columns: auto auto; align-items: center; gap: 4px; }
+.fj-vinculos { margin-top: 14px; }
+.fj-vinculo { padding: 8px 0; border-bottom: 1px dashed var(--borda); }
+.fj-vinculo-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.fj-vinculo-linha strong { font-weight: normal; }
+.fj-mini-texto { font-size: .8rem; color: var(--suave); }
+.fj-mini-texto.vazio { opacity: .6; }
+.fj-vinculo-quem { font-size: .8rem; color: var(--ouro); }
+.fj-vinculo-quem:empty { display: none; }
+.fj-vinculo-linha .discreto { margin-left: auto; padding: 4px 10px; }

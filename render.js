@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=22';
-import { montarCalendario } from './calendario.js?v=22';
-import { painelFichaJogo } from './fichajogo.js?v=22';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=23';
+import { montarCalendario } from './calendario.js?v=23';
+import { painelFichaJogo } from './fichajogo.js?v=23';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -402,6 +402,7 @@ function painelVinculos(p) {
         await acao();
         d.vinculos = await api.carregar();
         desenhar(feito);
+        estado.aoMudarVinculos?.(); // a ficha de jogo refaz as contas (benefícios dos vínculos)
       } catch (erro) {
         desenhar('Não deu certo: ' + erro.message);
       }
@@ -1140,6 +1141,13 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     ? painelFichaJogo(d.ficha_jogo[0], {
       h, painel, textoMarcado, api: opcoes.fichaJogo || null,
       poderes: d.poderes.filter(x => Number(x.pessoa_id) === protagonista()?.id),
+      // Filho dos sonhos: a mesma tabela de vínculos da ficha do Vesper, e os vínculos entram nas contas.
+      extraPoder: x => x.especial === 'vinculos' && painelVinculos(protagonista()),
+      vinculos: () => ({
+        lista: d.vinculos.filter(v => Number(v.pessoa_id) === protagonista()?.id),
+        categorias: [...d.vinculo_categorias].sort((a, b) => a.ordem - b.ordem),
+      }),
+      aoMudarVinculos: fn => { estado.aoMudarVinculos = fn; },
     })
     : painelMecanica(d);
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
