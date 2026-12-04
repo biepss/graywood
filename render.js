@@ -1,7 +1,7 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=13';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=14';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -591,9 +591,13 @@ function entrarNoSonho(evento, indice) {
 
 // ---------- Pessoas ----------
 
+// Grupos escondidos da aba Pessoas a pedido do usuário. As fichas continuam no banco
+// e abrem pelos links de outras páginas; para mostrar de novo, tire o nome daqui.
+const GRUPOS_OCULTOS = new Set(['A loja do pai']);
+
 function painelPessoas() {
   const d = estado.d;
-  const visiveis = d.pessoas.filter(p => !ehProtagonista(p));
+  const visiveis = d.pessoas.filter(p => !ehProtagonista(p) && !GRUPOS_OCULTOS.has(p.grupo));
   const grupos = [];
   // O núcleo vem primeiro e o grupo de Vesper logo depois; os outros seguem a ordem do banco.
   const PRIMEIROS = ['O núcleo', 'O grupo'];
