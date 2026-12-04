@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=14';
+import { desenharTudo } from './render.js?v=15';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -13,6 +13,7 @@ const TABELAS = {
   perfil: 'id', pessoas: 'id', relacoes: 'id', lugares: 'id', eventos: 'ordem',
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
+  calendario_estado: 'id', lembretes: 'id',
 };
 
 let banco;
@@ -38,6 +39,13 @@ const editavel = tabela => ({
 
 const vinculos = editavel('vinculos');
 const objetivos = editavel('objetivos');
+const lembretes = editavel('lembretes');
+
+// Calendário: a tabela calendario_estado tem uma linha só (id 1) com o dia atual da história.
+const calendario = {
+  marcarHoje: ({ ano, mes, dia }) => conferir(banco.from('calendario_estado')
+    .upsert({ id: 1, ano, mes, dia, atualizado_em: new Date().toISOString() })),
+};
 
 // ---------- Fotos ----------
 // Balde privado "fotos", uma pasta por pessoa (pessoa-17/...). Só o dono lê e envia.
@@ -148,7 +156,7 @@ async function mostrar(sessao) {
     let mapaFotos = new Map();
     try { mapaFotos = await fotos.carregar(); } catch (erro) { console.warn('Fotos indisponíveis:', erro); }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);

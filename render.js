@@ -1,7 +1,8 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=14';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=15';
+import { montarCalendario } from './calendario.js?v=15';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -978,7 +979,8 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   const d = {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
-    poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [], ...dados,
+    poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
+    calendario_estado: [], lembretes: [], ...dados,
   };
   estado.d = d;
   estado.raiz = raiz;
@@ -999,8 +1001,15 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   marcarSom(botaoSom, somLigado());
 
   const ficha = h('section', { id: 'painel-ficha', class: 'painel ficha', hidden: true });
-  raiz.replaceChildren(nav, botaoSom, ficha, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
-    painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d));
+  // Calendário de La Magie na lateral esquerda; o resto do site fica na coluna da direita.
+  const calendario = montarCalendario({
+    hoje: d.calendario_estado[0] || null,
+    lembretes: d.lembretes,
+    api: opcoes.calendario && opcoes.lembretes ? { marcarHoje: opcoes.calendario.marcarHoje, lembretes: opcoes.lembretes } : null,
+  });
+  raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
+    nav, botaoSom, ficha, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
+    painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {
     window.addEventListener('hashchange', trocarRota);

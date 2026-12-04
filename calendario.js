@@ -1,0 +1,234 @@
+// Calendário de La Magie, na lateral esquerda do site.
+// Regras do servidor (Arquivo, nº 43): 12 meses de 30 dias, semana de 7 dias e lua num ciclo de 30 dias.
+// O dia atual fica na tabela calendario_estado (uma linha só) e os lembretes na tabela lembretes.
+// Todo texto vindo do banco entra como texto puro (nunca como HTML).
+
+const MESES = [
+  ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],
+  ['Sirravia', 'Verão'], ['Vigília', 'Verão'], ['Prussvia', 'Verão'],
+  ['Ceifa', 'Outono'], ['Contenda', 'Outono'], ['Clausura', 'Outono'],
+  ['Pharstyth', 'Inverno'], ['Véu', 'Inverno'], ['Pyra', 'Inverno'],
+];
+const SEMANA = [
+  ['Valk', 'Valkaria'], ['Hedryl', 'Khalmyr'], ['Luna', 'Lena'], ['Astar', 'Azgher'],
+  ['Dallia', 'Wynna'], ['Haya', 'Marah'], ['Leen', 'Ragnar (antiga faceta)'],
+];
+// Dia do mês em que cada fase começa.
+const FASES = [[1, '🌑', 'Lua Nova'], [8, '🌓', 'Lua Crescente'], [15, '🌕', 'Lua Cheia'], [23, '🌗', 'Lua Minguante']];
+
+// Os dias da semana partem de um ponto combinado com o usuário: 1º de Pharstyth de 5001 é Valk.
+// Como o ano tem 360 dias, cada ano novo começa três dias da semana depois do anterior.
+// Se o mestre disser outro ponto de partida, basta mudar ANCORA.
+const ANO_INICIAL = 5001;
+const numero = d => d.ano * 360 + (d.mes - 1) * 30 + (d.dia - 1);
+const ANCORA = numero({ ano: 5001, mes: 10, dia: 1 });
+const resto = (a, b) => ((a % b) + b) % b;
+const semanaDe = d => SEMANA[resto(numero(d) - ANCORA, 7)];
+const faseDe = dia => FASES.filter(([inicio]) => dia >= inicio).pop();
+const igual = (a, b) => !!a && !!b && numero(a) === numero(b);
+const dataDe = l => ({ ano: Number(l.ano), mes: Number(l.mes), dia: Number(l.dia) });
+const nomeCurto = d => `${d.dia} de ${MESES[d.mes - 1][0]}`;
+const nomeLongo = d => `${semanaDe(d)[0]}, ${nomeCurto(d)} de ${d.ano}`;
+
+function h(tag, atributos, ...filhos) {
+  const el = document.createElement(tag);
+  for (const [nome, valor] of Object.entries(atributos || {})) {
+    if (valor == null || valor === false) continue;
+    if (nome === 'class') el.className = valor;
+    else if (nome.startsWith('on')) el.addEventListener(nome.slice(2), valor);
+    else el.setAttribute(nome, valor === true ? '' : valor);
+  }
+  for (const filho of filhos.flat(Infinity)) {
+    if (filho == null || filho === false || filho === '') continue;
+    el.append(filho instanceof Node ? filho : String(filho));
+  }
+  return el;
+}
+
+// Devolve [botão que abre no celular, fundo escuro do celular, a lateral].
+// api: { marcarHoje(data), lembretes: { carregar, adicionar, remover } }. Sem api, só mostra.
+export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
+  let hoje = linha ? dataDe(linha) : null;
+  let lembretes = lista || [];
+  let escolhido = hoje || { ano: ANO_INICIAL, mes: 1, dia: 1 };
+  let vendo = { ano: escolhido.ano, mes: escolhido.mes };
+  let mensagem = '';
+  let ocupado = false;
+
+  const lateral = h('aside', { class: 'calendario', id: 'calendario', 'aria-label': 'Calendário de La Magie' });
+  const fundo = h('div', { class: 'calendario-fundo', hidden: true, onclick: () => abrir(false) });
+  const botaoAbrir = h('button', {
+    type: 'button', class: 'calendario-abrir', 'aria-controls': 'calendario', 'aria-expanded': 'false',
+    onclick: () => abrir(true),
+  });
+
+  // No celular a lateral vira uma gaveta que sai da esquerda.
+  function abrir(sim) {
+    lateral.classList.toggle('aberto', sim);
+    fundo.hidden = !sim;
+    botaoAbrir.setAttribute('aria-expanded', String(sim));
+    if (sim) lateral.querySelector('.cal-dia[aria-pressed="true"]')?.focus({ preventScroll: true });
+    else botaoAbrir.focus();
+  }
+  lateral.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && lateral.classList.contains('aberto')) abrir(false);
+  });
+
+  const doDia = d => lembretes.filter(l => igual(dataDe(l), d)).sort((a, b) => a.id - b.id);
+
+  const escolher = d => {
+    escolhido = d;
+    vendo = { ano: d.ano, mes: d.mes };
+    mensagem = '';
+    desenhar();
+  };
+  const mudarMes = passo => {
+    const total = vendo.ano * 12 + (vendo.mes - 1) + passo;
+    vendo = { ano: Math.floor(total / 12), mes: resto(total, 12) + 1 };
+    desenhar();
+  };
+
+  async function executar(texto, acao, feito) {
+    if (ocupado) return;
+    // Guarda onde estava o foco: os botões ficam desligados enquanto salva e o foco se perderia.
+    const foco = lateral.contains(document.activeElement) ? document.activeElement.dataset.foco : null;
+    ocupado = true;
+    mensagem = texto;
+    desenhar();
+    try {
+      await acao();
+      lembretes = await api.lembretes.carregar();
+      mensagem = feito;
+    } catch (erro) {
+      mensagem = 'Não deu certo: ' + erro.message;
+    }
+    ocupado = false;
+    desenhar(foco);
+  }
+
+  const marcarHoje = d => executar('Salvando…', async () => {
+    await api.marcarHoje(d);
+    hoje = { ...d };
+  }, `Hoje agora é ${nomeLongo(d)}.`);
+
+  function grade() {
+    const inicio = resto(numero({ ...vendo, dia: 1 }) - ANCORA, 7);
+    const casas = SEMANA.map(([nome, deus]) => h('abbr', { class: 'cal-semana', title: `${nome}, dia de ${deus}` }, nome.slice(0, 3)));
+    for (let i = 0; i < inicio; i++) casas.push(h('span', { class: 'cal-vazio', 'aria-hidden': 'true' }));
+    for (let dia = 1; dia <= 30; dia++) {
+      const d = { ...vendo, dia };
+      const quantos = doDia(d).length;
+      const fase = FASES.find(([comeco]) => comeco === dia);
+      const ehHoje = igual(d, hoje);
+      const passou = hoje && numero(d) < numero(hoje);
+      const rotulo = [`${semanaDe(d)[0]}, ${nomeCurto(d)}`, ehHoje && 'hoje', fase && `começa a ${fase[2]}`,
+        quantos && `${quantos} ${quantos > 1 ? 'lembretes' : 'lembrete'}`].filter(Boolean).join(', ');
+      casas.push(h('button', {
+        type: 'button', 'data-foco': `dia-${dia}`, 'aria-pressed': String(igual(d, escolhido)), 'aria-label': rotulo,
+        class: `cal-dia${ehHoje ? ' hoje' : ''}${passou ? ' passou' : ''}${quantos ? ' tem-lembrete' : ''}`,
+        onclick: () => escolher(d),
+      },
+      h('span', { class: 'cal-num' }, dia),
+      fase && h('span', { class: 'cal-lua', 'aria-hidden': 'true' }, fase[1]),
+      quantos > 0 && h('span', { class: 'cal-ponto', 'aria-hidden': 'true' })));
+    }
+    return h('div', { class: 'cal-grade' }, casas);
+  }
+
+  function detalhe() {
+    const e = escolhido;
+    const [nomeSemana, deus] = semanaDe(e);
+    const fase = faseDe(e.dia);
+    const ehHoje = igual(e, hoje);
+    const lista = doDia(e);
+
+    const entrada = api && h('input', {
+      type: 'text', maxlength: 500, placeholder: 'Novo lembrete', 'data-foco': 'novo',
+      'aria-label': `Novo lembrete para ${nomeCurto(e)}`,
+    });
+    const adicionar = () => {
+      const texto = entrada.value.trim();
+      if (!texto) { mensagem = 'Escreva o lembrete primeiro.'; desenhar(); return; }
+      executar('Guardando…', () => api.lembretes.adicionar({ ...e, texto }), 'Lembrete guardado.');
+    };
+    entrada?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); adicionar(); } });
+
+    return h('div', { class: 'cal-detalhe' },
+      h('h3', null, `${nomeSemana}, ${nomeCurto(e)}`),
+      h('p', { class: 'cal-info' }, `${e.ano} · ${MESES[e.mes - 1][1]} · dia de ${deus}`),
+      h('p', { class: 'cal-info' }, `${fase[1]} ${fase[2]}`),
+      api && h('div', { class: 'cal-acoes' },
+        ehHoje
+          ? [h('span', { class: 'cal-e-hoje' }, 'É hoje'),
+            h('button', { type: 'button', class: 'discreto', 'data-foco': 'avancar', onclick: () => {
+              const amanha = numero(e) + 1;
+              const d = { ano: Math.floor(amanha / 360), mes: Math.floor(resto(amanha, 360) / 30) + 1, dia: resto(amanha, 30) + 1 };
+              escolhido = d;
+              vendo = { ano: d.ano, mes: d.mes };
+              marcarHoje(d);
+            } }, 'Avançar um dia →')]
+          : h('button', { type: 'button', class: 'botao', 'data-foco': 'marcar', onclick: () => marcarHoje(e) }, 'Marcar como hoje')),
+      lista.length > 0 && h('ul', { class: 'cal-lembretes' }, lista.map(l => h('li', null,
+        h('span', null, l.texto),
+        api && h('button', {
+          type: 'button', class: 'discreto', 'aria-label': `Apagar o lembrete: ${l.texto}`, title: 'Apagar',
+          onclick: () => {
+            if (confirm(`Apagar o lembrete "${l.texto}"? Não dá para desfazer.`)) {
+              executar('Apagando…', () => api.lembretes.remover(l.id), 'Lembrete apagado.');
+            }
+          },
+        }, '×')))),
+      api && h('div', { class: 'cal-novo' }, entrada,
+        h('button', { type: 'button', class: 'botao', 'data-foco': 'adicionar', onclick: adicionar }, 'Adicionar')),
+      h('p', { class: 'cal-status', role: 'status' }, mensagem));
+  }
+
+  function proximos() {
+    if (!hoje) return h('p', { class: 'cal-vazio-texto' }, 'Marque o dia de hoje para ver aqui os próximos lembretes.');
+    const futuros = lembretes
+      .filter(l => numero(dataDe(l)) >= numero(hoje))
+      .sort((a, b) => numero(dataDe(a)) - numero(dataDe(b)) || a.id - b.id)
+      .slice(0, 6);
+    if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, 'Nenhum lembrete daqui para frente.');
+    return h('ul', { class: 'cal-proximos' }, futuros.map(l => {
+      const d = dataDe(l);
+      const falta = numero(d) - numero(hoje);
+      const quando = falta === 0 ? 'Hoje' : falta === 1 ? 'Amanhã' : `Em ${falta} dias`;
+      return h('li', null, h('button', { type: 'button', class: 'cal-proximo', onclick: () => escolher(d) },
+        h('span', { class: 'cal-quando' }, `${quando} · ${nomeCurto(d)}`),
+        h('span', null, l.texto)));
+    }));
+  }
+
+  function desenhar(focoGuardado) {
+    const foco = focoGuardado || (lateral.contains(document.activeElement) ? document.activeElement.dataset.foco : null);
+    const [nomeMes, estacao] = MESES[vendo.mes - 1];
+    const vendoHoje = hoje && hoje.ano === vendo.ano && hoje.mes === vendo.mes && igual(escolhido, hoje);
+    botaoAbrir.textContent = hoje ? `Calendário · ${nomeCurto(hoje)}` : 'Calendário';
+
+    lateral.replaceChildren(
+      h('div', { class: 'cal-topo' },
+        h('h2', null, 'Calendário'),
+        h('button', { type: 'button', class: 'calendario-fechar discreto', 'aria-label': 'Fechar calendário', onclick: () => abrir(false) }, '×')),
+      h('p', { class: 'cal-hoje' }, hoje
+        ? [h('span', null, 'Hoje: '), h('button', {
+          type: 'button', class: 'cal-link', 'data-foco': 'ir-hoje', disabled: vendoHoje || null,
+          title: 'Ir para o dia de hoje', onclick: () => escolher(hoje),
+        }, nomeLongo(hoje))]
+        : 'Escolha um dia e marque como hoje.'),
+      h('div', { class: 'cal-mes' },
+        h('button', { type: 'button', class: 'discreto', 'data-foco': 'antes', 'aria-label': 'Mês anterior', onclick: () => mudarMes(-1) }, '‹'),
+        h('div', null, h('strong', null, nomeMes), h('span', null, `${estacao} · ${vendo.ano}`)),
+        h('button', { type: 'button', class: 'discreto', 'data-foco': 'depois', 'aria-label': 'Próximo mês', onclick: () => mudarMes(1) }, '›')),
+      grade(),
+      detalhe(),
+      h('h3', { class: 'cal-subtitulo' }, 'Próximos lembretes'),
+      proximos());
+
+    if (ocupado) for (const el of lateral.querySelectorAll('button:not(.calendario-fechar), input')) el.disabled = true;
+    if (foco) lateral.querySelector(`[data-foco="${foco}"]`)?.focus({ preventScroll: true });
+  }
+
+  desenhar();
+  return [botaoAbrir, fundo, lateral];
+}
