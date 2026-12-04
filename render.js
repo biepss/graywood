@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=28';
-import { montarCalendario } from './calendario.js?v=28';
-import { painelFichaJogo } from './fichajogo.js?v=28';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=29';
+import { montarCalendario } from './calendario.js?v=29';
+import { painelFichaJogo } from './fichajogo.js?v=29';
 
 const CATEGORIAS = {
   perfil: 'Perfil',

@@ -13,17 +13,24 @@ const SEMANA = [
   ['Valk', 'Valkaria'], ['Hedryl', 'Khalmyr'], ['Luna', 'Lena'], ['Astar', 'Azgher'],
   ['Dallia', 'Wynna'], ['Haya', 'Marah'], ['Leen', 'Ragnar (antiga faceta)'],
 ];
-// Dia do mês em que cada fase começa.
-const FASES = [[1, '🌑', 'Lua Nova'], [8, '🌓', 'Lua Crescente'], [15, '🌕', 'Lua Cheia'], [23, '🌗', 'Lua Minguante']];
+// Fases da lua (tabela do mestre): [primeiro dia, ícone, nome, último dia].
+const FASES = [
+  [1, '🌑', 'Lua Nova', 3], [4, '🌒', 'Lua Crescente', 7], [8, '🌓', 'Quarto Crescente', 11],
+  [12, '🌔', 'Gibosa Crescente', 15], [16, '🌕', 'Lua Cheia', 18], [19, '🌖', 'Gibosa Minguante', 22],
+  [23, '🌗', 'Quarto Minguante', 26], [27, '🌘', 'Lua Minguante', 30],
+];
 
-// Os dias da semana partem de um ponto combinado com o usuário: 1º de Pharstyth de 5001 é Valk.
+// Os dias da semana partem do ponto dado pelo mestre: 1º de Pharstyth de 5001 é Luna,
+// e daí os dias seguem em ordem (Luna, Astar, Dallia, Haya, Leen, Valk, Hedryl...).
 // Como o ano tem 360 dias, cada ano novo começa três dias da semana depois do anterior.
-// Se o mestre disser outro ponto de partida, basta mudar ANCORA.
+// Se o mestre disser outro ponto de partida, basta mudar ANCORA ou DIA_DA_ANCORA.
 const ANO_INICIAL = 5001;
 const numero = d => d.ano * 360 + (d.mes - 1) * 30 + (d.dia - 1);
 const ANCORA = numero({ ano: 5001, mes: 10, dia: 1 });
+const DIA_DA_ANCORA = 2; // Luna, na lista SEMANA
 const resto = (a, b) => ((a % b) + b) % b;
-const semanaDe = d => SEMANA[resto(numero(d) - ANCORA, 7)];
+const posicaoNaSemana = d => resto(numero(d) - ANCORA + DIA_DA_ANCORA, 7);
+const semanaDe = d => SEMANA[posicaoNaSemana(d)];
 const faseDe = dia => FASES.filter(([inicio]) => dia >= inicio).pop();
 const igual = (a, b) => !!a && !!b && numero(a) === numero(b);
 const dataDe = l => ({ ano: Number(l.ano), mes: Number(l.mes), dia: Number(l.dia) });
@@ -112,7 +119,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
   }, `Hoje agora é ${nomeLongo(d)}.`);
 
   function grade() {
-    const inicio = resto(numero({ ...vendo, dia: 1 }) - ANCORA, 7);
+    const inicio = posicaoNaSemana({ ...vendo, dia: 1 });
     const casas = SEMANA.map(([nome, deus]) => h('abbr', { class: 'cal-semana', title: `${nome}, dia de ${deus}` }, nome.slice(0, 3)));
     for (let i = 0; i < inicio; i++) casas.push(h('span', { class: 'cal-vazio', 'aria-hidden': 'true' }));
     for (let dia = 1; dia <= 30; dia++) {
@@ -121,7 +128,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
       const fase = FASES.find(([comeco]) => comeco === dia);
       const ehHoje = igual(d, hoje);
       const passou = hoje && numero(d) < numero(hoje);
-      const rotulo = [`${semanaDe(d)[0]}, ${nomeCurto(d)}`, ehHoje && 'hoje', fase && `começa a ${fase[2]}`,
+      const rotulo = [`${semanaDe(d)[0]}, ${nomeCurto(d)}`, ehHoje && 'hoje', fase && `começo da fase ${fase[2]}`,
         quantos && `${quantos} ${quantos > 1 ? 'lembretes' : 'lembrete'}`].filter(Boolean).join(', ');
       casas.push(h('button', {
         type: 'button', 'data-foco': `dia-${dia}`, 'aria-pressed': String(igual(d, escolhido)), 'aria-label': rotulo,
@@ -156,7 +163,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
     return h('div', { class: 'cal-detalhe' },
       h('h3', null, `${nomeSemana}, ${nomeCurto(e)}`),
       h('p', { class: 'cal-info' }, `${e.ano} · ${MESES[e.mes - 1][1]} · dia de ${deus}`),
-      h('p', { class: 'cal-info' }, `${fase[1]} ${fase[2]}`),
+      h('p', { class: 'cal-info' }, `${fase[1]} ${fase[2]} (dia ${fase[0]} ao ${fase[3]})`),
       api && h('div', { class: 'cal-acoes' },
         ehHoje
           ? [h('span', { class: 'cal-e-hoje' }, 'É hoje'),
