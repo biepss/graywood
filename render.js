@@ -1,8 +1,8 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=17';
-import { montarCalendario } from './calendario.js?v=17';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=18';
+import { montarCalendario } from './calendario.js?v=18';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -979,12 +979,23 @@ function painelMecanica(d) {
       h('span', { class: 'mec-attr' }, p.atributo),
       h('span', { class: 'mec-bonus' }, sinal(p.bonus)))));
 
-  const habilidades = [...agrupar(d.ficha_habilidades, 'grupo')].map(([grupo, lista]) => [
-    h('h3', { class: 'grupo' }, grupo),
-    h('div', { class: 'mec-habilidades' }, lista.map(x => h('details', { class: 'cartao' },
-      h('summary', null, h('strong', null, x.nome), x.tipo_acao && h('span', { class: 'mec-acao' }, x.tipo_acao)),
-      x.descricao ? h('div', { class: 'mec-texto' }, x.descricao) : h('p', { class: 'papel' }, 'Sem descrição na ficha.')))),
-  ]);
+  const grupoHabilidades = (grupo, cartoes) => [h('h3', { class: 'grupo' }, grupo), h('div', { class: 'mec-habilidades' }, cartoes)];
+  const cartaoHabilidade = (nome, acao, corpo) => h('details', { class: 'cartao' },
+    h('summary', null, h('strong', null, nome), acao && h('span', { class: 'mec-acao' }, acao)), corpo);
+  const grupos = [...agrupar(d.ficha_habilidades, 'grupo')].map(([grupo, lista]) => [grupo, grupoHabilidades(grupo, lista.map(x =>
+    cartaoHabilidade(x.nome, x.tipo_acao,
+      x.descricao ? h('div', { class: 'mec-texto' }, x.descricao) : h('p', { class: 'papel' }, 'Sem descrição na ficha.'))))]);
+  // Os poderes das Obsidianas vêm da tabela poderes (a mesma da parte Poderes da ficha do Vesper),
+  // no lugar dos "OB1" e "OB2" da ficha original. A etiqueta de ação sai da linha "| Ativação | ... |" do texto.
+  const poderesVesper = d.poderes.filter(x => Number(x.pessoa_id) === protagonista()?.id)
+    .sort((a, b) => (a.obsidiana ?? 99) - (b.obsidiana ?? 99) || a.ordem - b.ordem);
+  const obsidianas = [...agrupar(poderesVesper, 'obsidiana')].map(([n, lista]) => grupoHabilidades(
+    n === 'Outros' ? 'Outros poderes' : `Obsidiana ${n}`,
+    lista.map(x => cartaoHabilidade(x.nome, /^\|\s*Ativação\s*\|\s*([^|]+?)\s*\|/m.exec(x.texto || '')?.[1],
+      h('div', { class: 'mec-poder' }, x.subtitulo && h('p', { class: 'poder-sub' }, x.subtitulo), textoMarcado(x.texto))))));
+  // Ordem: o que veio da ficha, as Obsidianas e, por último, os ataques.
+  const habilidades = [...grupos.filter(([g]) => g !== 'Ataques').map(([, el]) => el), obsidianas,
+    grupos.filter(([g]) => g === 'Ataques').map(([, el]) => el)];
 
   const pesoTotal = d.ficha_itens.reduce((soma, i) => soma + Number(i.peso_kg || 0), 0);
   const itens = h('ul', { class: 'mec-itens' }, d.ficha_itens.map(i => h('li', null,

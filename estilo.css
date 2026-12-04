@@ -758,3 +758,5 @@ button.objetivo-titulo[aria-expanded="true"] { color: var(--ouro); }
 .mec-texto { white-space: pre-line; margin-top: 10px; line-height: 1.55; color: var(--texto); }
 .mec-origem { margin-top: 24px; }
 @media (max-width: 640px) { .mec-atributos { grid-template-columns: repeat(3, 1fr); } }
+.mec-poder { margin-top: 6px; line-height: 1.55; }
+.mec-poder .tabela-rolagem { margin: 10px 0; }
