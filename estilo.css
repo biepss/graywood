@@ -874,4 +874,11 @@ button.fj-passo:hover { border-color: var(--ouro); color: var(--ouro); }
 .fj-mini-texto.vazio { opacity: .6; }
 .fj-vinculo-quem { font-size: .8rem; color: var(--ouro); }
 .fj-vinculo-quem:empty { display: none; }
-.fj-vinculo-linha .discreto { margin-left: auto; padding: 4px 10px; }
+.fj-vinculo-linha .discreto { margin-left: auto; padding: 4px 10px; }.fj-descanso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--cartao); }
+.fj-descanso .fj-mini { margin: 0; }
+.fj-descanso-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+button.fj-descanso-botao { padding: 5px 12px; border-radius: 999px; font-size: .88rem; background: none; }
+button.fj-descanso-botao:hover { border-color: var(--ouro); }
+.fj-descanso-ganho { color: var(--ouro); margin-left: 2px; }
+.fj-descanso-feito { flex-basis: 100%; margin: 2px 0 0; font-size: .88rem; color: var(--verde); }
+.fj-descanso-feito .discreto { padding: 2px 8px; }

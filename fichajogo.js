@@ -32,6 +32,16 @@ const TIPOS_EFEITO = [
   ['movement', 'Movimento'], ['carryCapacity', 'Peso carregável'],
 ];
 
+// Descanso de 8 horas (Tormenta20, regra enviada pelo usuário, arquivo nº 47):
+// recupera PV e PM iguais ao nível vezes o fator da qualidade (arredondado para baixo).
+const DESCANSOS = [
+  ['🔴', 'Ruim', 0.5, 'Relento, chão frio, chuva, lugar muito desconfortável'],
+  ['🟡', 'Normal', 1, 'Estalagem simples, cama comum, acampamento bem preparado'],
+  ['🟢', 'Confortável', 2, 'Quarto de qualidade, cama limpa, lugar silencioso e protegido'],
+  ['👑', 'Luxuoso', 3, 'Suíte de luxo, palácio, mansão nobre'],
+];
+const ehPM = r => /^(pm|pontos de mana)$/i.test(String(r.nome || '').trim());
+
 const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['notas', 'Anotações']];
 
 const num = v => Number(v) || 0;
@@ -358,7 +368,44 @@ export function painelFichaJogo(linha, ctx) {
       tile('Proficiência', () => fmt(c.proficiencia)),
       f.recursos.map(r => h('div', { class: 'mec-numero' }, h('span', null, r.nome || 'Recurso'),
         vivo(() => ({ texto: `${num(r.atual)} / ${c.recurso(r).max}`, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica' }))));
-    return [linha1, numeros];
+    return [linha1, numeros, barraDescanso()];
+  }
+
+  // ---- descanso ----
+  let ultimoDescanso = null; // para o botão "Desfazer"
+  function descansar([emoji, nome, fator]) {
+    const ganho = Math.floor(c.nivel * fator);
+    const pm = f.recursos.find(ehPM);
+    const antes = { pv: num(f.pv.atual), pm: pm ? num(pm.atual) : null };
+    // Recupera até o máximo; quem já está acima do máximo não perde nada.
+    const subir = (atual, max) => Math.max(atual, Math.min(max, atual + ganho));
+    f.pv.atual = subir(antes.pv, c.pvMax);
+    if (pm) pm.atual = subir(antes.pm, c.recurso(pm).max);
+    const partes = [`+${f.pv.atual - antes.pv} PV (${antes.pv} → ${f.pv.atual})`];
+    if (pm) partes.push(`+${pm.atual - antes.pm} PM (${antes.pm} → ${pm.atual})`);
+    ultimoDescanso = { texto: `${emoji} Descanso ${nome.toLowerCase()}: ${partes.join(', ')}.`, antes, pmId: pm?.id };
+    mudou(true);
+  }
+  function desfazerDescanso() {
+    if (!ultimoDescanso) return;
+    f.pv.atual = ultimoDescanso.antes.pv;
+    const pm = f.recursos.find(r => r.id === ultimoDescanso.pmId);
+    if (pm && ultimoDescanso.antes.pm != null) pm.atual = ultimoDescanso.antes.pm;
+    ultimoDescanso = null;
+    mudou(true);
+  }
+  function barraDescanso() {
+    if (so) return null;
+    return h('div', { class: 'fj-descanso' },
+      h('span', { class: 'fj-mini' }, 'Descanso (8 h)'),
+      h('div', { class: 'fj-descanso-botoes' }, DESCANSOS.map(d => {
+        const [emoji, nome, fator, exemplos] = d;
+        return h('button', { type: 'button', class: 'fj-descanso-botao', title: `${nome}: recupera ${fator === 0.5 ? 'metade do' : fator === 1 ? 'o' : `${fator}× o`} nível em PV e PM.\nEx.: ${exemplos}.`,
+          onclick: () => descansar(d) },
+          `${emoji} ${nome} `, vivo(() => `+${Math.floor(c.nivel * fator)}`, 'span', { class: 'fj-descanso-ganho' }));
+      })),
+      ultimoDescanso && h('p', { class: 'fj-descanso-feito', role: 'status' }, ultimoDescanso.texto, ' ',
+        h('button', { type: 'button', class: 'discreto', onclick: desfazerDescanso }, 'Desfazer')));
   }
 
   function parteFicha() {
@@ -417,7 +464,7 @@ export function painelFichaJogo(linha, ctx) {
         rotulado('Por nível', campo(f.pv, 'porNivel', { tipo: 'number', rotulo: 'PV por nível' }))),
       h('p', { class: 'fj-resultado' }, 'Máximo: ', vivo(() => c.pvMax, 'strong')),
       vivo(() => c.pvDica, 'p', { class: 'fj-conta' }),
-      botao('Descanso: PV cheio', () => { f.pv.atual = c.pvMax; mudou(true); }, 'botao'));
+      botao('Encher PV', () => { f.pv.atual = c.pvMax; mudou(true); }, 'discreto'));
 
     const ca = h('div', { class: 'bloco' }, h('h3', null, 'Classe de armadura'),
       h('div', { class: 'fj-linha' },
