@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=29';
-import { montarCalendario } from './calendario.js?v=29';
-import { painelFichaJogo } from './fichajogo.js?v=29';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=30';
+import { montarCalendario } from './calendario.js?v=30';
+import { painelFichaJogo } from './fichajogo.js?v=30';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -600,15 +600,21 @@ function entrarNoSonho(evento, indice) {
 // e abrem pelos links de outras páginas; para mostrar de novo, tire o nome daqui.
 // Vargradia volta a aparecer quando entrar a próxima pessoa de lá (pedido do usuário).
 const GRUPOS_OCULTOS = new Set(['A loja do pai', 'Vargradia']);
+// Grupos que aparecem mesmo sem ninguém cadastrado ainda (pedido do usuário).
+// Para pôr alguém num deles, a pessoa precisa ter exatamente esse nome na coluna grupo.
+const GRUPOS_FIXOS = ['Filhas de Sarah'];
 
 function painelPessoas() {
   const d = estado.d;
   const visiveis = d.pessoas.filter(p => !ehProtagonista(p) && !GRUPOS_OCULTOS.has(p.grupo));
   const grupos = [];
-  // O núcleo vem primeiro e o grupo de Vesper logo depois; os outros seguem a ordem do banco.
-  const PRIMEIROS = ['O núcleo', 'O grupo'];
+  // O núcleo vem primeiro, as Filhas de Sarah e o grupo de Vesper logo depois;
+  // os outros seguem a ordem do banco.
+  const PRIMEIROS = ['O núcleo', 'Filhas de Sarah', 'O grupo'];
   const posicao = g => (PRIMEIROS.includes(g) ? PRIMEIROS.indexOf(g) : PRIMEIROS.length);
-  const ordenados = [...agrupar(visiveis, 'grupo')].sort(([a], [b]) => posicao(a) - posicao(b));
+  const porGrupo = agrupar(visiveis, 'grupo');
+  for (const g of GRUPOS_FIXOS) if (!porGrupo.has(g)) porGrupo.set(g, []);
+  const ordenados = [...porGrupo].sort(([a], [b]) => posicao(a) - posicao(b));
   const cartoes = pessoas => h('div', { class: 'grade' }, pessoas.map(p => h('a', { class: 'cartao pessoa-link', href: `#pessoa/${p.id}` },
     retrato(p, 'mini'),
     h('div', null,
@@ -617,6 +623,7 @@ function painelPessoas() {
       p.papel && h('span', { class: 'papel' }, p.papel)))));
   for (const [grupo, pessoas] of ordenados) {
     grupos.push(h('h3', { class: 'grupo' }, grupo));
+    if (!pessoas.length) { grupos.push(h('p', { class: 'papel' }, 'Ninguém cadastrado aqui ainda.')); continue; }
     if (grupo !== 'O núcleo') { grupos.push(cartoes(pessoas)); continue; }
     // O núcleo vem separado por nível, como nos círculos da aba Núcleo.
     for (const nivel of [1, 2, 3, null]) {
