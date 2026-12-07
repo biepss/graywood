@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=33';
-import { montarCalendario } from './calendario.js?v=33';
-import { painelFichaJogo } from './fichajogo.js?v=33';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=34';
+import { montarCalendario } from './calendario.js?v=34';
+import { painelFichaJogo } from './fichajogo.js?v=34';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -113,6 +113,18 @@ function fotosDe(p) {
     const l = legendas.get(f.base) || (marca && legendas.get(marca[2])) || {};
     return { ...f, quem: marca ? marca[1] : null, legenda: l.legenda || '', secao: l.secao || null, ordem: l.ordem ?? 9999, perfilPadrao: !!l.perfil };
   });
+  // Ao baixar ou salvar, a foto vem com o nome da pessoa: "Maria (Daphne) 3.webp".
+  // O armazenamento manda esse nome quando o endereço leva "&download=<nome>".
+  const partes = partesDe(p);
+  const contagem = new Map();
+  for (const f of [...lista].sort((a, b) => a.tempo - b.tempo)) {
+    const n = (contagem.get(f.quem) || 0) + 1;
+    contagem.set(f.quem, n);
+    const quem = partes.find(x => x.chave === f.quem)?.nome || p.nome;
+    const ext = (/\.(\w+)$/.exec(f.nome || f.caminho) || [, 'webp'])[1];
+    f.nomeBaixar = `${quem} ${n}.${ext}`.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+    if (/^https?:/.test(f.url) && f.url.includes('?')) f.url += `&download=${encodeURIComponent(f.nomeBaixar)}`;
+  }
   const escolhida = lista.filter(f => f.perfil).sort((a, b) => b.tempo - a.tempo)[0]
     || lista.find(f => f.perfilPadrao);
   const resto = lista.filter(f => f !== escolhida).sort((a, b) => a.ordem - b.ordem || a.tempo - b.tempo);
@@ -198,6 +210,11 @@ function botaoPerfil(p, foto, aviso, depois) {
   } }, 'Usar como foto de perfil');
 }
 
+// Baixa a foto já com o nome da pessoa (o endereço da foto traz o nome; ver fotosDe).
+const botaoBaixar = f => f.nomeBaixar && h('a', {
+  class: 'discreto botao-baixar', href: f.url, download: f.nomeBaixar, title: `Baixar como "${f.nomeBaixar}"`,
+}, 'Baixar');
+
 // Galeria em tela cheia: setas ou teclado para navegar, Esc para fechar.
 function abrirGaleria(p, lista, inicio) {
   let i = inicio;
@@ -218,7 +235,7 @@ function abrirGaleria(p, lista, inicio) {
       h('span', { class: 'galeria-conta' }, ` ${i + 1} de ${lista.length}`)].filter(Boolean));
     acoes.replaceChildren(...[f.caminho === perfil?.caminho
       ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil')
-      : estado.fotos && botaoPerfil(p, f, null, fechar)].filter(Boolean));
+      : estado.fotos && botaoPerfil(p, f, null, fechar), botaoBaixar(f)].filter(Boolean));
   };
   const teclas = e => {
     if (e.key === 'Escape') fechar();
@@ -575,6 +592,7 @@ function secaoFotos(p) {
           f.caminho === capa?.caminho ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil') : botaoPerfil(p, f, aviso),
           f.secao && h('span', { class: 'etiqueta' }, f.secao),
           partes.length > 0 && deQuem(f),
+          botaoBaixar(f),
           h('button', { type: 'button', class: 'discreto', onclick: () => {
             if (confirm('Apagar esta foto? Não dá para desfazer.')) executarFoto(aviso, 'Apagando…', () => estado.fotos.apagar(f.caminho));
           } }, 'Apagar'))))))

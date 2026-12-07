@@ -611,6 +611,12 @@ button.objetivo-titulo[aria-expanded="true"] { color: var(--ouro); }
 .galeria-legenda .etiqueta { margin: 0 8px 0 0; }
 .galeria-conta { color: var(--suave); font-size: .85rem; }
 .galeria-acoes .discreto { border-color: var(--ouro); color: var(--ouro); }
+/* "Baixar" é um link com cara de botão discreto. */
+a.botao-baixar {
+  display: inline-block; text-decoration: none; border-radius: 10px; border: 1px solid var(--borda);
+}
+a.botao-baixar:hover { color: var(--texto); }
+.galeria-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .galeria-fechar, .galeria-seta {
   position: absolute; background: rgba(255, 255, 255, .06); border: 1px solid var(--borda);
   color: var(--texto); font-size: 1.8rem; line-height: 1; width: 48px; height: 48px; padding: 0; border-radius: 50%;
