@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=37';
+import { desenharTudo } from './render.js?v=38';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };

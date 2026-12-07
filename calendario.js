@@ -87,6 +87,11 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
 
   const doDia = d => lembretes.filter(l => igual(dataDe(l), d)).sort((a, b) => a.id - b.id);
   const eventosDoDia = d => eventos.filter(e => igual(dataDe(e), d)).sort((a, b) => a.ordem - b.ordem);
+  // Aniversários: nos anos seguintes, o mesmo dia e mês de um dia importante volta marcado, para lembrar.
+  const aniversariosDoDia = d => eventos
+    .filter(e => Number(e.mes) === d.mes && Number(e.dia) === d.dia && Number(e.ano) < d.ano)
+    .sort((a, b) => a.ano - b.ano || a.ordem - b.ordem);
+  const anos = n => `${n} ${n > 1 ? 'anos' : 'ano'}`;
 
   const escolher = d => {
     escolhido = d;
@@ -132,25 +137,30 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       const d = { ...vendo, dia };
       const quantos = doDia(d).length;
       const marcos = eventosDoDia(d);
+      const lembrancas = aniversariosDoDia(d);
       const fase = FASES.find(([comeco]) => comeco === dia);
       const ehHoje = igual(d, hoje);
       const passou = hoje && numero(d) < numero(hoje);
       const rotulo = [`${semanaDe(d)[0]}, ${nomeCurto(d)}`, ehHoje && 'hoje', marcos.length && 'dia importante',
+        lembrancas.length && 'aniversário de um dia importante',
         fase && `começo da fase ${fase[2]}`,
         quantos && `${quantos} ${quantos > 1 ? 'lembretes' : 'lembrete'}`].filter(Boolean).join(', ');
+      const dicas = [...marcos.map(e => e.titulo), ...lembrancas.map(e => `Faz ${anos(d.ano - e.ano)}: ${e.titulo}`)];
       casas.push(h('button', {
         type: 'button', 'data-foco': `dia-${dia}`, 'aria-pressed': String(igual(d, escolhido)), 'aria-label': rotulo,
-        title: marcos.length ? marcos.map(e => e.titulo).join('\n') : null,
-        class: `cal-dia${ehHoje ? ' hoje' : ''}${passou ? ' passou' : ''}${quantos ? ' tem-lembrete' : ''}${marcos.length ? ' importante' : ''}`,
+        title: dicas.length ? dicas.join('\n') : null,
+        class: `cal-dia${ehHoje ? ' hoje' : ''}${passou ? ' passou' : ''}${quantos ? ' tem-lembrete' : ''}${marcos.length ? ' importante' : ''}${lembrancas.length && !marcos.length ? ' aniversario' : ''}`,
         onclick: () => escolher(d),
       },
       h('span', { class: 'cal-num' }, dia),
       fase && h('span', { class: 'cal-lua', 'aria-hidden': 'true' }, fase[1]),
       quantos > 0 && h('span', { class: 'cal-ponto', 'aria-hidden': 'true' })));
     }
+    const temImportante = eventos.some(e => Number(e.ano) === vendo.ano && Number(e.mes) === vendo.mes);
+    const temAniversario = eventos.some(e => Number(e.ano) < vendo.ano && Number(e.mes) === vendo.mes);
     return [h('div', { class: 'cal-grade' }, casas),
-      eventos.some(e => Number(e.ano) === vendo.ano && Number(e.mes) === vendo.mes)
-        && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-cor', 'aria-hidden': 'true' }), 'Dia importante da história')]
+      temImportante && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-cor', 'aria-hidden': 'true' }), 'Dia importante da história'),
+      temAniversario && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-cor aniversario', 'aria-hidden': 'true' }), 'Aniversário de um dia importante')]
       .filter(Boolean);
   }
 
@@ -189,6 +199,8 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
     const ehHoje = igual(e, hoje);
     const lista = doDia(e);
     const marcos = eventosDoDia(e);
+    const lembrancas = aniversariosDoDia(e);
+    const fecharNoCelular = () => { if (lateral.classList.contains('aberto')) abrir(false); };
 
     const entrada = api && h('input', {
       type: 'text', maxlength: 500, placeholder: 'Novo lembrete', 'data-foco': 'novo',
@@ -206,10 +218,10 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       h('p', { class: 'cal-info' }, `${e.ano} · ${MESES[e.mes - 1][1]} · dia de ${deus}`),
       h('p', { class: 'cal-info' }, `${fase[1]} ${fase[2]} (dia ${fase[0]} ao ${fase[3]})`),
       marcos.length > 0 && h('ul', { class: 'cal-eventos', 'aria-label': 'Aconteceu neste dia' }, marcos.map(ev => h('li', null,
-        h('a', {
-          href: `#tempo/${ev.id}`,
-          onclick: () => { if (lateral.classList.contains('aberto')) abrir(false); },
-        }, ev.titulo)))),
+        h('a', { href: `#tempo/${ev.id}`, onclick: fecharNoCelular }, ev.titulo)))),
+      lembrancas.length > 0 && h('ul', { class: 'cal-eventos aniversario', 'aria-label': 'Aniversários deste dia' }, lembrancas.map(ev => h('li', null,
+        h('span', { class: 'cal-faz' }, `Faz ${anos(e.ano - ev.ano)} · ${ev.ano}`),
+        h('a', { href: `#tempo/${ev.id}`, onclick: fecharNoCelular }, ev.titulo)))),
       api && h('div', { class: 'cal-acoes' },
         ehHoje
           ? [h('span', { class: 'cal-e-hoje' }, 'É hoje'),
@@ -243,18 +255,34 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
 
   function proximos() {
     if (!hoje) return h('p', { class: 'cal-vazio-texto' }, 'Marque o dia de hoje para ver aqui os próximos lembretes.');
-    const futuros = lembretes
+    const comuns = lembretes
       .filter(l => numero(dataDe(l)) >= numero(hoje))
-      .sort((a, b) => numero(dataDe(a)) - numero(dataDe(b)) || a.id - b.id)
+      .map(l => ({ d: dataDe(l), texto: l.texto, ordem: l.id }));
+    // O próximo aniversário de cada dia importante (a partir de hoje, num ano depois do original).
+    // Vários eventos do mesmo dia viram um item só.
+    const porDia = new Map();
+    for (const e of eventos) {
+      let ano = Math.max(hoje.ano, Number(e.ano) + 1);
+      if (numero({ ano, mes: Number(e.mes), dia: Number(e.dia) }) < numero(hoje)) ano++;
+      const d = { ano, mes: Number(e.mes), dia: Number(e.dia) };
+      const chave = numero(d);
+      if (!porDia.has(chave)) porDia.set(chave, { d, aniversario: true, eventos: [], ordem: -1 });
+      porDia.get(chave).eventos.push(e);
+    }
+    const futuros = [...comuns, ...porDia.values()]
+      .sort((a, b) => numero(a.d) - numero(b.d) || a.ordem - b.ordem)
       .slice(0, 6);
     if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, 'Nenhum lembrete daqui para frente.');
-    return h('ul', { class: 'cal-proximos' }, futuros.map(l => {
-      const d = dataDe(l);
+    return h('ul', { class: 'cal-proximos' }, futuros.map(item => {
+      const { d } = item;
       const falta = numero(d) - numero(hoje);
       const quando = falta === 0 ? 'Hoje' : falta === 1 ? 'Amanhã' : `Em ${falta} dias`;
-      return h('li', null, h('button', { type: 'button', class: 'cal-proximo', onclick: () => escolher(d) },
-        h('span', { class: 'cal-quando' }, `${quando} · ${nomeCurto(d)}`),
-        h('span', null, l.texto)));
+      const texto = item.aniversario
+        ? item.eventos.sort((a, b) => a.ordem - b.ordem).map(e => `${anos(d.ano - e.ano)} de: ${e.titulo}`).join(' · ')
+        : item.texto;
+      return h('li', null, h('button', { type: 'button', class: `cal-proximo${item.aniversario ? ' aniversario' : ''}`, onclick: () => escolher(d) },
+        h('span', { class: 'cal-quando' }, `${quando} · ${nomeCurto(d)}${item.aniversario ? ' · aniversário' : ''}`),
+        h('span', null, texto)));
     }));
   }
 
