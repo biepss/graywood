@@ -25,6 +25,7 @@ const FASES = [
 // Como o ano tem 360 dias, cada ano novo começa três dias da semana depois do anterior.
 // Se o mestre disser outro ponto de partida, basta mudar ANCORA ou DIA_DA_ANCORA.
 const ANO_INICIAL = 5001;
+const LIMITE_PROXIMOS = 20; // "Próximos lembretes" mostra só o que falta até 20 dias
 const numero = d => d.ano * 360 + (d.mes - 1) * 30 + (d.dia - 1);
 const ANCORA = numero({ ano: 5001, mes: 10, dia: 1 });
 const DIA_DA_ANCORA = 2; // Luna, na lista SEMANA
@@ -269,10 +270,12 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       if (!porDia.has(chave)) porDia.set(chave, { d, aniversario: true, eventos: [], ordem: -1 });
       porDia.get(chave).eventos.push(e);
     }
+    // Só entra o que acontece nos próximos 20 dias (o resto continua no calendário, no seu dia).
     const futuros = [...comuns, ...porDia.values()]
+      .filter(item => numero(item.d) - numero(hoje) <= LIMITE_PROXIMOS)
       .sort((a, b) => numero(a.d) - numero(b.d) || a.ordem - b.ordem)
       .slice(0, 6);
-    if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, 'Nenhum lembrete daqui para frente.');
+    if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, `Nenhum lembrete nos próximos ${LIMITE_PROXIMOS} dias.`);
     return h('ul', { class: 'cal-proximos' }, futuros.map(item => {
       const { d } = item;
       const falta = numero(d) - numero(hoje);
