@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=36';
-import { montarCalendario } from './calendario.js?v=36';
-import { painelFichaJogo } from './fichajogo.js?v=36';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=37';
+import { montarCalendario } from './calendario.js?v=37';
+import { painelFichaJogo } from './fichajogo.js?v=37';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -311,7 +311,7 @@ function listaCampos(campos) {
 }
 
 function itemEvento(e) {
-  return h('li', { class: `evento${e.certeza === 'hipótese' ? ' hipotese' : ''}` },
+  return h('li', { class: `evento${e.certeza === 'hipótese' ? ' hipotese' : ''}`, 'data-evento': e.id },
     h('div', { class: 'quando' }, e.quando || (e.ano ?? '')),
     h('div', { class: 'evento-corpo' },
       h('h3', null, e.titulo, e.certeza === 'hipótese' && h('span', { class: 'etiqueta' }, 'hipótese')),
@@ -1191,6 +1191,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   const calendario = montarCalendario({
     hoje: d.calendario_estado[0] || null,
     lembretes: d.lembretes,
+    eventos: d.eventos,
     api: opcoes.calendario && opcoes.lembretes ? { marcarHoje: opcoes.calendario.marcarHoje, lembretes: opcoes.lembretes } : null,
   });
   // Aba Ficha: a ficha editável (tabela ficha_jogo). Sem ela, a cópia só de leitura (tabelas ficha_*).
@@ -1278,6 +1279,16 @@ function mostrarRota(rolar) {
       for (const outro of document.querySelectorAll('.conclusao.em-foco')) outro.classList.remove('em-foco');
       el.classList.add('em-foco');
       el.scrollIntoView({ block: 'start' });
+      return;
+    }
+  }
+  // #tempo/<id>: vem do calendário; destaca o evento na Linha do tempo.
+  if (painelAtivo === 'tempo' && alvo) {
+    const el = document.querySelector(`#painel-tempo [data-evento="${Number(alvo)}"]`);
+    if (el) {
+      for (const outro of document.querySelectorAll('.evento.em-foco')) outro.classList.remove('em-foco');
+      el.classList.add('em-foco');
+      el.scrollIntoView({ block: 'center' });
       return;
     }
   }

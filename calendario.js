@@ -54,9 +54,12 @@ function h(tag, atributos, ...filhos) {
 
 // Devolve [botão que abre no celular, fundo escuro do celular, a lateral].
 // api: { marcarHoje(data), lembretes: { carregar, adicionar, remover } }. Sem api, só mostra.
-export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
+// eventos: a linha do tempo. Os que têm ano, mes e dia marcam o dia como importante (outra cor)
+// e aparecem no detalhe do dia, com link para o evento na Linha do tempo.
+export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, api }) {
   let hoje = linha ? dataDe(linha) : null;
   let lembretes = lista || [];
+  const eventos = (listaEventos || []).filter(e => e.ano != null && e.mes != null && e.dia != null);
   let escolhido = hoje || { ano: ANO_INICIAL, mes: 1, dia: 1 };
   let vendo = { ano: escolhido.ano, mes: escolhido.mes };
   let mensagem = '';
@@ -83,6 +86,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
   });
 
   const doDia = d => lembretes.filter(l => igual(dataDe(l), d)).sort((a, b) => a.id - b.id);
+  const eventosDoDia = d => eventos.filter(e => igual(dataDe(e), d)).sort((a, b) => a.ordem - b.ordem);
 
   const escolher = d => {
     escolhido = d;
@@ -127,21 +131,27 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
     for (let dia = 1; dia <= 30; dia++) {
       const d = { ...vendo, dia };
       const quantos = doDia(d).length;
+      const marcos = eventosDoDia(d);
       const fase = FASES.find(([comeco]) => comeco === dia);
       const ehHoje = igual(d, hoje);
       const passou = hoje && numero(d) < numero(hoje);
-      const rotulo = [`${semanaDe(d)[0]}, ${nomeCurto(d)}`, ehHoje && 'hoje', fase && `começo da fase ${fase[2]}`,
+      const rotulo = [`${semanaDe(d)[0]}, ${nomeCurto(d)}`, ehHoje && 'hoje', marcos.length && 'dia importante',
+        fase && `começo da fase ${fase[2]}`,
         quantos && `${quantos} ${quantos > 1 ? 'lembretes' : 'lembrete'}`].filter(Boolean).join(', ');
       casas.push(h('button', {
         type: 'button', 'data-foco': `dia-${dia}`, 'aria-pressed': String(igual(d, escolhido)), 'aria-label': rotulo,
-        class: `cal-dia${ehHoje ? ' hoje' : ''}${passou ? ' passou' : ''}${quantos ? ' tem-lembrete' : ''}`,
+        title: marcos.length ? marcos.map(e => e.titulo).join('\n') : null,
+        class: `cal-dia${ehHoje ? ' hoje' : ''}${passou ? ' passou' : ''}${quantos ? ' tem-lembrete' : ''}${marcos.length ? ' importante' : ''}`,
         onclick: () => escolher(d),
       },
       h('span', { class: 'cal-num' }, dia),
       fase && h('span', { class: 'cal-lua', 'aria-hidden': 'true' }, fase[1]),
       quantos > 0 && h('span', { class: 'cal-ponto', 'aria-hidden': 'true' })));
     }
-    return h('div', { class: 'cal-grade' }, casas);
+    return [h('div', { class: 'cal-grade' }, casas),
+      eventos.some(e => Number(e.ano) === vendo.ano && Number(e.mes) === vendo.mes)
+        && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-cor', 'aria-hidden': 'true' }), 'Dia importante da história')]
+      .filter(Boolean);
   }
 
   // Lembrete aberto para edição: caixa de texto com Salvar e Cancelar.
@@ -178,6 +188,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
     const fase = faseDe(e.dia);
     const ehHoje = igual(e, hoje);
     const lista = doDia(e);
+    const marcos = eventosDoDia(e);
 
     const entrada = api && h('input', {
       type: 'text', maxlength: 500, placeholder: 'Novo lembrete', 'data-foco': 'novo',
@@ -194,6 +205,11 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
       h('h3', null, `${nomeSemana}, ${nomeCurto(e)}`),
       h('p', { class: 'cal-info' }, `${e.ano} · ${MESES[e.mes - 1][1]} · dia de ${deus}`),
       h('p', { class: 'cal-info' }, `${fase[1]} ${fase[2]} (dia ${fase[0]} ao ${fase[3]})`),
+      marcos.length > 0 && h('ul', { class: 'cal-eventos', 'aria-label': 'Aconteceu neste dia' }, marcos.map(ev => h('li', null,
+        h('a', {
+          href: `#tempo/${ev.id}`,
+          onclick: () => { if (lateral.classList.contains('aberto')) abrir(false); },
+        }, ev.titulo)))),
       api && h('div', { class: 'cal-acoes' },
         ehHoje
           ? [h('span', { class: 'cal-e-hoje' }, 'É hoje'),
@@ -262,7 +278,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
         h('button', { type: 'button', class: 'discreto', 'data-foco': 'antes', 'aria-label': 'Mês anterior', onclick: () => mudarMes(-1) }, '‹'),
         h('div', null, h('strong', null, nomeMes), h('span', null, `${estacao} · ${vendo.ano}`)),
         h('button', { type: 'button', class: 'discreto', 'data-foco': 'depois', 'aria-label': 'Próximo mês', onclick: () => mudarMes(1) }, '›')),
-      grade(),
+      ...grade(),
       detalhe(),
       h('h3', { class: 'cal-subtitulo' }, 'Próximos lembretes'),
       proximos());

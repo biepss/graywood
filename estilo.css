@@ -678,7 +678,19 @@ a.botao-baixar:hover { color: var(--texto); }
 }
 .cal-dia:hover { border-color: var(--borda); background: rgba(255, 255, 255, .07); }
 .cal-dia.passou { color: var(--suave); opacity: .6; }
+/* Dia importante: tem um evento datado na Linha do tempo. Roxo, para não confundir com o hoje (vermelho). */
+.cal-dia.importante { background: rgba(143, 122, 214, .28); color: #ddd3ff; border-color: rgba(143, 122, 214, .55); opacity: 1; }
+.cal-dia.importante:hover { background: rgba(143, 122, 214, .4); }
+.cal-dia.importante.passou { opacity: .85; }
 .cal-dia.hoje { background: var(--vermelho); color: #fff; opacity: 1; }
+.cal-dia.hoje.importante { box-shadow: inset 0 0 0 2px #8f7ad6; }
+.cal-legenda { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: .75rem; color: var(--suave); }
+.cal-legenda-cor { width: 10px; height: 10px; border-radius: 3px; background: rgba(143, 122, 214, .5); border: 1px solid #8f7ad6; }
+.cal-eventos { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.cal-eventos li { padding: 6px 10px; border-radius: 8px; background: rgba(143, 122, 214, .12); border-left: 2px solid #8f7ad6; }
+.cal-eventos a { color: #ddd3ff; text-decoration: none; }
+.cal-eventos a:hover, .cal-eventos a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.evento.em-foco .evento-corpo { outline: 2px solid #8f7ad6; outline-offset: 6px; border-radius: 6px; }
 .cal-dia[aria-pressed="true"] { border-color: var(--ouro); box-shadow: 0 0 0 1px var(--ouro); }
 .cal-lua { position: absolute; top: 1px; right: 2px; font-size: .55rem; line-height: 1; }
 .cal-ponto { position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ouro); }
