@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=30';
-import { montarCalendario } from './calendario.js?v=30';
-import { painelFichaJogo } from './fichajogo.js?v=30';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=31';
+import { montarCalendario } from './calendario.js?v=31';
+import { painelFichaJogo } from './fichajogo.js?v=31';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -602,15 +602,15 @@ function entrarNoSonho(evento, indice) {
 const GRUPOS_OCULTOS = new Set(['A loja do pai', 'Vargradia']);
 // Grupos que aparecem mesmo sem ninguém cadastrado ainda (pedido do usuário).
 // Para pôr alguém num deles, a pessoa precisa ter exatamente esse nome na coluna grupo.
-const GRUPOS_FIXOS = ['Filhas de Sarah'];
+const GRUPOS_FIXOS = ['Família da Sarah'];
 
 function painelPessoas() {
   const d = estado.d;
   const visiveis = d.pessoas.filter(p => !ehProtagonista(p) && !GRUPOS_OCULTOS.has(p.grupo));
   const grupos = [];
-  // O núcleo vem primeiro, as Filhas de Sarah e o grupo de Vesper logo depois;
+  // O núcleo vem primeiro, a Família da Sarah e o grupo de Vesper logo depois;
   // os outros seguem a ordem do banco.
-  const PRIMEIROS = ['O núcleo', 'Filhas de Sarah', 'O grupo'];
+  const PRIMEIROS = ['O núcleo', 'Família da Sarah', 'O grupo'];
   const posicao = g => (PRIMEIROS.includes(g) ? PRIMEIROS.indexOf(g) : PRIMEIROS.length);
   const porGrupo = agrupar(visiveis, 'grupo');
   for (const g of GRUPOS_FIXOS) if (!porGrupo.has(g)) porGrupo.set(g, []);
