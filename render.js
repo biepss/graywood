@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=32';
-import { montarCalendario } from './calendario.js?v=32';
-import { painelFichaJogo } from './fichajogo.js?v=32';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=33';
+import { montarCalendario } from './calendario.js?v=33';
+import { painelFichaJogo } from './fichajogo.js?v=33';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -119,6 +119,65 @@ function fotosDe(p) {
   return escolhida ? [escolhida, ...resto] : resto;
 }
 
+// ---------- Nomes dos arquivos de foto ----------
+// Cada foto leva o nome da pessoa: "1-<hora>-maria-daphne-3.webp". Numa ficha com vários nomes,
+// o de quem é a foto vai na frente: "1-<hora>-kali--kali-2.webp". Fotos cujo nome já começa com o
+// da pessoa (como as que o Claude nomeia para as legendas) e fotos com legenda ficam como estão.
+
+// "Maria (Daphne)" vira "maria-daphne".
+const nomeDeArquivo = nome => String(nome).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+
+// Tipo (0 = perfil), hora, de quem, nome e extensão de um caminho como "pessoa-27/1-17963-kali--x.webp".
+function partesDoCaminho(caminho) {
+  const m = /^([01])-(\d+)-(?:([a-z0-9]+)--)?(.+?)\.(\w+)$/.exec(caminho.split('/').pop());
+  return m && { tipo: m[1], hora: m[2], quem: m[3] || null, base: m[4], ext: m[5] };
+}
+
+// Nomes já usados nas fotos de uma pessoa, e o próximo livre para um prefixo ("sarah" -> "sarah-4").
+const nomesUsados = p => new Set((estado.mapaFotos.get(p.id) || [])
+  .map(f => partesDoCaminho(f.caminho)).filter(Boolean).map(x => `${x.quem || ''}|${x.base}`));
+function proximoNome(usados, quem, prefixo) {
+  let n = 1;
+  while (usados.has(`${quem || ''}|${prefixo}-${n}`)) n++;
+  usados.add(`${quem || ''}|${prefixo}-${n}`);
+  return `${prefixo}-${n}`;
+}
+
+// Fotos de uma pessoa que ainda não têm o nome dela, com o caminho novo de cada uma (na ordem de envio).
+function renomeiosDe(p) {
+  const comLegenda = new Set(estado.d.fotos_legendas.filter(l => l.pessoa_id === p.id).map(l => l.arquivo));
+  const usados = nomesUsados(p);
+  const pedidos = [];
+  for (const f of [...(estado.mapaFotos.get(p.id) || [])].sort((a, b) => a.tempo - b.tempo)) {
+    const x = partesDoCaminho(f.caminho);
+    const prefixo = x && (x.quem || nomeDeArquivo(p.nome));
+    if (!prefixo || x.base.startsWith(prefixo) || comLegenda.has(x.base) || comLegenda.has(f.base)) continue;
+    const base = proximoNome(usados, x.quem, prefixo);
+    pedidos.push({ de: f.caminho, para: `pessoa-${Number(p.id)}/${x.tipo}-${x.hora}-${x.quem ? x.quem + '--' : ''}${base}.${x.ext}` });
+  }
+  return pedidos;
+}
+
+// Botão na aba Pessoas que dá o nome da pessoa a todas as fotos que ainda não o têm.
+function blocoRenomearFotos() {
+  if (!estado.fotos?.mover) return null;
+  const pedidos = estado.d.pessoas.flatMap(renomeiosDe);
+  if (!pedidos.length) return null;
+  const aviso = h('p', { class: 'contador', role: 'status' });
+  return h('div', { class: 'renomear-fotos' },
+    h('button', { type: 'button', class: 'discreto', onclick: () => {
+      if (!confirm(`Renomear ${pedidos.length} foto(s) com o nome de cada pessoa? As fotos continuam as mesmas, só muda o nome do arquivo.`)) return;
+      executarFoto(aviso, 'Renomeando…', async () => {
+        for (const [n, { de, para }] of pedidos.entries()) {
+          aviso.textContent = `Renomeando ${n + 1} de ${pedidos.length}…`;
+          await estado.fotos.mover(de, para);
+        }
+      });
+    } }, `Dar às fotos o nome de cada pessoa (${pedidos.length})`),
+    aviso);
+}
+
 async function executarFoto(aviso, texto, acao) {
   if (aviso) aviso.textContent = texto;
   try {
@@ -152,13 +211,14 @@ function abrirGaleria(p, lista, inicio) {
     const f = lista[i];
     imagem.src = f.url;
     imagem.alt = f.legenda || `Foto de ${p.nome}`;
-    legenda.replaceChildren(
+    // replaceChildren escreveria "null" na tela para um item vazio, por isso o filter.
+    legenda.replaceChildren(...[
       f.secao && h('span', { class: 'etiqueta' }, f.secao),
-      f.legenda || '',
-      h('span', { class: 'galeria-conta' }, ` ${i + 1} de ${lista.length}`));
-    acoes.replaceChildren(f.caminho === perfil?.caminho
+      f.legenda,
+      h('span', { class: 'galeria-conta' }, ` ${i + 1} de ${lista.length}`)].filter(Boolean));
+    acoes.replaceChildren(...[f.caminho === perfil?.caminho
       ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil')
-      : estado.fotos && botaoPerfil(p, f, null, fechar));
+      : estado.fotos && botaoPerfil(p, f, null, fechar)].filter(Boolean));
   };
   const teclas = e => {
     if (e.key === 'Escape') fechar();
@@ -476,9 +536,14 @@ function secaoFotos(p) {
   entrada.addEventListener('change', () => {
     const arquivos = [...entrada.files];
     if (arquivos.length) executarFoto(aviso, `Enviando ${arquivos.length} foto(s)…`, async () => {
+      // A foto nova já chega com o nome da pessoa, a não ser que o nome original já comece com ele.
+      const usados = nomesUsados(p);
+      const prefixo = filtro || nomeDeArquivo(p.nome);
       for (const [n, arquivo] of arquivos.entries()) {
         aviso.textContent = `Enviando ${n + 1} de ${arquivos.length}…`;
-        await estado.fotos.enviar(p.id, arquivo, filtro || null);
+        const original = nomeDeArquivo(arquivo.name.replace(/\.[^.]+$/, ''));
+        const base = original.startsWith(prefixo) ? null : proximoNome(usados, filtro || null, prefixo);
+        await estado.fotos.enviar(p.id, arquivo, filtro || null, base);
       }
     });
   });
@@ -607,7 +672,7 @@ const GRUPOS_FIXOS = ['Família da Sarah'];
 function painelPessoas() {
   const d = estado.d;
   const visiveis = d.pessoas.filter(p => !ehProtagonista(p) && !GRUPOS_OCULTOS.has(p.grupo));
-  const grupos = [];
+  const grupos = [blocoRenomearFotos()];
   // O núcleo vem primeiro, a Família da Sarah e o grupo de Vesper logo depois;
   // os outros seguem a ordem do banco.
   const PRIMEIROS = ['O núcleo', 'Família da Sarah', 'O grupo'];

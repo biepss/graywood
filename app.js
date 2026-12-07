@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=32';
+import { desenharTudo } from './render.js?v=33';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -113,8 +113,9 @@ const fotos = {
     }
     return mapa;
   },
-  async enviar(pessoaId, arquivo, quem) {
-    const nome = limparNome(arquivo.name);
+  // base: nome já escolhido pelo site (o da pessoa, ex. "sarah-4"); sem ele, vale o nome original.
+  async enviar(pessoaId, arquivo, quem, base) {
+    const nome = base || limparNome(arquivo.name);
     await guardar(pessoaId, await reduzir(arquivo), '1', quem ? `${quem}--${nome}` : nome);
   },
   // Troca de quem é a foto (regrava com o nome novo, como em tornarCapa).
@@ -132,6 +133,11 @@ const fotos = {
     if (error) throw error;
     await guardar(pessoaId, blob, '0', lerNome(caminho.split('/').pop()).base);
     await fotos.apagar(caminho);
+  },
+  // Troca o nome do arquivo sem baixar nem reenviar a foto.
+  async mover(de, para) {
+    const { error } = await banco.storage.from(BALDE).move(de, para);
+    if (error) throw error;
   },
   async apagar(caminho) {
     const { error } = await banco.storage.from(BALDE).remove([caminho]);
