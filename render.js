@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=34';
-import { montarCalendario } from './calendario.js?v=34';
-import { painelFichaJogo } from './fichajogo.js?v=34';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=35';
+import { montarCalendario } from './calendario.js?v=35';
+import { painelFichaJogo } from './fichajogo.js?v=35';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -289,11 +289,14 @@ function explicacao(texto, rotulo) {
       resto));
 }
 
+// origem 'entrelinhas': leitura do Claude a partir do subtexto, não algo dito no texto.
+// A explicação, nesse caso, conta de onde a leitura saiu.
 function itemCampo(c) {
-  return h('div', { class: 'campo' },
-    h('dt', null, c.campo),
+  const lida = c.origem === 'entrelinhas';
+  return h('div', { class: lida ? 'campo entrelinha' : 'campo' },
+    h('dt', null, c.campo, lida && h('span', { class: 'etiqueta entrelinhas', title: 'Leitura do Claude a partir do subtexto' }, 'nas entrelinhas')),
     h('dd', null, c.valor,
-      c.explicacao && explicacao(c.explicacao, 'O que isso quer dizer'),
+      c.explicacao && explicacao(c.explicacao, lida ? 'De onde tirei isso' : 'O que isso quer dizer'),
       fontes(c.fontes)));
 }
 

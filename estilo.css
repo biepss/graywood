@@ -101,6 +101,9 @@ details.bloco summary h3 { display: inline; }
 .campo:first-child { border-top: 0; padding-top: 0; }
 .campo dt { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); }
 .campo dd { margin: 2px 0 0; }
+/* Leituras de subtexto (perfil.origem = 'entrelinhas') */
+.etiqueta.entrelinhas { text-transform: none; letter-spacing: 0; color: var(--ouro); border-color: var(--ouro); }
+.campo.entrelinha dd { border-left: 2px dashed var(--borda); padding-left: 12px; }
 .traco { display: grid; grid-template-columns: 11em 1fr 2.5em; align-items: center; gap: 10px; margin: 8px 0; }
 .traco-nome { font-size: .92rem; }
 .barra { height: 8px; border-radius: 999px; background: var(--cartao-2); overflow: hidden; }
