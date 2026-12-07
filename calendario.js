@@ -61,6 +61,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
   let vendo = { ano: escolhido.ano, mes: escolhido.mes };
   let mensagem = '';
   let ocupado = false;
+  let editando = null; // id do lembrete que está sendo editado
 
   const lateral = h('aside', { class: 'calendario', id: 'calendario', 'aria-label': 'Calendário de La Magie' });
   const fundo = h('div', { class: 'calendario-fundo', hidden: true, onclick: () => abrir(false) });
@@ -87,6 +88,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
     escolhido = d;
     vendo = { ano: d.ano, mes: d.mes };
     mensagem = '';
+    editando = null;
     desenhar();
   };
   const mudarMes = passo => {
@@ -142,6 +144,34 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
     return h('div', { class: 'cal-grade' }, casas);
   }
 
+  // Lembrete aberto para edição: caixa de texto com Salvar e Cancelar.
+  // Enter salva, Shift+Enter quebra a linha e Esc cancela.
+  function itemEditando(l) {
+    const caixa = h('textarea', {
+      class: 'cal-editar-texto', maxlength: 500, rows: 2, 'data-foco': 'editando',
+      'aria-label': `Novo texto do lembrete: ${l.texto}`,
+    });
+    caixa.value = l.texto;
+    const cancelar = () => { editando = null; mensagem = ''; desenhar(`editar-${l.id}`); };
+    const salvar = () => {
+      const texto = caixa.value.trim();
+      if (!texto) { mensagem = 'O lembrete não pode ficar vazio. Para tirar, use o ×.'; desenhar('editando'); caixa.focus(); return; }
+      if (texto === l.texto) { cancelar(); return; }
+      executar('Salvando…', async () => {
+        await api.lembretes.mudar(l.id, { texto });
+        editando = null;
+      }, 'Lembrete editado.');
+    };
+    caixa.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); salvar(); }
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancelar(); }
+    });
+    return h('li', { class: 'cal-editando' }, caixa,
+      h('div', { class: 'cal-editar-acoes' },
+        h('button', { type: 'button', class: 'botao', 'data-foco': 'salvar-edicao', onclick: salvar }, 'Salvar'),
+        h('button', { type: 'button', class: 'discreto', 'data-foco': 'cancelar-edicao', onclick: cancelar }, 'Cancelar')));
+  }
+
   function detalhe() {
     const e = escolhido;
     const [nomeSemana, deus] = semanaDe(e);
@@ -175,8 +205,13 @@ export function montarCalendario({ hoje: linha, lembretes: lista, api }) {
               marcarHoje(d);
             } }, 'Avançar um dia →')]
           : h('button', { type: 'button', class: 'botao', 'data-foco': 'marcar', onclick: () => marcarHoje(e) }, 'Marcar como hoje')),
-      lista.length > 0 && h('ul', { class: 'cal-lembretes' }, lista.map(l => h('li', null,
+      lista.length > 0 && h('ul', { class: 'cal-lembretes' }, lista.map(l => editando === l.id ? itemEditando(l) : h('li', null,
         h('span', null, l.texto),
+        api && api.lembretes.mudar && h('button', {
+          type: 'button', class: 'discreto', 'data-foco': `editar-${l.id}`,
+          'aria-label': `Editar o lembrete: ${l.texto}`, title: 'Editar',
+          onclick: () => { editando = l.id; mensagem = ''; desenhar('editando'); },
+        }, '✎'),
         api && h('button', {
           type: 'button', class: 'discreto', 'aria-label': `Apagar o lembrete: ${l.texto}`, title: 'Apagar',
           onclick: () => {

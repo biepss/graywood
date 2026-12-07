@@ -687,6 +687,14 @@ button.objetivo-titulo[aria-expanded="true"] { color: var(--ouro); }
 }
 .cal-lembretes li > span { flex: 1; white-space: pre-line; overflow-wrap: anywhere; }
 .cal-lembretes .discreto { padding: 0 8px; font-size: 1.1rem; line-height: 1.3; }
+.cal-lembretes li.cal-editando { flex-direction: column; align-items: stretch; padding-right: 10px; }
+.cal-editar-texto {
+  width: 100%; box-sizing: border-box; resize: vertical; padding: 7px 10px; font: inherit; font-size: .88rem;
+  color: inherit; border: 1px solid var(--borda); border-radius: 10px; background: var(--cartao);
+}
+.cal-editar-acoes { display: flex; gap: 6px; }
+.cal-editar-acoes .botao { padding: 5px 12px; font-size: .82rem; }
+.cal-lembretes .cal-editar-acoes .discreto { font-size: .82rem; padding: 5px 10px; }
 .cal-novo { display: flex; gap: 6px; margin-top: 10px; }
 .cal-novo input { flex: 1; min-width: 0; padding: 7px 10px; font-size: .88rem; }
 .cal-novo .botao { padding: 7px 12px; font-size: .85rem; }
