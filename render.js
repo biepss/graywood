@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=58';
-import { montarCalendario, MESES } from './calendario.js?v=58';
-import { painelFichaJogo } from './fichajogo.js?v=58';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=59';
+import { montarCalendario, MESES } from './calendario.js?v=59';
+import { painelFichaJogo } from './fichajogo.js?v=59';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -882,16 +882,21 @@ function painelArquivo(d) {
   let categoria = 'todas';
   const busca = h('input', { type: 'search', placeholder: 'Procurar nos textos', class: 'busca' });
   const contador = h('p', { class: 'contador' });
+  // O texto bruto não vem na entrada do site (pesa muito): chega quando a aba abre (carregarTextos).
+  const porId = new Map();
+  const textoDeBusca = f => `${f.assunto} ${f.conteudo || ''} ${(f.mencionados || []).join(' ')}`.toLowerCase();
   const itens = d.fragmentos.map(f => {
+    const texto = h('div', { class: 'texto' }, f.conteudo ?? 'Carregando o texto…');
     const el = h('details', { class: 'cartao fragmento', id: `f${f.id}` },
       h('summary', null,
         h('span', { class: 'numero' }, `nº ${f.id}`),
         h('strong', null, f.assunto || 'Sem assunto'),
         f.categoria && h('span', { class: 'papel' }, CATEGORIAS[f.categoria] || f.categoria)),
       f.observacoes && h('p', { class: 'nota' }, h('b', null, 'Nota: '), f.observacoes),
-      h('div', { class: 'texto' }, f.conteudo));
+      texto);
     el.dataset.categoria = f.categoria || '';
-    el.dataset.busca = `${f.assunto} ${f.conteudo} ${(f.mencionados || []).join(' ')}`.toLowerCase();
+    el.dataset.busca = textoDeBusca(f);
+    porId.set(Number(f.id), { f, el, texto });
     return el;
   });
 
@@ -919,6 +924,25 @@ function painelArquivo(d) {
   const secao = painel('arquivo', 'Arquivo', 'Tudo o que você mandou, guardado do jeito que veio.',
     chips, busca, contador, h('div', { class: 'lista' }, itens));
   secao.limparFiltros = () => { categoria = 'todas'; busca.value = ''; aplicar(); };
+  let pedido = null;
+  secao.carregarTextos = () => {
+    const faltam = [...porId.values()].some(x => x.f.conteudo == null);
+    if (pedido || !faltam || !estado.textosFragmentos) return;
+    pedido = estado.textosFragmentos().then(lista => {
+      for (const { id, conteudo } of lista) {
+        const x = porId.get(Number(id));
+        if (!x) continue;
+        x.f.conteudo = conteudo;
+        x.texto.textContent = conteudo;
+        x.el.dataset.busca = textoDeBusca(x.f);
+      }
+      aplicar();
+    }).catch(erro => {
+      pedido = null;
+      console.warn('Textos do Arquivo indisponíveis:', erro);
+      for (const x of porId.values()) if (x.f.conteudo == null) x.texto.textContent = 'Não consegui carregar o texto. Abra a aba de novo.';
+    });
+  };
   return secao;
 }
 
@@ -1522,6 +1546,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.vinculos = opcoes.vinculos || null;
   estado.objetivos = opcoes.objetivos || null;
   estado.mapaFotos = opcoes.mapaFotos || new Map();
+  estado.textosFragmentos = opcoes.textosFragmentos || null;
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
@@ -1613,6 +1638,7 @@ function mostrarRota(rolar) {
     if (a.dataset.aba === abaMarcada) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
+  if (painelAtivo === 'arquivo') document.getElementById('painel-arquivo')?.carregarTextos?.();
   if (painelAtivo === 'arquivo' && alvo) {
     const el = document.getElementById(`f${Number(alvo)}`);
     if (el) {

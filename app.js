@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=58';
+import { desenharTudo } from './render.js?v=59';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -17,6 +17,16 @@ const TABELAS = {
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id',
 };
+
+// Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
+// o texto só é buscado quando a aba Arquivo abre (textosFragmentos).
+const COLUNAS = { fragmentos: 'id,assunto,mencionados,observacoes,processado,criado_em,categoria' };
+
+async function textosFragmentos() {
+  const { data, error } = await banco.from('fragmentos').select('id,conteudo').order('id');
+  if (error) throw error;
+  return data;
+}
 
 let banco;
 
@@ -95,21 +105,25 @@ async function guardar(pessoaId, blob, prefixo, base) {
 
 const fotos = {
   async carregar() {
+    // Todas as pastas são listadas ao mesmo tempo, e os endereços saem num pedido só
+    // (antes era uma pasta depois da outra, umas 80 idas ao servidor em fila).
     const mapa = new Map();
     const { data: pastas, error } = await banco.storage.from(BALDE).list('', { limit: 1000 });
     if (error) throw error;
-    for (const pasta of pastas.filter(p => !p.id && /^pessoa-\d+$/.test(p.name))) {
+    const listas = await Promise.all(pastas.filter(p => !p.id && /^pessoa-\d+$/.test(p.name)).map(async pasta => {
       const { data: arquivos, error: erroLista } = await banco.storage.from(BALDE).list(pasta.name, { limit: 1000 });
       if (erroLista) throw erroLista;
-      const caminhos = arquivos.filter(a => a.id && !a.name.startsWith('.')).map(a => `${pasta.name}/${a.name}`);
-      if (!caminhos.length) continue;
-      const { data: assinados, error: erroUrl } = await banco.storage.from(BALDE).createSignedUrls(caminhos, 60 * 60 * 12);
-      if (erroUrl) throw erroUrl;
-      const itens = assinados.filter(s => s.signedUrl).map(s => {
-        const nome = s.path.split('/').pop();
-        return { caminho: s.path, nome, url: s.signedUrl, ...lerNome(nome) };
-      });
-      mapa.set(Number(pasta.name.slice('pessoa-'.length)), itens);
+      return arquivos.filter(a => a.id && !a.name.startsWith('.')).map(a => `${pasta.name}/${a.name}`);
+    }));
+    const caminhos = listas.flat();
+    if (!caminhos.length) return mapa;
+    const { data: assinados, error: erroUrl } = await banco.storage.from(BALDE).createSignedUrls(caminhos, 60 * 60 * 12);
+    if (erroUrl) throw erroUrl;
+    for (const s of assinados.filter(s => s.signedUrl)) {
+      const [pasta, nome] = s.path.split('/');
+      const id = Number(pasta.slice('pessoa-'.length));
+      if (!mapa.has(id)) mapa.set(id, []);
+      mapa.get(id).push({ caminho: s.path, nome, url: s.signedUrl, ...lerNome(nome) });
     }
     return mapa;
   },
@@ -147,7 +161,7 @@ const fotos = {
 
 async function buscarTudo() {
   const pares = await Promise.all(Object.entries(TABELAS).map(async ([tabela, coluna]) => {
-    const { data, error } = await banco.from(tabela).select('*').order(coluna);
+    const { data, error } = await banco.from(tabela).select(COLUNAS[tabela] || '*').order(coluna);
     if (error) throw new Error(`${tabela}: ${error.message}`);
     return [tabela, data];
   }));
@@ -162,14 +176,16 @@ async function mostrar(sessao) {
   if (!sessao) return avisar('');
   avisar('Buscando…');
   try {
-    const dados = await buscarTudo();
+    // Dados e fotos são buscados ao mesmo tempo.
+    const [dados, mapaFotos] = await Promise.all([
+      buscarTudo(),
+      fotos.carregar().catch(erro => { console.warn('Fotos indisponíveis:', erro); return new Map(); }),
+    ]);
     if (!Object.values(dados).some(linhas => linhas.length)) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
-    let mapaFotos = new Map();
-    try { mapaFotos = await fotos.carregar(); } catch (erro) { console.warn('Fotos indisponíveis:', erro); }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);
