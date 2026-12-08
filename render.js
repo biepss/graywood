@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=57';
-import { montarCalendario, MESES } from './calendario.js?v=57';
-import { painelFichaJogo } from './fichajogo.js?v=57';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=58';
+import { montarCalendario, MESES } from './calendario.js?v=58';
+import { painelFichaJogo } from './fichajogo.js?v=58';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1117,6 +1117,31 @@ function painelObjetivos(d) {
     }, 150));
     return entrada;
   };
+  // Mudar de galho: o cartão liga o modo e o próximo clique no mapa (num objetivo ou no Vesper)
+  // escolhe o novo pai. O próprio objetivo e o que está dentro dele não podem receber.
+  let movendo = null;
+  const naoRecebe = () => new Set(movendo == null ? [] : [movendo, ...descendentes(movendo).map(idDe)]);
+  const comecarMover = id => {
+    movendo = id;
+    novoEm = undefined;
+    desenhar();
+    caixa.querySelector('.mover-aviso')?.scrollIntoView({ block: 'nearest' });
+  };
+  const cancelarMover = () => { movendo = null; desenhar('Ficou onde estava.'); };
+  const moverPara = paiId => {
+    const o = achar(movendo);
+    movendo = null;
+    if (!o) { desenhar(); return; }
+    if (paiDe(o) === paiId) { desenhar('Já estava nesse galho.'); return; }
+    const destino = paiId == null ? null : achar(paiId);
+    if (destino) { abertos.add(paiId); for (const a of ancestrais(destino)) abertos.add(idDe(a)); }
+    executar('Mudando de galho…', () => api.mudar(o.id, { pai_id: paiId, ordem: proximaOrdem(paiId) }),
+      `"${o.titulo}" agora está em ${destino ? `"${destino.titulo}"` : 'Vesper, como objetivo principal'}.`, idDe(o));
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && movendo != null && caixa.isConnected) { e.preventDefault(); cancelarMover(); }
+  });
+
   const botaoMais = (id, rotulo, classe = '') => h('button', {
     type: 'button', class: `no-mais${classe}`, title: rotulo, 'aria-label': rotulo,
     onclick: e => { e.stopPropagation(); abrirNovo(id); } }, '+');
@@ -1199,6 +1224,8 @@ function painelObjetivos(d) {
         h('button', { type: 'button', class: 'discreto', onclick: fechar }, 'Fechar'),
         h('button', { type: 'button', class: 'discreto', 'aria-label': 'Subir', title: 'Subir', disabled: posicao <= 0, onclick: () => mover(o, -1) }, '↑'),
         h('button', { type: 'button', class: 'discreto', 'aria-label': 'Descer', title: 'Descer', disabled: posicao >= irmaos.length - 1, onclick: () => mover(o, 1) }, '↓'),
+        h('button', { type: 'button', class: 'discreto', title: 'Levar este objetivo (com o que está dentro dele) para outro galho',
+          onclick: () => comecarMover(id) }, 'Mudar de galho'),
         h('button', { type: 'button', class: 'discreto perigo', onclick: () => {
           const aviso = quantos ? `Apagar "${o.titulo}" e os ${quantos} sub-objetivo(s) dentro dele? Não dá para desfazer.` : `Apagar "${o.titulo}"? Não dá para desfazer.`;
           if (confirm(aviso)) executar('Apagando…', () => api.remover(o.id), 'Apagado.', null);
@@ -1237,8 +1264,15 @@ function painelObjetivos(d) {
     const fios = [];
     const total = d.objetivos.length;
     const feitos = d.objetivos.filter(o => o.concluido).length;
-    const centro = h('div', { class: 'mapa-centro' }, h('strong', null, 'Vesper'), h('span', null, `${feitos} de ${total} feitos`),
-      api && botaoMais(0, 'Criar um objetivo novo', ' centro-mais'));
+    const escolhendo = api && movendo != null;
+    const fora = naoRecebe();
+    // Ao mudar de galho, o Vesper vira botão: clicar nele faz o objetivo virar principal.
+    const centro = h(escolhendo ? 'button' : 'div', {
+      class: `mapa-centro${escolhendo ? ' alvo' : ''}`, type: escolhendo ? 'button' : null,
+      'aria-label': escolhendo ? 'Levar para o Vesper, como objetivo principal' : null,
+      onclick: escolhendo ? () => moverPara(null) : null },
+      h('strong', null, 'Vesper'), h('span', null, `${feitos} de ${total} feitos`),
+      api && !escolhendo && botaoMais(0, 'Criar um objetivo novo', ' centro-mais'));
     // Campo novo pendurado no mapa, com fio tracejado até o pai.
     const fantasma = (lado, cor, nivel, de, paiId) => {
       const entrada = campoNoMapa(paiId);
@@ -1256,8 +1290,11 @@ function painelObjetivos(d) {
       const no = h('button', {
         type: 'button', 'aria-pressed': String(aberto === id),
         class: `no-objetivo${nivel === 1 ? ' raiz' : ''}${o.concluido ? ' feito' : ''}${aberto === id ? ' escolhido' : ''}` +
-          `${o.cor ? ' cor-propria' : ''}${sub.length ? ' tem-filhos' : ''}`,
-        onclick: () => (aberto === id ? fechar() : escolher(id)) },
+          `${o.cor ? ' cor-propria' : ''}${sub.length ? ' tem-filhos' : ''}` +
+          `${escolhendo ? (id === movendo ? ' movendo' : fora.has(id) ? ' fora' : ' alvo') : ''}`,
+        disabled: escolhendo && fora.has(id),
+        'aria-label': escolhendo && !fora.has(id) ? `Levar para dentro de ${o.titulo}` : null,
+        onclick: () => (escolhendo ? moverPara(id) : aberto === id ? fechar() : escolher(id)) },
         o.concluido && h('span', { class: 'no-check', 'aria-hidden': 'true' }, '✓ '),
         o.titulo,
         o.notas && h('span', { class: 'objetivo-tem-notas', title: 'Tem anotações' }, ' ✎'));
@@ -1269,7 +1306,7 @@ function painelObjetivos(d) {
       const deFilhos = lado === 'baixo' ? no : botao || no;
       fios.push({ de, para: no, lado, cor, nivel, feito: o.concluido });
       return h('div', { class: `galho${cor ? ' cor-' + cor : ''}` },
-        h('div', { class: 'no-ancora' }, no, botao, api && botaoMais(id, `Criar sub-objetivo em ${o.titulo}`)),
+        h('div', { class: 'no-ancora' }, no, botao, api && !escolhendo && botaoMais(id, `Criar sub-objetivo em ${o.titulo}`)),
         mostrando && h('div', { class: 'galho-filhos' }, sub.map(f => galho(f, lado, cor, nivel + 1, deFilhos)),
           criando && fantasma(lado, cor, nivel + 1, deFilhos, id)));
     };
@@ -1314,13 +1351,18 @@ function painelObjetivos(d) {
     const legenda = CORES_OBJETIVO.filter(([, , sentido]) => sentido);
     const escolhido = aberto != null ? achar(aberto) : null;
     if (novoEm && !achar(novoEm)) novoEm = undefined;
+    if (movendo != null && !achar(movendo)) movendo = null;
     const rolagem = h('div', { class: 'mapa-rolagem' }, montarMapa());
     caixa.replaceChildren(...[
       h('ul', { class: 'cores-legenda', 'aria-label': 'O que as cores querem dizer' }, legenda.map(([valor, nome, sentido]) =>
         h('li', null, h('span', { class: `cor-ponto cor-${valor}`, 'aria-hidden': 'true' }), `${nome}: ${sentido}`))),
+      movendo != null && achar(movendo) && h('div', { class: 'mover-aviso', role: 'status' },
+        h('span', null, 'Mudando ', h('strong', null, `"${achar(movendo).titulo}"`),
+          ' de galho. Clique no objetivo que vai recebê-lo, ou no Vesper para virar objetivo principal.'),
+        h('button', { type: 'button', class: 'discreto', onclick: cancelarMover }, 'Cancelar')),
       rolagem,
-      escolhido && cartao(escolhido),
-      api && !escolhido && campoNovo(null, 'Novo objetivo'),
+      escolhido && movendo == null && cartao(escolhido),
+      api && !escolhido && movendo == null && campoNovo(null, 'Novo objetivo'),
       api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'),
     ].filter(Boolean));
     rolagem.scrollLeft = rolagemX;
