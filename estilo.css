@@ -126,6 +126,24 @@ details.bloco summary h3 { display: inline; }
 .quando { text-align: right; color: var(--ouro); font-size: .9rem; padding-top: 2px; }
 .evento-corpo h3 { margin: 0; font-size: 1.1rem; font-weight: normal; }
 .evento-corpo p { margin: 4px 0 0; }
+/* Evento fechado: só data e título. Aberto: texto e lugar. */
+.linha .evento { padding-bottom: 10px; }
+.linha .evento.aberto { padding-bottom: 22px; }
+.evento-abrir {
+  display: inline-flex; align-items: baseline; gap: 8px; text-align: left;
+  background: none; border: 0; padding: 0; border-radius: 4px; font: inherit; color: inherit;
+}
+.evento-abrir:hover { color: #fff; }
+.evento-abrir:hover .evento-seta { color: var(--ouro); }
+.evento-seta {
+  display: inline-block; width: .6em; color: var(--suave); font-size: 1.1em; line-height: 1;
+  transition: transform .15s ease;
+}
+.evento.aberto .evento-seta { transform: rotate(90deg); }
+.evento-detalhe { display: none; padding-left: calc(.6em + 8px); }
+.evento.aberto .evento-detalhe { display: block; }
+.tempo-acoes { display: flex; justify-content: flex-end; margin: -10px 0 8px; }
+@media (prefers-reduced-motion: reduce) { .evento-seta { transition: none; } }
 .evento.hipotese .evento-corpo { color: var(--suave); }
 .lugar { font-size: .85rem; color: var(--suave); font-style: italic; }
 

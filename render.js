@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=45';
-import { montarCalendario, MESES } from './calendario.js?v=45';
-import { painelFichaJogo } from './fichajogo.js?v=45';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=46';
+import { montarCalendario, MESES } from './calendario.js?v=46';
+import { painelFichaJogo } from './fichajogo.js?v=46';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -310,14 +310,36 @@ function listaCampos(campos) {
   return saida;
 }
 
+// Cada evento começa fechado: só a data e o título. Clicar no título abre o texto e o lugar.
+let contadorEvento = 0;
+function abrirEvento(li, abrir) {
+  li.classList.toggle('aberto', abrir);
+  li.querySelector('.evento-abrir')?.setAttribute('aria-expanded', String(abrir));
+}
 function itemEvento(e) {
-  return h('li', { class: `evento${e.certeza === 'hipótese' ? ' hipotese' : ''}`, 'data-evento': e.id },
+  const etiqueta = e.certeza === 'hipótese' && h('span', { class: 'etiqueta' }, 'hipótese');
+  const detalhe = [e.descricao && h('p', null, e.descricao), e.lugar && h('p', { class: 'lugar' }, e.lugar), fontes(e.fontes)].filter(Boolean);
+  const idDetalhe = `evento-detalhe-${++contadorEvento}`;
+  const li = h('li', { class: `evento${e.certeza === 'hipótese' ? ' hipotese' : ''}`, 'data-evento': e.id },
     h('div', { class: 'quando' }, e.quando || (e.ano ?? '')),
     h('div', { class: 'evento-corpo' },
-      h('h3', null, e.titulo, e.certeza === 'hipótese' && h('span', { class: 'etiqueta' }, 'hipótese')),
-      e.descricao && h('p', null, e.descricao),
-      e.lugar && h('p', { class: 'lugar' }, e.lugar),
-      fontes(e.fontes)));
+      h('h3', null, detalhe.length
+        ? h('button', { type: 'button', class: 'evento-abrir', 'aria-expanded': 'false', 'aria-controls': idDetalhe,
+            onclick: () => abrirEvento(li, !li.classList.contains('aberto')) },
+            h('span', { class: 'evento-seta', 'aria-hidden': 'true' }, '›'), h('span', null, e.titulo), etiqueta)
+        : [e.titulo, etiqueta]),
+      detalhe.length > 0 && h('div', { class: 'evento-detalhe', id: idDetalhe }, detalhe)));
+  return li;
+}
+
+// Botão "Abrir todos / Fechar todos" de uma lista de eventos.
+function botaoAbrirTodos(lista) {
+  const botao = h('button', { type: 'button', class: 'discreto abrir-todos', onclick: () => {
+    const abrir = botao.textContent === 'Abrir todos';
+    for (const li of lista.querySelectorAll('.evento')) abrirEvento(li, abrir);
+    botao.textContent = abrir ? 'Fechar todos' : 'Abrir todos';
+  } }, 'Abrir todos');
+  return botao;
 }
 
 function montarSecoes(p, campos) {
@@ -353,7 +375,10 @@ function montarSecoes(p, campos) {
   const cita = texto => nomes.some(n => String(texto || '').includes(n));
   const eventos = ehProtagonista(p) ? d.eventos : d.eventos.filter(e => cita(e.titulo) || cita(e.descricao) || cita(e.lugar));
   if (eventos.length) secoes.push({ chave: 'tempo', titulo: 'Linha do tempo', descricao: 'Onde aparece na história', quantos: eventos.length,
-    conteudo: () => h('ol', { class: 'linha' }, eventos.map(itemEvento)) });
+    conteudo: () => {
+      const lista = h('ol', { class: 'linha' }, eventos.map(itemEvento));
+      return [h('div', { class: 'tempo-acoes' }, botaoAbrirTodos(lista)), lista];
+    } });
 
   const obsidianas = ehProtagonista(p) ? [] : d.obsidianas.filter(o => (o.pessoas || []).some(cita));
   if (obsidianas.length) secoes.push({ chave: 'obsidianas', titulo: 'Obsidianas', descricao: 'Fragmentos ligados a ela ou a ele', quantos: obsidianas.length,
@@ -733,15 +758,15 @@ function painelTempo(d) {
         h('a', { href: `#tempo/${Number(e.id)}`, onclick: () => fixarTrecho(t.chave),
           class: `regua-marca${e.certeza === 'hipótese' ? ' hipotese' : ''}`,
           title: `${e.quando || e.ano || ''} · ${e.titulo}`, 'aria-label': e.titulo }))))));
+  const lista = h('ol', { class: 'linha' }, trechos.map(t => [
+    h('li', { class: 'trecho-marco', id: t.chave },
+      h('span', { class: 'trecho-nome' }, t.nome),
+      h('span', { class: 'trecho-quantos' }, `${t.eventos.length} ${t.eventos.length > 1 ? 'eventos' : 'evento'}`)),
+    t.eventos.map(itemEvento),
+  ]));
   return painel('tempo', 'Linha do tempo',
-    'Do mais antigo ao mais recente. Itens tracejados ainda são hipóteses. Na régua, clique num trecho para ir até ele, ou num risquinho para ir direto ao evento.',
-    regua,
-    h('ol', { class: 'linha' }, trechos.map(t => [
-      h('li', { class: 'trecho-marco', id: t.chave },
-        h('span', { class: 'trecho-nome' }, t.nome),
-        h('span', { class: 'trecho-quantos' }, `${t.eventos.length} ${t.eventos.length > 1 ? 'eventos' : 'evento'}`)),
-      t.eventos.map(itemEvento),
-    ])));
+    'Do mais antigo ao mais recente. Itens tracejados ainda são hipóteses. Na régua, clique num trecho para ir até ele, ou num risquinho para ir direto ao evento. Clique no título de um evento para ler.',
+    regua, h('div', { class: 'tempo-acoes' }, botaoAbrirTodos(lista)), lista);
 }
 
 // Ao rolar a linha do tempo, acende na régua o trecho que está na tela: o do último marco que
@@ -1376,6 +1401,7 @@ function mostrarRota(rolar) {
     if (el) {
       for (const outro of document.querySelectorAll('.evento.em-foco')) outro.classList.remove('em-foco');
       el.classList.add('em-foco');
+      abrirEvento(el, true);
       let marco = el.previousElementSibling;
       while (marco && !marco.classList.contains('trecho-marco')) marco = marco.previousElementSibling;
       if (marco) fixarTrecho(marco.id);
