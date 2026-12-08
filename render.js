@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=48';
-import { montarCalendario, MESES } from './calendario.js?v=48';
-import { painelFichaJogo } from './fichajogo.js?v=48';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=49';
+import { montarCalendario, MESES } from './calendario.js?v=49';
+import { painelFichaJogo } from './fichajogo.js?v=49';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -782,8 +782,7 @@ function painelTempo(d) {
     for (const li of itens) li.hidden = true;
     return [marco, itens];
   }));
-  return painel('tempo', 'Linha do tempo',
-    'Do mais antigo ao mais recente. Itens tracejados ainda são hipóteses. Clique no nome de um trecho para ver os eventos, e no título de um evento para ler. Na régua, um risquinho leva direto ao evento.',
+  return painel('tempo', 'Linha do tempo', null, // o usuário pediu a aba sem texto de explicação
     regua, h('div', { class: 'tempo-acoes' }, botaoAbrirTodos(lista)), lista);
 }
 
