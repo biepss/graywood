@@ -128,6 +128,49 @@ details.bloco summary h3 { display: inline; }
 .evento-corpo p { margin: 4px 0 0; }
 .evento.hipotese .evento-corpo { color: var(--suave); }
 .lugar { font-size: .85rem; color: var(--suave); font-style: italic; }
+
+/* Régua da linha do tempo: um trecho por ano (ou mês), largura conforme o número de eventos,
+   um risquinho por evento. Fica presa logo abaixo das abas enquanto a página rola. */
+.regua {
+  position: sticky; top: 66px; z-index: 4;
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin;
+  margin: 0 0 22px; padding: 10px 12px 12px; border-radius: var(--raio);
+  background: rgba(20, 19, 23, .82); border: 1px solid var(--borda);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.regua-trecho { flex: 1 0 auto; min-width: max-content; display: flex; flex-direction: column; gap: 6px; }
+.regua-nome {
+  background: none; border: 0; padding: 0; text-align: left; white-space: nowrap;
+  font-size: .78rem; color: var(--suave); display: flex; gap: 6px; align-items: baseline;
+}
+.regua-nome:hover { color: var(--texto); }
+.regua-quantos { font-size: .7rem; opacity: .75; }
+.regua-barra {
+  display: flex; gap: 2px; height: 14px; padding: 2px; border-radius: 4px;
+  background: var(--cartao-2); border-bottom: 2px solid var(--borda);
+}
+.regua-marca { flex: 1; min-width: 3px; border-radius: 2px; background: rgba(184, 67, 63, .55); }
+.regua-marca.hipotese { background: none; border: 1px dashed var(--suave); }
+.regua-marca:hover, .regua-marca:focus-visible { background: var(--ouro); outline: none; }
+.regua-trecho.ativo .regua-nome { color: var(--ouro); }
+.regua-trecho.ativo .regua-barra { border-bottom-color: var(--ouro); }
+.regua-trecho.ativo .regua-marca:not(.hipotese) { background: var(--vermelho); }
+
+/* Marco de cada trecho dentro da lista */
+.trecho-marco {
+  display: grid; grid-template-columns: 8.5em 1fr; gap: 2em; align-items: baseline;
+  padding: 4px 0 18px; position: relative;
+}
+.trecho-marco::before {
+  content: ''; position: absolute; left: calc(9.5em - 8px); top: 10px;
+  width: 18px; height: 18px; border-radius: 50%; background: var(--fundo); border: 2px solid var(--ouro);
+}
+.trecho-nome { text-align: right; color: var(--ouro); font-size: 1.15rem; letter-spacing: .04em; }
+.trecho-quantos { color: var(--suave); font-size: .82rem; padding-left: 8px; }
+/* Somam-se aos 120px do scroll-padding do html. O evento para um pouco mais abaixo que o
+   marco, para o nome do trecho aparecer acima dele. */
+.trecho-marco { scroll-margin-top: 30px; }
+#painel-tempo .evento { scroll-margin-top: 90px; }
 .etiqueta {
   font-size: .7rem; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
   border: 1px dashed var(--suave); color: var(--suave); vertical-align: middle;
@@ -644,6 +687,10 @@ a.botao-baixar:hover { color: var(--texto); }
   .evento { grid-template-columns: 1fr; gap: 2px; padding-left: 26px; }
   .evento::before { left: 1px; }
   .quando { text-align: left; }
+  .trecho-marco { grid-template-columns: 1fr; gap: 0; padding-left: 26px; }
+  .trecho-marco::before { left: -2px; top: 6px; }
+  .trecho-nome { text-align: left; }
+  .regua { top: 66px; padding: 8px 10px 10px; }
   .traco { grid-template-columns: 1fr 2.5em; }
   .traco-nome { grid-column: 1 / -1; }
   .conclusao { padding: 18px; }

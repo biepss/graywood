@@ -3,7 +3,7 @@
 // O dia atual fica na tabela calendario_estado (uma linha só) e os lembretes na tabela lembretes.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-const MESES = [
+export const MESES = [
   ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],
   ['Sirravia', 'Verão'], ['Vigília', 'Verão'], ['Prussvia', 'Verão'],
   ['Ceifa', 'Outono'], ['Contenda', 'Outono'], ['Clausura', 'Outono'],

@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=39';
-import { montarCalendario } from './calendario.js?v=39';
-import { painelFichaJogo } from './fichajogo.js?v=39';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=45';
+import { montarCalendario, MESES } from './calendario.js?v=45';
+import { painelFichaJogo } from './fichajogo.js?v=45';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -692,11 +692,98 @@ function redesenharPessoas() {
 
 // ---------- Linha do tempo, lugares, obsidianas ----------
 
-function painelTempo(d) {
-  return painel('tempo', 'Linha do tempo',
-    'Do mais antigo ao mais recente. Itens tracejados ainda são hipóteses.',
-    h('ol', { class: 'linha' }, d.eventos.map(itemEvento)));
+// Divide os eventos (já na ordem da história) em trechos para a régua. Um evento sem ano fica
+// no trecho do evento anterior; um ano novo, ou um mês novo dentro do mesmo ano, abre outro trecho.
+// O que vem antes do primeiro ano conhecido vira "Antes de <ano>".
+function trechosDoTempo(eventos) {
+  const trechos = [];
+  let atual = null;
+  for (const e of eventos) {
+    const ano = e.ano == null ? null : Number(e.ano);
+    const mes = e.mes == null ? null : Number(e.mes);
+    const novo = !atual || (ano != null && (ano !== atual.ano || (mes != null && mes !== atual.mes)));
+    if (novo) {
+      atual = { ano, mes, eventos: [] };
+      trechos.push(atual);
+    }
+    atual.eventos.push(e);
+  }
+  const primeiroAno = trechos.find(t => t.ano != null)?.ano;
+  trechos.forEach((t, i) => {
+    t.chave = `trecho-${i}`;
+    t.nome = t.ano == null ? (primeiroAno ? `Antes de ${primeiroAno}` : 'Sem data')
+      : t.mes ? `${MESES[t.mes - 1]?.[0] || `Mês ${t.mes}`} ${t.ano}` : String(t.ano);
+  });
+  return trechos;
 }
+
+const rolarSuave = () => (poucoMovimento.matches ? 'auto' : 'smooth');
+
+function painelTempo(d) {
+  const trechos = trechosDoTempo(d.eventos);
+  const regua = h('nav', { class: 'regua', 'aria-label': 'Régua da linha do tempo' },
+    trechos.map(t => h('div', { class: 'regua-trecho', 'data-trecho': t.chave, style: `flex-grow: ${t.eventos.length}` },
+      h('button', { type: 'button', class: 'regua-nome',
+        onclick: () => {
+          fixarTrecho(t.chave);
+          document.getElementById(t.chave)?.scrollIntoView({ block: 'start', behavior: rolarSuave() });
+        } },
+        t.nome, h('span', { class: 'regua-quantos' }, t.eventos.length)),
+      h('div', { class: 'regua-barra' }, t.eventos.map(e =>
+        h('a', { href: `#tempo/${Number(e.id)}`, onclick: () => fixarTrecho(t.chave),
+          class: `regua-marca${e.certeza === 'hipótese' ? ' hipotese' : ''}`,
+          title: `${e.quando || e.ano || ''} · ${e.titulo}`, 'aria-label': e.titulo }))))));
+  return painel('tempo', 'Linha do tempo',
+    'Do mais antigo ao mais recente. Itens tracejados ainda são hipóteses. Na régua, clique num trecho para ir até ele, ou num risquinho para ir direto ao evento.',
+    regua,
+    h('ol', { class: 'linha' }, trechos.map(t => [
+      h('li', { class: 'trecho-marco', id: t.chave },
+        h('span', { class: 'trecho-nome' }, t.nome),
+        h('span', { class: 'trecho-quantos' }, `${t.eventos.length} ${t.eventos.length > 1 ? 'eventos' : 'evento'}`)),
+      t.eventos.map(itemEvento),
+    ])));
+}
+
+// Ao rolar a linha do tempo, acende na régua o trecho que está na tela: o do último marco que
+// passou de uma linha de leitura, logo abaixo da régua. Depois de um clique na régua, o
+// trecho clicado fica aceso enquanto a página corre até ele.
+let trechoFixo = null;
+let fixoAte = 0;
+function fixarTrecho(chave) {
+  trechoFixo = chave;
+  fixoAte = performance.now() + 1500;
+  pintarTrecho(chave);
+}
+function pintarTrecho(chave) {
+  let aceso = null;
+  for (const t of document.querySelectorAll('#painel-tempo .regua-trecho')) {
+    t.classList.toggle('ativo', t.dataset.trecho === chave);
+    if (t.dataset.trecho === chave) aceso = t;
+  }
+  // No celular a régua corre para o lado: mantém o trecho aceso à vista.
+  const regua = aceso?.parentElement;
+  if (regua && regua.scrollWidth > regua.clientWidth) {
+    const esq = aceso.getBoundingClientRect().left - regua.getBoundingClientRect().left + regua.scrollLeft;
+    if (esq < regua.scrollLeft || esq + aceso.offsetWidth > regua.scrollLeft + regua.clientWidth) regua.scrollLeft = esq - 12;
+  }
+}
+function acenderTrecho() {
+  const painelEl = document.getElementById('painel-tempo');
+  if (!painelEl || painelEl.hidden) return;
+  if (trechoFixo && performance.now() < fixoAte) return pintarTrecho(trechoFixo);
+  const fundoRegua = painelEl.querySelector('.regua')?.getBoundingClientRect().bottom || 0;
+  const limite = fundoRegua + 110;
+  let ativo = painelEl.querySelector('.trecho-marco')?.id;
+  for (const marco of painelEl.querySelectorAll('.trecho-marco')) {
+    if (marco.getBoundingClientRect().top <= limite) ativo = marco.id; else break;
+  }
+  pintarTrecho(ativo);
+}
+let pedidoTrecho = 0;
+addEventListener('scroll', () => {
+  cancelAnimationFrame(pedidoTrecho);
+  pedidoTrecho = requestAnimationFrame(acenderTrecho);
+}, { passive: true });
 
 // Lugares por grupo (coluna regiao, na ordem abaixo). Um lugar com pai_id aparece dentro do
 // cartão do lugar onde fica (a taberna dentro de Vargradia). "marca" é a etiqueta do cartão.
@@ -1282,13 +1369,17 @@ function mostrarRota(rolar) {
       return;
     }
   }
-  // #tempo/<id>: vem do calendário; destaca o evento na Linha do tempo.
+  if (painelAtivo === 'tempo') requestAnimationFrame(acenderTrecho);
+  // #tempo/<id>: vem do calendário ou da régua; destaca o evento na Linha do tempo.
   if (painelAtivo === 'tempo' && alvo) {
     const el = document.querySelector(`#painel-tempo [data-evento="${Number(alvo)}"]`);
     if (el) {
       for (const outro of document.querySelectorAll('.evento.em-foco')) outro.classList.remove('em-foco');
       el.classList.add('em-foco');
-      el.scrollIntoView({ block: 'center' });
+      let marco = el.previousElementSibling;
+      while (marco && !marco.classList.contains('trecho-marco')) marco = marco.previousElementSibling;
+      if (marco) fixarTrecho(marco.id);
+      el.scrollIntoView({ block: 'start' }); // logo abaixo da régua (scroll-margin-top no CSS)
       return;
     }
   }
