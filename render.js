@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=49';
-import { montarCalendario, MESES } from './calendario.js?v=49';
-import { painelFichaJogo } from './fichajogo.js?v=49';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=54';
+import { montarCalendario, MESES } from './calendario.js?v=54';
+import { painelFichaJogo } from './fichajogo.js?v=54';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1028,36 +1028,66 @@ const CORES_OBJETIVO = [
   ['cinza', 'Cinza', ''],
 ];
 
-// Árvore de objetivos (tabela objetivos, pai_id). O dono escreve direto no site:
-// clicar num objetivo abre o editor com título, anotações, cor, sub-objetivos e ordem.
+// Mapa de objetivos (tabela objetivos, pai_id): Vesper no centro e os objetivos como galhos
+// para os dois lados (em tela estreita, só para a direita). Galhos com sub-objetivos abrem e
+// fecham no botãozinho redondo. Clicar num objetivo abre o cartão abaixo do mapa, onde o dono
+// escreve: feito, título, anotações, cor, ordem, sub-objetivos e apagar.
 function painelObjetivos(d) {
   const api = estado.objetivos;
-  const arvore = h('div', { class: 'objetivos' });
+  const caixa = h('div', { class: 'objetivos' });
   const status = h('p', { class: 'contador objetivos-status', role: 'status' });
+  const estreito = matchMedia('(max-width: 760px)');
   let aberto = null;
+  const abertos = new Set();      // galhos que mostram os sub-objetivos
+  let comecou = false;
+  let observador = null;
+  let rolagemX = 0;
 
-  const filhos = paiId => d.objetivos.filter(o => (o.pai_id == null ? null : Number(o.pai_id)) === paiId)
+  const idDe = o => Number(o.id);
+  const paiDe = o => (o.pai_id == null ? null : Number(o.pai_id));
+  const achar = id => d.objetivos.find(o => idDe(o) === id);
+  const filhos = paiId => d.objetivos.filter(o => paiDe(o) === paiId)
     .sort((a, b) => a.ordem - b.ordem || a.id - b.id);
-  const descendentes = id => filhos(id).flatMap(f => [f, ...descendentes(Number(f.id))]);
+  const descendentes = id => filhos(id).flatMap(f => [f, ...descendentes(idDe(f))]);
+  const ancestrais = o => {
+    const lista = [];
+    for (let p = paiDe(o), x; p != null && (x = achar(p)) && lista.length < 50; p = paiDe(x)) lista.unshift(x);
+    return lista;
+  };
+  const folhas = id => { const f = filhos(id); return f.length ? f.reduce((n, x) => n + folhas(idDe(x)), 0) : 1; };
   const proximaOrdem = paiId => Math.max(0, ...filhos(paiId).map(o => o.ordem)) + 1;
 
   const executar = async (texto, acao, feito, manterAberto = aberto) => {
     status.textContent = texto;
-    for (const el of arvore.querySelectorAll('input, textarea, button')) el.disabled = true;
+    for (const el of caixa.querySelectorAll('input, textarea, button')) el.disabled = true;
     try {
       await acao();
       d.objetivos = await api.carregar();
-      aberto = manterAberto;
+      aberto = manterAberto != null && achar(manterAberto) ? manterAberto : null;
       desenhar(feito);
     } catch (erro) {
       desenhar('Não deu certo: ' + erro.message);
     }
   };
 
+  const escolher = id => {
+    const o = achar(id);
+    if (!o) return;
+    aberto = id;
+    for (const a of ancestrais(o)) abertos.add(idDe(a));
+    if (filhos(id).length) abertos.add(id);
+    desenhar();
+    const cartao = caixa.querySelector('.objetivo-cartao');
+    cartao?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    cartao?.focus({ preventScroll: true });
+  };
+  const fechar = () => { aberto = null; desenhar(); };
+
   const adicionar = (entrada, paiId) => {
     const titulo = entrada.value.trim();
     if (!titulo) { status.textContent = 'Escreva o objetivo primeiro.'; entrada.focus(); return; }
-    executar('Adicionando…', () => api.adicionar({ titulo, pai_id: paiId, ordem: proximaOrdem(paiId) }), `"${titulo}" entrou na lista.`);
+    if (paiId != null) abertos.add(paiId);
+    executar('Adicionando…', () => api.adicionar({ titulo, pai_id: paiId, ordem: proximaOrdem(paiId) }), `"${titulo}" entrou no mapa.`);
   };
   const campoNovo = (paiId, texto) => {
     const entrada = h('input', { type: 'text', placeholder: texto, 'aria-label': texto, maxlength: 300 });
@@ -1068,7 +1098,7 @@ function painelObjetivos(d) {
 
   // Troca de lugar com o vizinho de cima (-1) ou de baixo (+1).
   const mover = (o, passo) => {
-    const irmaos = filhos(o.pai_id == null ? null : Number(o.pai_id));
+    const irmaos = filhos(paiDe(o));
     const i = irmaos.findIndex(x => x.id === o.id);
     const outro = irmaos[i + passo];
     if (!outro) return;
@@ -1079,7 +1109,23 @@ function painelObjetivos(d) {
     }, 'Ordem salva.');
   };
 
-  const editor = o => {
+  // Cartão do objetivo escolhido, embaixo do mapa.
+  const cartao = o => {
+    const id = idDe(o);
+    const sub = filhos(id);
+    const caminho = h('p', { class: 'cartao-caminho' }, 'Vesper',
+      ancestrais(o).map(a => [' › ', h('button', { type: 'button', class: 'cartao-link', onclick: () => escolher(idDe(a)) }, a.titulo)]));
+    const listaSub = sub.length > 0 && h('div', { class: 'cartao-sub' },
+      h('span', { class: 'cartao-rotulo' }, 'Sub-objetivos'),
+      h('ul', null, sub.map(f => h('li', null, h('button', {
+        type: 'button', class: `cartao-link${f.concluido ? ' feito' : ''}`, onclick: () => escolher(idDe(f)) }, f.titulo)))));
+
+    if (!api) {
+      return h('section', { class: 'objetivo-cartao', tabindex: '-1', 'aria-label': o.titulo },
+        caminho, h('h3', null, o.titulo), o.notas && h('div', { class: 'objetivo-notas' }, paragrafos(o.notas)), listaSub,
+        h('div', { class: 'objetivo-acoes' }, h('button', { type: 'button', class: 'discreto', onclick: fechar }, 'Fechar')));
+    }
+
     const titulo = h('input', { type: 'text', value: o.titulo, maxlength: 300, 'aria-label': 'Objetivo' });
     const notas = h('textarea', { rows: 4, maxlength: 20000, placeholder: 'Anotações, ideias, próximos passos…', 'aria-label': 'Anotações' });
     notas.value = o.notas || '';
@@ -1095,64 +1141,142 @@ function painelObjetivos(d) {
     const salvar = () => {
       const novo = titulo.value.trim();
       if (!novo) { status.textContent = 'O objetivo precisa de um título.'; titulo.focus(); return; }
-      executar('Salvando…', () => api.mudar(o.id, { titulo: novo, notas: notas.value.trim() || null, cor }), 'Salvo.', null);
+      executar('Salvando…', () => api.mudar(id, { titulo: novo, notas: notas.value.trim() || null, cor }), 'Salvo.');
     };
-    const quantos = descendentes(Number(o.id)).length;
-    return h('div', { class: 'objetivo-editor' },
+    const quantos = descendentes(id).length;
+    const irmaos = filhos(paiDe(o));
+    const posicao = irmaos.findIndex(x => x.id === o.id);
+    return h('section', { class: `objetivo-cartao objetivo-editor${o.cor ? ' cor-' + o.cor : ''}`, tabindex: '-1', 'aria-label': `Editar: ${o.titulo}` },
+      caminho,
+      h('label', { class: 'cartao-feito' },
+        h('input', { type: 'checkbox', checked: !!o.concluido,
+          onchange: e => executar('Salvando…', () => api.mudar(id, { concluido: e.target.checked }),
+            e.target.checked ? 'Marcado como feito.' : 'Desmarcado.') }),
+        'Feito'),
       h('label', null, h('span', null, 'Objetivo'), titulo),
       h('label', null, h('span', null, 'Anotações'), notas),
       h('div', { class: 'cores-campo' }, h('span', null, 'Cor'), amostras),
       h('div', { class: 'objetivo-acoes' },
         h('button', { type: 'button', class: 'botao', onclick: salvar }, 'Salvar'),
-        h('button', { type: 'button', class: 'discreto', onclick: () => { aberto = null; desenhar(); } }, 'Fechar'),
-        h('button', { type: 'button', class: 'discreto', 'aria-label': 'Subir', title: 'Subir', onclick: () => mover(o, -1) }, '↑'),
-        h('button', { type: 'button', class: 'discreto', 'aria-label': 'Descer', title: 'Descer', onclick: () => mover(o, 1) }, '↓'),
+        h('button', { type: 'button', class: 'discreto', onclick: fechar }, 'Fechar'),
+        h('button', { type: 'button', class: 'discreto', 'aria-label': 'Subir', title: 'Subir', disabled: posicao <= 0, onclick: () => mover(o, -1) }, '↑'),
+        h('button', { type: 'button', class: 'discreto', 'aria-label': 'Descer', title: 'Descer', disabled: posicao >= irmaos.length - 1, onclick: () => mover(o, 1) }, '↓'),
         h('button', { type: 'button', class: 'discreto perigo', onclick: () => {
           const aviso = quantos ? `Apagar "${o.titulo}" e os ${quantos} sub-objetivo(s) dentro dele? Não dá para desfazer.` : `Apagar "${o.titulo}"? Não dá para desfazer.`;
           if (confirm(aviso)) executar('Apagando…', () => api.remover(o.id), 'Apagado.', null);
         } }, 'Apagar')),
-      campoNovo(Number(o.id), 'Novo sub-objetivo'));
+      listaSub,
+      campoNovo(id, 'Novo sub-objetivo'));
   };
 
-  const item = o => {
-    const id = Number(o.id);
-    const sub = filhos(id);
-    const feitos = descendentes(id).filter(x => x.concluido).length;
-    const total = descendentes(id).length;
-    const editando = api && aberto === id;
-    return h('li', { class: `objetivo${o.concluido ? ' feito' : ''}${o.cor ? ' cor-' + o.cor : ''}` },
-      h('div', { class: 'objetivo-linha' },
-        h('input', { type: 'checkbox', checked: !!o.concluido, disabled: !api, 'aria-label': `Concluído: ${o.titulo}`,
-          onchange: e => executar('Salvando…', () => api.mudar(id, { concluido: e.target.checked }),
-            e.target.checked ? 'Marcado como feito.' : 'Desmarcado.') }),
-        h(api ? 'button' : 'span', { type: api ? 'button' : null, class: 'objetivo-titulo', 'aria-expanded': api ? String(editando) : null,
-          onclick: api ? () => { aberto = editando ? null : id; desenhar(); } : null },
-          o.titulo, o.notas && h('span', { class: 'objetivo-tem-notas', title: 'Tem anotações' }, ' ✎')),
-        total > 0 && h('span', { class: 'objetivo-conta' }, `${feitos}/${total}`)),
-      editando ? editor(o) : o.notas && h('div', { class: 'objetivo-notas' }, paragrafos(o.notas)),
-      sub.length > 0 && h('ul', null, sub.map(item)));
+  // Os fios são desenhados depois que o mapa está na tela, medindo onde cada objetivo ficou.
+  const desenharFios = (mapa, svg, fios) => {
+    const base = mapa.getBoundingClientRect();
+    if (!base.width) return;
+    svg.setAttribute('width', mapa.offsetWidth);
+    svg.setAttribute('height', mapa.offsetHeight);
+    svg.replaceChildren(...fios.map(f => {
+      const a = f.de.getBoundingClientRect(), b = f.para.getBoundingClientRect();
+      const classe = `fio nivel-${Math.min(f.nivel, 3)}${f.cor ? ' cor-' + f.cor : ''}${f.feito ? ' feito' : ''}`;
+      if (f.lado === 'baixo') {
+        // Tela estreita: o fio desce do pai e faz uma curva até o filho.
+        const x1 = a.left + (f.nivel === 1 ? 28 : 14) - base.left, y1 = a.bottom - base.top;
+        const x2 = b.left - base.left, y2 = b.top + b.height / 2 - base.top;
+        const r = Math.min(10, Math.max(0, x2 - x1), Math.max(0, y2 - y1));
+        return s('path', { class: classe, d: `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${(y2 - r).toFixed(1)} Q${x1.toFixed(1)} ${y2.toFixed(1)} ${(x1 + r).toFixed(1)} ${y2.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}` });
+      }
+      const direita = f.lado === 'direito';
+      const x1 = (direita ? a.right : a.left) - base.left, y1 = a.top + a.height / 2 - base.top;
+      const x2 = (direita ? b.left : b.right) - base.left, y2 = b.top + b.height / 2 - base.top;
+      const m = (x2 - x1) / 2;
+      return s('path', { class: classe,
+        d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${(x1 + m).toFixed(1)} ${y1.toFixed(1)} ${(x2 - m).toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}` });
+    }));
+  };
+
+  const montarMapa = () => {
+    const raizes = filhos(null);
+    const fios = [];
+    const total = d.objetivos.length;
+    const feitos = d.objetivos.filter(o => o.concluido).length;
+    const centro = h('div', { class: 'mapa-centro' }, h('strong', null, 'Vesper'), h('span', null, `${feitos} de ${total} feitos`));
+
+    const galho = (o, lado, corPai, nivel, de) => {
+      const id = idDe(o);
+      const sub = filhos(id);
+      const cor = o.cor || corPai;
+      const mostrando = sub.length > 0 && abertos.has(id);
+      const feitosSub = descendentes(id).filter(x => x.concluido).length;
+      const no = h('button', {
+        type: 'button', 'aria-pressed': String(aberto === id),
+        class: `no-objetivo${nivel === 1 ? ' raiz' : ''}${o.concluido ? ' feito' : ''}${aberto === id ? ' escolhido' : ''}` +
+          `${o.cor ? ' cor-propria' : ''}${sub.length ? ' tem-filhos' : ''}`,
+        onclick: () => (aberto === id ? fechar() : escolher(id)) },
+        o.concluido && h('span', { class: 'no-check', 'aria-hidden': 'true' }, '✓ '),
+        o.titulo,
+        o.notas && h('span', { class: 'objetivo-tem-notas', title: 'Tem anotações' }, ' ✎'));
+      const botao = sub.length > 0 && h('button', {
+        type: 'button', class: 'no-abrir', 'aria-expanded': String(mostrando),
+        title: mostrando ? 'Esconder sub-objetivos' : `Mostrar ${sub.length} sub-objetivo(s), ${feitosSub} feito(s)`,
+        'aria-label': mostrando ? `Esconder os sub-objetivos de ${o.titulo}` : `Mostrar os ${sub.length} sub-objetivos de ${o.titulo}`,
+        onclick: () => { if (mostrando) abertos.delete(id); else abertos.add(id); desenhar(); } }, mostrando ? '−' : String(sub.length));
+      fios.push({ de, para: no, lado, cor, nivel, feito: o.concluido });
+      return h('div', { class: `galho${cor ? ' cor-' + cor : ''}` },
+        h('div', { class: 'no-ancora' }, no, botao),
+        mostrando && h('div', { class: 'galho-filhos' }, sub.map(f => galho(f, lado, cor, nivel + 1, lado === 'baixo' ? no : botao))));
+    };
+
+    // Divide os objetivos entre os dois lados para o mapa ficar equilibrado, sem mudar a ordem.
+    const vertical = estreito.matches;
+    let corte = raizes.length;
+    if (!vertical && raizes.length > 1) {
+      const pesos = raizes.map(o => folhas(idDe(o)));
+      const metade = pesos.reduce((a, b) => a + b, 0) / 2;
+      let soma = 0, melhor = Infinity;
+      for (let k = 1; k <= raizes.length; k++) {
+        soma += pesos[k - 1];
+        if (Math.abs(soma - metade) < melhor) { melhor = Math.abs(soma - metade); corte = k; }
+      }
+    }
+    const esquerda = raizes.slice(corte);
+    const svg = s('svg', { class: 'mapa-fios', 'aria-hidden': 'true' });
+    const mapa = h('div', { class: `mapa${vertical ? ' vertical' : esquerda.length ? '' : ' so-direita'}` },
+      svg,
+      esquerda.length > 0 && h('div', { class: 'mapa-lado esquerdo' }, esquerda.map(o => galho(o, 'esquerdo', null, 1, centro))),
+      centro,
+      h('div', { class: 'mapa-lado direito' }, raizes.slice(0, corte).map(o => galho(o, vertical ? 'baixo' : 'direito', null, 1, centro))));
+
+    observador?.disconnect();
+    observador = new ResizeObserver(() => desenharFios(mapa, svg, fios));
+    observador.observe(mapa);
+    return mapa;
   };
 
   const desenhar = (mensagem = '') => {
-    const raizes = filhos(null);
-    const feitos = d.objetivos.filter(o => o.concluido).length;
+    if (!comecou) {
+      comecou = true;
+      for (const o of filhos(null)) if (filhos(idDe(o)).length) abertos.add(idDe(o));
+    }
+    const antiga = caixa.querySelector('.mapa-rolagem');
+    if (antiga) rolagemX = antiga.scrollLeft;
     status.textContent = mensagem;
     const legenda = CORES_OBJETIVO.filter(([, , sentido]) => sentido);
-    arvore.replaceChildren(
-      h('div', { class: 'objetivos-topo' },
-        h('p', { class: 'contador' }, `${feitos} de ${d.objetivos.length} concluídos`),
-        h('ul', { class: 'cores-legenda', 'aria-label': 'O que as cores querem dizer' }, legenda.map(([valor, nome, sentido]) =>
-          h('li', null, h('span', { class: `cor-ponto cor-${valor}`, 'aria-hidden': 'true' }), `${nome}: ${sentido}`)))),
-      raizes.length ? h('ul', { class: 'objetivos-raiz' }, raizes.map(item)) : h('p', { class: 'intro' }, 'Nenhum objetivo ainda.'),
-      api && campoNovo(null, 'Novo objetivo'),
-      api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'));
-    if (aberto != null) arvore.querySelector('.objetivo-editor input')?.focus({ preventScroll: true });
+    const escolhido = aberto != null ? achar(aberto) : null;
+    const rolagem = h('div', { class: 'mapa-rolagem' }, d.objetivos.length ? montarMapa() : h('p', { class: 'intro' }, 'Nenhum objetivo ainda.'));
+    caixa.replaceChildren(...[
+      h('ul', { class: 'cores-legenda', 'aria-label': 'O que as cores querem dizer' }, legenda.map(([valor, nome, sentido]) =>
+        h('li', null, h('span', { class: `cor-ponto cor-${valor}`, 'aria-hidden': 'true' }), `${nome}: ${sentido}`))),
+      rolagem,
+      escolhido && cartao(escolhido),
+      api && !escolhido && campoNovo(null, 'Novo objetivo'),
+      api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'),
+    ].filter(Boolean));
+    rolagem.scrollLeft = rolagemX;
   };
+  estreito.addEventListener('change', () => desenhar());
   desenhar();
 
-  return painel('objetivos', 'Objetivos',
-    'O que Vesper quer alcançar. Clique num objetivo para escrever nele, mudar a cor, criar sub-objetivos ou mudar a ordem; marque a caixinha quando estiver feito.',
-    arvore);
+  return painel('objetivos', 'Objetivos', 'O que Vesper quer alcançar. Clique num objetivo para abrir.', caixa);
 }
 
 // ---------- Ficha de jogo ----------
