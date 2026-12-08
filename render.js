@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=54';
-import { montarCalendario, MESES } from './calendario.js?v=54';
-import { painelFichaJogo } from './fichajogo.js?v=54';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=57';
+import { montarCalendario, MESES } from './calendario.js?v=57';
+import { painelFichaJogo } from './fichajogo.js?v=57';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1083,6 +1083,44 @@ function painelObjetivos(d) {
   };
   const fechar = () => { aberto = null; desenhar(); };
 
+  // O "+" de cada objetivo (e o do Vesper, para objetivos principais) abre um campo direto no
+  // mapa, já ligado ao pai por um fio. Enter salva e abre outro campo no mesmo lugar, para ir
+  // criando a árvore em sequência; Enter vazio ou Esc fecha.
+  let novoEm;                     // undefined: nenhum campo; 0: no Vesper; número: dentro desse objetivo
+  const abrirNovo = id => {
+    novoEm = id;
+    if (id) {
+      abertos.add(id);
+      for (const a of ancestrais(achar(id))) abertos.add(idDe(a));
+    }
+    desenhar('Escreva e aperte Enter. Esc cancela.');
+  };
+  const fecharNovo = () => { novoEm = undefined; desenhar(); };
+  const salvarNovo = (entrada, paiId) => {
+    const titulo = entrada.value.trim();
+    if (!titulo) { fecharNovo(); return; }
+    executar('Adicionando…', () => api.adicionar({ titulo, pai_id: paiId, ordem: proximaOrdem(paiId) }),
+      `"${titulo}" entrou no mapa. Escreva o próximo ou aperte Esc.`);
+  };
+  const campoNoMapa = paiId => {
+    const entrada = h('input', { type: 'text', class: 'no-novo', maxlength: 300,
+      placeholder: paiId == null ? 'Novo objetivo…' : 'Novo sub-objetivo…',
+      'aria-label': paiId == null ? 'Novo objetivo' : `Novo sub-objetivo em ${achar(paiId)?.titulo ?? ''}`,
+      title: 'Enter salva, Esc cancela' });
+    entrada.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); salvarNovo(entrada, paiId); }
+      else if (e.key === 'Escape') { e.preventDefault(); fecharNovo(); }
+    });
+    // Saiu do campo sem escrever nada: fecha.
+    entrada.addEventListener('blur', () => setTimeout(() => {
+      if (entrada.isConnected && !entrada.disabled && !entrada.value.trim() && document.activeElement !== entrada) fecharNovo();
+    }, 150));
+    return entrada;
+  };
+  const botaoMais = (id, rotulo, classe = '') => h('button', {
+    type: 'button', class: `no-mais${classe}`, title: rotulo, 'aria-label': rotulo,
+    onclick: e => { e.stopPropagation(); abrirNovo(id); } }, '+');
+
   const adicionar = (entrada, paiId) => {
     const titulo = entrada.value.trim();
     if (!titulo) { status.textContent = 'Escreva o objetivo primeiro.'; entrada.focus(); return; }
@@ -1177,7 +1215,7 @@ function painelObjetivos(d) {
     svg.setAttribute('height', mapa.offsetHeight);
     svg.replaceChildren(...fios.map(f => {
       const a = f.de.getBoundingClientRect(), b = f.para.getBoundingClientRect();
-      const classe = `fio nivel-${Math.min(f.nivel, 3)}${f.cor ? ' cor-' + f.cor : ''}${f.feito ? ' feito' : ''}`;
+      const classe = `fio nivel-${Math.min(f.nivel, 3)}${f.cor ? ' cor-' + f.cor : ''}${f.feito ? ' feito' : ''}${f.novo ? ' novo' : ''}`;
       if (f.lado === 'baixo') {
         // Tela estreita: o fio desce do pai e faz uma curva até o filho.
         const x1 = a.left + (f.nivel === 1 ? 28 : 14) - base.left, y1 = a.bottom - base.top;
@@ -1199,13 +1237,21 @@ function painelObjetivos(d) {
     const fios = [];
     const total = d.objetivos.length;
     const feitos = d.objetivos.filter(o => o.concluido).length;
-    const centro = h('div', { class: 'mapa-centro' }, h('strong', null, 'Vesper'), h('span', null, `${feitos} de ${total} feitos`));
+    const centro = h('div', { class: 'mapa-centro' }, h('strong', null, 'Vesper'), h('span', null, `${feitos} de ${total} feitos`),
+      api && botaoMais(0, 'Criar um objetivo novo', ' centro-mais'));
+    // Campo novo pendurado no mapa, com fio tracejado até o pai.
+    const fantasma = (lado, cor, nivel, de, paiId) => {
+      const entrada = campoNoMapa(paiId);
+      fios.push({ de, para: entrada, lado, cor, nivel, novo: true });
+      return h('div', { class: 'galho galho-novo' }, h('div', { class: 'no-ancora' }, entrada));
+    };
 
     const galho = (o, lado, corPai, nivel, de) => {
       const id = idDe(o);
       const sub = filhos(id);
       const cor = o.cor || corPai;
-      const mostrando = sub.length > 0 && abertos.has(id);
+      const criando = api && novoEm === id;
+      const mostrando = abertos.has(id) && (sub.length > 0 || criando);
       const feitosSub = descendentes(id).filter(x => x.concluido).length;
       const no = h('button', {
         type: 'button', 'aria-pressed': String(aberto === id),
@@ -1219,11 +1265,13 @@ function painelObjetivos(d) {
         type: 'button', class: 'no-abrir', 'aria-expanded': String(mostrando),
         title: mostrando ? 'Esconder sub-objetivos' : `Mostrar ${sub.length} sub-objetivo(s), ${feitosSub} feito(s)`,
         'aria-label': mostrando ? `Esconder os sub-objetivos de ${o.titulo}` : `Mostrar os ${sub.length} sub-objetivos de ${o.titulo}`,
-        onclick: () => { if (mostrando) abertos.delete(id); else abertos.add(id); desenhar(); } }, mostrando ? '−' : String(sub.length));
+        onclick: () => { if (mostrando) { abertos.delete(id); if (criando) novoEm = undefined; } else abertos.add(id); desenhar(); } }, mostrando ? '−' : String(sub.length));
+      const deFilhos = lado === 'baixo' ? no : botao || no;
       fios.push({ de, para: no, lado, cor, nivel, feito: o.concluido });
       return h('div', { class: `galho${cor ? ' cor-' + cor : ''}` },
-        h('div', { class: 'no-ancora' }, no, botao),
-        mostrando && h('div', { class: 'galho-filhos' }, sub.map(f => galho(f, lado, cor, nivel + 1, lado === 'baixo' ? no : botao))));
+        h('div', { class: 'no-ancora' }, no, botao, api && botaoMais(id, `Criar sub-objetivo em ${o.titulo}`)),
+        mostrando && h('div', { class: 'galho-filhos' }, sub.map(f => galho(f, lado, cor, nivel + 1, deFilhos)),
+          criando && fantasma(lado, cor, nivel + 1, deFilhos, id)));
     };
 
     // Divide os objetivos entre os dois lados para o mapa ficar equilibrado, sem mudar a ordem.
@@ -1242,9 +1290,12 @@ function painelObjetivos(d) {
     const svg = s('svg', { class: 'mapa-fios', 'aria-hidden': 'true' });
     const mapa = h('div', { class: `mapa${vertical ? ' vertical' : esquerda.length ? '' : ' so-direita'}` },
       svg,
-      esquerda.length > 0 && h('div', { class: 'mapa-lado esquerdo' }, esquerda.map(o => galho(o, 'esquerdo', null, 1, centro))),
+      // Um objetivo novo entra no fim da lista, que é o fim do lado esquerdo quando ele existe.
+      esquerda.length > 0 && h('div', { class: 'mapa-lado esquerdo' }, esquerda.map(o => galho(o, 'esquerdo', null, 1, centro)),
+        api && novoEm === 0 && fantasma('esquerdo', null, 1, centro, null)),
       centro,
-      h('div', { class: 'mapa-lado direito' }, raizes.slice(0, corte).map(o => galho(o, vertical ? 'baixo' : 'direito', null, 1, centro))));
+      h('div', { class: 'mapa-lado direito' }, raizes.slice(0, corte).map(o => galho(o, vertical ? 'baixo' : 'direito', null, 1, centro)),
+        api && novoEm === 0 && !esquerda.length && fantasma(vertical ? 'baixo' : 'direito', null, 1, centro, null)));
 
     observador?.disconnect();
     observador = new ResizeObserver(() => desenharFios(mapa, svg, fios));
@@ -1262,7 +1313,8 @@ function painelObjetivos(d) {
     status.textContent = mensagem;
     const legenda = CORES_OBJETIVO.filter(([, , sentido]) => sentido);
     const escolhido = aberto != null ? achar(aberto) : null;
-    const rolagem = h('div', { class: 'mapa-rolagem' }, d.objetivos.length ? montarMapa() : h('p', { class: 'intro' }, 'Nenhum objetivo ainda.'));
+    if (novoEm && !achar(novoEm)) novoEm = undefined;
+    const rolagem = h('div', { class: 'mapa-rolagem' }, montarMapa());
     caixa.replaceChildren(...[
       h('ul', { class: 'cores-legenda', 'aria-label': 'O que as cores querem dizer' }, legenda.map(([valor, nome, sentido]) =>
         h('li', null, h('span', { class: `cor-ponto cor-${valor}`, 'aria-hidden': 'true' }), `${nome}: ${sentido}`))),
@@ -1272,6 +1324,8 @@ function painelObjetivos(d) {
       api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'),
     ].filter(Boolean));
     rolagem.scrollLeft = rolagemX;
+    const campo = caixa.querySelector('.no-novo');
+    if (campo) { campo.focus({ preventScroll: true }); campo.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   };
   estreito.addEventListener('change', () => desenhar());
   desenhar();

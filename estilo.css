@@ -629,6 +629,29 @@ button.som:hover { opacity: 1; }
 .no-abrir:hover { background: #26232b; }
 .no-abrir[aria-expanded="true"] { color: var(--suave); }
 
+/* "+" para criar sub-objetivo: aparece ao passar o mouse; no celular fica sempre à vista. */
+.no-mais {
+  position: absolute; top: -9px; right: -9px; z-index: 3;
+  width: 20px; height: 20px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  font-size: .9rem; line-height: 1; color: var(--ouro); background: var(--fundo);
+  border: 1px solid rgba(201, 164, 106, .65);
+  opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s;
+}
+.mapa-lado.esquerdo .no-mais { right: auto; left: -9px; }
+.no-ancora:hover .no-mais, .no-ancora:focus-within .no-mais, .no-objetivo.escolhido ~ .no-mais { opacity: 1; transform: none; }
+.no-mais:hover { background: rgba(201, 164, 106, .2); }
+.mapa-centro .centro-mais { top: -10px; right: 50%; transform: translateX(50%); opacity: 1; width: 22px; height: 22px; }
+.mapa-centro .centro-mais:hover { transform: translateX(50%) scale(1.1); }
+@media (hover: none) { .no-mais { opacity: .75; transform: none; } }
+.mapa.vertical .centro-mais { top: 50%; right: -11px; transform: translateY(-50%); }
+.mapa.vertical .centro-mais:hover { transform: translateY(-50%) scale(1.1); }
+.no-novo {
+  width: 11.5em; padding: 6px 12px; font-size: .86rem; border-radius: 10px;
+  border: 1px dashed var(--ouro); background: rgba(201, 164, 106, .07);
+}
+.no-novo:focus { outline: none; box-shadow: 0 0 0 1px var(--ouro), 0 0 16px rgba(201, 164, 106, .3); }
+.fio.novo { stroke: var(--ouro); stroke-dasharray: 4 4; opacity: .8; }
+
 .objetivo-cartao {
   max-width: 720px; margin: 0 0 14px; padding: 14px 16px; display: grid; gap: 10px; border-radius: 12px;
   background: rgba(201, 164, 106, .06); border: 1px solid rgba(201, 164, 106, .3);
