@@ -135,11 +135,13 @@ details.bloco summary h3 { display: inline; }
 }
 .evento-abrir:hover { color: #fff; }
 .evento-abrir:hover .evento-seta { color: var(--ouro); }
+/* Setinha desenhada com bordas: aponta para a direita fechada e para baixo aberta. */
 .evento-seta {
-  display: inline-block; width: .6em; color: var(--suave); font-size: 1.1em; line-height: 1;
-  transition: transform .15s ease;
+  display: inline-block; flex: none; width: .4em; height: .4em; margin: 0 .1em .14em 0;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  color: var(--suave); transform: rotate(-45deg); transition: transform .15s ease;
 }
-.evento.aberto .evento-seta { transform: rotate(90deg); }
+.evento.aberto .evento-seta { transform: rotate(45deg); margin-bottom: .3em; }
 .evento-detalhe { display: none; padding-left: calc(.6em + 8px); }
 .evento.aberto .evento-detalhe { display: block; }
 .tempo-acoes { display: flex; justify-content: flex-end; margin: -10px 0 8px; }
@@ -175,10 +177,16 @@ details.bloco summary h3 { display: inline; }
 .regua-trecho.ativo .regua-marca:not(.hipotese) { background: var(--vermelho); }
 
 /* Marco de cada trecho dentro da lista */
-.trecho-marco {
-  display: grid; grid-template-columns: 8.5em 1fr; gap: 2em; align-items: baseline;
-  padding: 4px 0 18px; position: relative;
+.trecho-marco { padding: 4px 0 14px; position: relative; }
+.trecho-marco.aberto { padding-bottom: 14px; }
+.trecho-abrir {
+  display: grid; grid-template-columns: 8.5em 1fr; gap: 2em; align-items: baseline; width: 100%;
+  background: none; border: 0; padding: 0; border-radius: 6px; font: inherit; color: inherit; text-align: left;
 }
+.trecho-abrir:hover .trecho-nome { color: #e2c38f; }
+.trecho-abrir:hover .trecho-quantos, .trecho-abrir:hover .evento-seta { color: var(--texto); }
+.trecho-quantos .evento-seta { margin-right: 8px; width: .5em; height: .5em; }
+.trecho-marco.aberto .evento-seta { transform: rotate(45deg); margin-bottom: .3em; }
 .trecho-marco::before {
   content: ''; position: absolute; left: calc(9.5em - 8px); top: 10px;
   width: 18px; height: 18px; border-radius: 50%; background: var(--fundo); border: 2px solid var(--ouro);
@@ -705,7 +713,8 @@ a.botao-baixar:hover { color: var(--texto); }
   .evento { grid-template-columns: 1fr; gap: 2px; padding-left: 26px; }
   .evento::before { left: 1px; }
   .quando { text-align: left; }
-  .trecho-marco { grid-template-columns: 1fr; gap: 0; padding-left: 26px; }
+  .trecho-marco { padding-left: 26px; }
+  .trecho-abrir { grid-template-columns: 1fr; gap: 0; }
   .trecho-marco::before { left: -2px; top: 6px; }
   .trecho-nome { text-align: left; }
   .regua { top: 66px; padding: 8px 10px 10px; }

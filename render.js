@@ -1,9 +1,9 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=46';
-import { montarCalendario, MESES } from './calendario.js?v=46';
-import { painelFichaJogo } from './fichajogo.js?v=46';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=48';
+import { montarCalendario, MESES } from './calendario.js?v=48';
+import { painelFichaJogo } from './fichajogo.js?v=48';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -326,16 +326,25 @@ function itemEvento(e) {
       h('h3', null, detalhe.length
         ? h('button', { type: 'button', class: 'evento-abrir', 'aria-expanded': 'false', 'aria-controls': idDetalhe,
             onclick: () => abrirEvento(li, !li.classList.contains('aberto')) },
-            h('span', { class: 'evento-seta', 'aria-hidden': 'true' }, '›'), h('span', null, e.titulo), etiqueta)
+            h('span', { class: 'evento-seta', 'aria-hidden': 'true' }), h('span', null, e.titulo), etiqueta)
         : [e.titulo, etiqueta]),
       detalhe.length > 0 && h('div', { class: 'evento-detalhe', id: idDetalhe }, detalhe)));
   return li;
 }
 
-// Botão "Abrir todos / Fechar todos" de uma lista de eventos.
+// Um trecho da Linha do tempo (o marco e os eventos que vêm depois dele, até o próximo marco).
+// Fechado, mostra só o marco; aberto, a lista de títulos.
+function abrirTrecho(marco, abrir) {
+  marco.classList.toggle('aberto', abrir);
+  marco.querySelector('.trecho-abrir')?.setAttribute('aria-expanded', String(abrir));
+  for (let el = marco.nextElementSibling; el && !el.classList.contains('trecho-marco'); el = el.nextElementSibling) el.hidden = !abrir;
+}
+
+// Botão "Abrir todos / Fechar todos" de uma lista de eventos (abre também os trechos).
 function botaoAbrirTodos(lista) {
   const botao = h('button', { type: 'button', class: 'discreto abrir-todos', onclick: () => {
     const abrir = botao.textContent === 'Abrir todos';
+    for (const marco of lista.querySelectorAll('.trecho-marco')) abrirTrecho(marco, abrir);
     for (const li of lista.querySelectorAll('.evento')) abrirEvento(li, abrir);
     botao.textContent = abrir ? 'Fechar todos' : 'Abrir todos';
   } }, 'Abrir todos');
@@ -750,22 +759,31 @@ function painelTempo(d) {
     trechos.map(t => h('div', { class: 'regua-trecho', 'data-trecho': t.chave, style: `flex-grow: ${t.eventos.length}` },
       h('button', { type: 'button', class: 'regua-nome',
         onclick: () => {
+          const marco = document.getElementById(t.chave);
+          if (!marco) return;
+          abrirTrecho(marco, true);
           fixarTrecho(t.chave);
-          document.getElementById(t.chave)?.scrollIntoView({ block: 'start', behavior: rolarSuave() });
+          marco.scrollIntoView({ block: 'start', behavior: rolarSuave() });
         } },
         t.nome, h('span', { class: 'regua-quantos' }, t.eventos.length)),
       h('div', { class: 'regua-barra' }, t.eventos.map(e =>
         h('a', { href: `#tempo/${Number(e.id)}`, onclick: () => fixarTrecho(t.chave),
           class: `regua-marca${e.certeza === 'hipótese' ? ' hipotese' : ''}`,
           title: `${e.quando || e.ano || ''} · ${e.titulo}`, 'aria-label': e.titulo }))))));
-  const lista = h('ol', { class: 'linha' }, trechos.map(t => [
-    h('li', { class: 'trecho-marco', id: t.chave },
-      h('span', { class: 'trecho-nome' }, t.nome),
-      h('span', { class: 'trecho-quantos' }, `${t.eventos.length} ${t.eventos.length > 1 ? 'eventos' : 'evento'}`)),
-    t.eventos.map(itemEvento),
-  ]));
+  // Os trechos começam fechados: só o nome e quantos eventos tem.
+  const lista = h('ol', { class: 'linha' }, trechos.map(t => {
+    const marco = h('li', { class: 'trecho-marco', id: t.chave },
+      h('button', { type: 'button', class: 'trecho-abrir', 'aria-expanded': 'false',
+          onclick: () => abrirTrecho(marco, !marco.classList.contains('aberto')) },
+        h('span', { class: 'trecho-nome' }, t.nome),
+        h('span', { class: 'trecho-quantos' }, h('span', { class: 'evento-seta', 'aria-hidden': 'true' }),
+          `${t.eventos.length} ${t.eventos.length > 1 ? 'eventos' : 'evento'}`)));
+    const itens = t.eventos.map(itemEvento);
+    for (const li of itens) li.hidden = true;
+    return [marco, itens];
+  }));
   return painel('tempo', 'Linha do tempo',
-    'Do mais antigo ao mais recente. Itens tracejados ainda são hipóteses. Na régua, clique num trecho para ir até ele, ou num risquinho para ir direto ao evento. Clique no título de um evento para ler.',
+    'Do mais antigo ao mais recente. Itens tracejados ainda são hipóteses. Clique no nome de um trecho para ver os eventos, e no título de um evento para ler. Na régua, um risquinho leva direto ao evento.',
     regua, h('div', { class: 'tempo-acoes' }, botaoAbrirTodos(lista)), lista);
 }
 
@@ -1401,10 +1419,10 @@ function mostrarRota(rolar) {
     if (el) {
       for (const outro of document.querySelectorAll('.evento.em-foco')) outro.classList.remove('em-foco');
       el.classList.add('em-foco');
-      abrirEvento(el, true);
       let marco = el.previousElementSibling;
       while (marco && !marco.classList.contains('trecho-marco')) marco = marco.previousElementSibling;
-      if (marco) fixarTrecho(marco.id);
+      if (marco) { abrirTrecho(marco, true); fixarTrecho(marco.id); }
+      abrirEvento(el, true);
       el.scrollIntoView({ block: 'start' }); // logo abaixo da régua (scroll-margin-top no CSS)
       return;
     }
