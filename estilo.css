@@ -369,17 +369,21 @@ a.retrato.vazio:hover { border-color: var(--ouro); }
   50% { box-shadow: 0 0 12px 3px rgba(201, 164, 106, .85), 0 0 28px 9px rgba(190, 170, 230, .42); }
 }
 
-/* Botão de som: uma lua pequena no canto de baixo. */
-button.som {
+/* Botões de som no canto de baixo: a lua (sons do site) e a nota (música de fundo), lado a lado. */
+button.som, button.musica {
   position: fixed; right: 18px; bottom: 18px; z-index: 20;
   width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1.1rem; line-height: 1;
   background: rgba(30, 28, 34, .75); border: 1px solid var(--borda); color: var(--suave);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   transition: color .3s, border-color .3s, box-shadow .4s, opacity .3s;
 }
-button.som[aria-pressed="true"] { color: var(--ouro); border-color: rgba(201, 164, 106, .5); box-shadow: 0 0 16px -4px rgba(201, 164, 106, .6); }
-button.som[aria-pressed="false"] { opacity: .55; }
-button.som:hover { opacity: 1; }
+button.musica { right: 66px; }
+button.som[aria-pressed="true"], button.musica[aria-pressed="true"] { color: var(--ouro); border-color: rgba(201, 164, 106, .5); box-shadow: 0 0 16px -4px rgba(201, 164, 106, .6); }
+button.som[aria-pressed="false"], button.musica[aria-pressed="false"] { opacity: .55; }
+button.musica[aria-pressed="false"] { text-decoration: line-through; }
+button.som:hover, button.musica:hover { opacity: 1; }
+/* O player do YouTube fica invisível; só o som sai dele. */
+.musica-player { position: fixed; left: 0; bottom: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; z-index: -1; }
 
 /* Troca de página: o conteúdo se desfaz e reaparece como num sonho. */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
