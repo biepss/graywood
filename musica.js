@@ -3,7 +3,8 @@
 // então a música começa no primeiro clique (o de "Entrar", por exemplo).
 //
 // No canto de baixo: ♪ liga e desliga (e lembra na próxima visita); ao passar o mouse
-// (no celular, sempre) aparecem voltar, pausar, próxima, "repetir esta música" e o volume. Quando uma música acaba,
+// (no celular, sempre) aparecem voltar, pausar, próxima, "repetir esta música", o volume e quanto da
+// música já passou (um anel em volta do ♪ mostra isso mesmo fechado). Quando uma música acaba,
 // vem a seguinte da lista; depois da última, a lista recomeça.
 // Antes do login o banco não deixa ler a lista, então vale a última lista vista neste navegador.
 
@@ -89,6 +90,7 @@ export function pausarOuTocar() {
 // ---------- Player ----------
 
 function trocar(videoId) {
+  if (videoId !== atual) { progresso.value = '0'; mostrarTempo(0, 0); }   // música nova começa do zero
   atual = videoId;
   localStorage.setItem(CHAVE_FAIXA, atual);
   marcar();
@@ -187,8 +189,58 @@ barra.setAttribute('aria-label', 'Volume da música');
 const linha = criar('div', 'musica-linha');
 linha.append(botaoRepetir, barra);
 
+// ---------- Quanto da música já passou (a "barra de progresso") ----------
+// No computador: ao passar o mouse, um cartão em cima mostra o nome, a barra (dá para clicar ou
+// arrastar para pular a um ponto) e os tempos — quanto passou e quanto falta.
+// Sempre, mesmo fechado: um anel dourado em volta do ♪ vai se fechando conforme a música anda.
+// No celular: o tempo curto ("1:23 / 3:40") fica no alto da coluna de botões.
+const formatar = segundos => {
+  const s = Math.max(0, Math.floor(segundos || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const tempoPassou = criar('span', 'musica-tempo', { textContent: '0:00' });
+const tempoFalta = criar('span', 'musica-tempo', { textContent: '--:--' });
+const progresso = criar('input', 'musica-progresso', { type: 'range', min: '0', max: '1000', step: '1', value: '0' });
+progresso.setAttribute('aria-label', 'Posição na música');
+const linhaTempo = criar('div', 'musica-linha-tempo');
+linhaTempo.append(tempoPassou, progresso, tempoFalta);
+const cartaoAgora = criar('div', 'musica-agora');
+cartaoAgora.append(titulo, linhaTempo);
+const tempoCurto = criar('span', 'musica-tempo-curto');
+
 const controle = criar('div', 'musica-controle');
-controle.append(titulo, botoes, linha, botao);
+controle.append(cartaoAgora, tempoCurto, botoes, linha, botao);
+
+let arrastando = false;
+function mostrarTempo(foi, dur) {
+  const fracao = dur > 0 ? Math.min(1, Math.max(0, foi / dur)) : 0;
+  controle.style.setProperty('--andou', `${(fracao * 100).toFixed(2)}%`);
+  progresso.style.setProperty('--cheio', `${(fracao * 100).toFixed(2)}%`);
+  tempoPassou.textContent = formatar(foi);
+  tempoFalta.textContent = dur > 0 ? '-' + formatar(dur - foi) : '--:--';
+  tempoCurto.textContent = dur > 0 ? `${formatar(foi)} / ${formatar(dur)}` : '';
+  progresso.setAttribute('aria-valuetext', dur > 0 ? `${formatar(foi)} de ${formatar(dur)}` : 'Sem música carregada');
+}
+function atualizarTempo() {
+  if (!pronto || arrastando || document.hidden) return;
+  const dur = player.getDuration?.() || 0, foi = player.getCurrentTime?.() || 0;
+  progresso.value = String(dur > 0 ? Math.round((foi / dur) * 1000) : 0);
+  mostrarTempo(foi, dur);
+}
+setInterval(atualizarTempo, 500);
+
+// Arrastando: só mostra para onde vai; ao soltar, pula para lá.
+progresso.addEventListener('input', () => {
+  arrastando = true;
+  const dur = pronto ? player.getDuration?.() || 0 : 0;
+  mostrarTempo((Number(progresso.value) / 1000) * dur, dur);
+});
+progresso.addEventListener('change', () => {
+  const dur = pronto ? player.getDuration?.() || 0 : 0;
+  if (dur > 0) player.seekTo((Number(progresso.value) / 1000) * dur, true);
+  arrastando = false;
+  setTimeout(atualizarTempo, 150);
+});
 
 function marcar() {
   const texto = ligada ? 'Música ligada (clique para silenciar)' : 'Música desligada (clique para tocar)';

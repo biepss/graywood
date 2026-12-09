@@ -383,7 +383,7 @@ button.som, button.musica {
   display: flex; align-items: center; gap: 10px; padding-left: 0; border-radius: 22px;
   transition: background .3s, padding .3s;
 }
-.musica-controle button.musica { position: static; flex: none; }
+.musica-controle button.musica { flex: none; }
 .musica-volume {
   -webkit-appearance: none; appearance: none; cursor: pointer;
   width: 0; height: 4px; margin: 0; padding: 0; border: none; opacity: 0; border-radius: 2px;
@@ -420,15 +420,45 @@ button.musica-mini[aria-pressed="true"] { color: var(--ouro); background: rgba(2
   content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%;
   background: var(--ouro); box-shadow: 0 0 6px rgba(201, 164, 106, .8);
 }
-/* O nome da música que está tocando, por cima do grupo. */
-.musica-titulo {
-  position: absolute; right: 0; bottom: calc(100% + 8px); max-width: 280px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  padding: 4px 12px; border-radius: 12px; font-size: .8rem; color: var(--suave);
-  background: rgba(30, 28, 34, .85); border: 1px solid var(--borda);
-  opacity: 0; pointer-events: none; transition: opacity .3s;
+/* O cartão "tocando agora", por cima do grupo: nome da música, a barra de progresso e os tempos. */
+.musica-agora {
+  position: absolute; right: 0; bottom: calc(100% + 8px); width: 280px; box-sizing: border-box;
+  display: grid; gap: 6px; padding: 8px 14px 9px; border-radius: 14px;
+  background: rgba(30, 28, 34, .9); border: 1px solid var(--borda);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity .3s, transform .3s;
 }
-.musica-controle:hover .musica-titulo { opacity: 1; }
+/* Uma ponte invisível entre o cartão e os botões, para o mouse subir sem o cartão sumir. */
+.musica-agora::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
+.musica-controle:hover .musica-agora, .musica-controle:focus-within .musica-agora { opacity: 1; pointer-events: auto; transform: none; }
+.musica-titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .8rem; color: var(--suave); }
+.musica-linha-tempo { display: flex; align-items: center; gap: 8px; }
+.musica-tempo { flex: none; min-width: 34px; font-size: .7rem; color: var(--suave); font-variant-numeric: tabular-nums; }
+.musica-tempo:last-child { text-align: right; }
+.musica-progresso {
+  -webkit-appearance: none; appearance: none; cursor: pointer; flex: 1; min-width: 0;
+  height: 4px; margin: 0; padding: 0; border: none; border-radius: 2px;
+  background: linear-gradient(to right, var(--ouro) var(--cheio, 0%), rgba(255, 255, 255, .15) var(--cheio, 0%));
+}
+.musica-progresso::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ouro); border: none; box-shadow: 0 0 8px rgba(201, 164, 106, .6);
+  opacity: 0; transition: opacity .2s;
+}
+.musica-progresso::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--ouro); border: none; opacity: 0; transition: opacity .2s; }
+.musica-progresso:hover::-webkit-slider-thumb, .musica-progresso:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.musica-progresso:hover::-moz-range-thumb, .musica-progresso:focus-visible::-moz-range-thumb { opacity: 1; }
+/* O anel em volta do ♪: vai se fechando conforme a música anda (some com a música desligada). */
+.musica-controle button.musica { position: relative; }
+.musica-controle button.musica::before {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--ouro) var(--andou, 0%), rgba(255, 255, 255, .07) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  transition: opacity .3s;
+}
+.musica-controle button.musica[aria-pressed="false"]::before { opacity: 0; }
+.musica-tempo-curto { display: none; }
 /* No celular não existe "passar o mouse": os controles ficam sempre à mostra, em cima da nota
    (ao lado encostariam no botão do calendário). O nome da música aparece na aba Playlist. */
 @media (hover: none) {
@@ -440,7 +470,9 @@ button.musica-mini[aria-pressed="true"] { color: var(--ouro); background: rgba(2
   .musica-controle .musica-linha, .musica-controle:not(:hover):not(:focus-within) .musica-linha { gap: 6px; }
   .musica-volume, .musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 58px; opacity: 1; }
   button.musica-mini, .musica-controle:hover button.musica-mini, .musica-controle:focus-within button.musica-mini { width: 28px; height: 28px; opacity: 1; }
-  .musica-titulo { display: none; }
+  .musica-agora { display: none; }
+  .musica-tempo-curto { display: block; font-size: .66rem; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .musica-tempo-curto:empty { display: none; }
 }
 button.som[aria-pressed="true"], button.musica[aria-pressed="true"] { color: var(--ouro); border-color: rgba(201, 164, 106, .5); box-shadow: 0 0 16px -4px rgba(201, 164, 106, .6); }
 button.som[aria-pressed="false"], button.musica[aria-pressed="false"] { opacity: .55; }
