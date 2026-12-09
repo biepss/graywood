@@ -1670,9 +1670,11 @@ body.lua-sangue { --ceu-1: #0d0609; --ceu-2: #1b0a11; --ceu-3: #340f19; --ceu-4:
 .fundo-sonho:not(.com-gl) canvas.fundo-nevoa-gl { display: none; }
 .fundo-sonho.com-gl .nevoa { display: none; }
 
-/* Floresta: três telas presas no pé da tela; o tamanho e o deslocamento vêm do fundo.js. */
+/* Floresta: três fotos em telas presas no pé da tela; o tamanho e o deslocamento vêm do fundo.js. */
 .fundo-sonho canvas.fundo-arvores { inset: auto; top: auto; bottom: 0; will-change: transform; }
-.fundo-arvores-0 { opacity: .92; }
+/* As camadas são fotos que chegam depois da página: aparecem devagar quando prontas. */
+.fundo-sonho canvas.fundo-arvores { opacity: 0; transition: opacity 1.6s ease; }
+.fundo-sonho canvas.fundo-arvores.pronta { opacity: 1; }
 .nevoa-baixa { position: absolute; left: -5%; right: -5%; bottom: 0; pointer-events: none; will-change: transform; }
 .nevoa-baixa-1 { height: 34vh; background: linear-gradient(to top, rgba(var(--nevoa-cor), .34), rgba(var(--nevoa-cor), .12) 45%, transparent); }
 .nevoa-baixa-2 { height: 20vh; background: linear-gradient(to top, rgba(var(--nevoa-cor), .26), transparent); }

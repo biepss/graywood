@@ -297,7 +297,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=75';
+  img.src = 'lua.jpg?v=76';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -389,200 +389,87 @@ function desenharEstrelas() {
 }
 
 // ---------- A floresta ----------
-// Três telas presas no pé da tela. Longe: pinheiros miúdos, claros e azulados pela distância.
-// Meio: pinheiros e bétulas. Perto: árvores altas só nas beiradas (emolduram sem cobrir o texto),
-// com o tronco claro das bétulas pegando a luz da lua, e arbustos baixos.
+// Três fotos de verdade (Unsplash, licença livre), transformadas em máscara: a árvore é opaca e a
+// névoa/céu da foto é transparente. Aqui cada uma é pintada de noite: a névoa da própria foto vira
+// névoa iluminada pela lua (na cor da estação, do sangue ou da pessoa) e a árvore fica escura.
+//   Longe: morros com pinheiros na névoa.  Meio: pinheiros em camadas de névoa.  Perto: silhuetas nítidas.
+// As fotos cobrem a largura sem repetir; a de longe e a do meio cortam o alto (só névoa), a de perto corta o chão.
 const CAMADAS = [
-  { alto: 0.40, chao: 0.055, cor: [46, 41, 66], neblina: 0.4, mouse: 8, rola: 0.010, max: 16 },
-  { alto: 0.50, chao: 0.045, cor: [27, 24, 40], neblina: 0.2, mouse: 18, rola: 0.026, max: 38 },
-  { alto: 0.64, chao: 0.05, cor: [12, 11, 17], neblina: 0, mouse: 32, rola: 0.05, max: 72 },
+  { foto: 'fundo/arvores-longe.webp', arvore: [44, 40, 64], nevoa: 0.62, nevoaMax: 0.55, amin: 0.34, amax: 0.46, corta: 'alto', mouse: 8, rola: 0.010, max: 16 },
+  { foto: 'fundo/arvores-meio.webp', arvore: [19, 18, 30], nevoa: 0.52, nevoaMax: 0.62, amin: 0.40, amax: 0.52, corta: 'alto', mouse: 18, rola: 0.026, max: 38 },
+  { foto: 'fundo/arvores-perto.webp', arvore: [7, 7, 10], nevoa: 0, nevoaMax: 0, amin: 0.30, amax: 0.44, corta: 'chao', mouse: 32, rola: 0.05, max: 72 },
 ];
 const SOBRA = 48;           // pixels a mais de cada lado, para o deslocamento com o mouse
+const tinta = document.createElement('canvas');      // tela de rascunho para pintar a máscara
 
-function pinheiro(g, x, base, alt, larg, rnd, cor, neve) {
-  const andares = 5 + Math.floor(rnd() * 4);
-  const passo = alt * 0.9 / andares;
-  const lado = sinal => {
-    const pts = [];
-    for (let k = 1; k <= andares; k++) {
-      const y = base - alt + alt * 0.08 + passo * k;
-      const w = larg / 2 * (0.2 + 0.8 * k / andares) * (0.85 + rnd() * 0.3);
-      pts.push([x + sinal * w, y], [x + sinal * w * (0.42 + rnd() * 0.12), y - passo * 0.12]);
-    }
-    pts.pop();
-    pts.push([x + sinal * larg * 0.05, base - alt * 0.04], [x + sinal * larg * 0.05, base + 2]);
-    return pts;
-  };
-  const esq = lado(-1), dir = lado(1);
-  g.fillStyle = cor;
-  g.beginPath(); g.moveTo(x, base - alt);
-  for (const [px, py] of esq) g.lineTo(px, py);
-  for (const [px, py] of dir.reverse()) g.lineTo(px, py);
-  g.closePath(); g.fill();
-  if (neve) {
-    // Neve: um risco claro em cima de cada andar (do miolo até a ponta do galho).
-    g.strokeStyle = neve; g.lineCap = 'round'; g.lineWidth = Math.max(0.8, larg * 0.03);
-    dir.reverse();
-    for (const pts of [esq, dir]) {
-      g.beginPath();
-      // só a metade de fora de cada galho (onde a neve assenta), um tanto curvada para baixo
-      for (let k = 1; k + 1 < pts.length - 1; k += 2) {
-        const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
-        g.moveTo(ax + (bx - ax) * 0.45, ay + (by - ay) * 0.45 - 0.5); g.lineTo(bx, by - 0.8);
-      }
-      g.stroke();
-    }
-  }
-}
-
-function betula(g, x, base, alt, rnd, o) {
-  const { cor, estacao, perto, luz } = o;
-  o.sombra ??= 1;
-  const inclina = (rnd() - 0.5) * alt * 0.08;
-  const grosso = Math.max(1.6, alt * (perto ? 0.028 : 0.022));
-  const topoX = x + inclina, topoY = base - alt;
-  // Tronco (afina para cima). Perto, o tronco é claro (casca de bétula) com as marcas escuras.
-  g.fillStyle = perto ? `rgba(${luz.map(c => Math.round(c * 0.3)).join(',')},1)` : cor;
-  g.beginPath();
-  g.moveTo(x - grosso, base + 2); g.lineTo(topoX - grosso * 0.25, topoY); g.lineTo(topoX + grosso * 0.25, topoY); g.lineTo(x + grosso, base + 2);
-  g.closePath(); g.fill();
-  if (perto) {
-    g.fillStyle = cor;
-    for (let y = base - alt * 0.08; y > topoY + alt * 0.1; y -= alt * (0.03 + rnd() * 0.05)) {
-      const k = (base - y) / alt, cx = x + inclina * k, w = grosso * (1 - k * 0.75);
-      g.fillRect(cx - w * (rnd() < 0.5 ? 1 : 0.2), y, w * (0.6 + rnd() * 0.9), Math.max(1, alt * 0.006 * (0.5 + rnd())));
-    }
-  }
-  // Galhos: saem da metade de cima do tronco, para o alto; cada um se divide em dois ou três.
-  const pontas = [];
-  const galho = (gx, gy, ang, comp, esp, nivel) => {
-    const fx = gx + Math.cos(ang) * comp, fy = gy + Math.sin(ang) * comp;
-    g.strokeStyle = cor; g.lineWidth = esp; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(gx, gy); g.quadraticCurveTo((gx + fx) / 2 + (rnd() - 0.5) * comp * 0.2, (gy + fy) / 2, fx, fy); g.stroke();
-    if (nivel <= 0 || comp < 3) { pontas.push([fx, fy]); return; }
-    const filhos = 2 + (rnd() < 0.35 ? 1 : 0);
-    for (let i = 0; i < filhos; i++) galho(fx, fy, ang + (rnd() - 0.5) * 1.1, comp * (0.55 + rnd() * 0.2), esp * 0.62, nivel - 1);
-  };
-  const quantos = 4 + Math.floor(rnd() * 4);
-  for (let i = 0; i < quantos; i++) {
-    const k = 0.42 + 0.55 * (i / quantos) + rnd() * 0.04;
-    const gx = x + inclina * k, gy = base - alt * k;
-    const sinal = i % 2 ? 1 : -1;
-    const ang = -Math.PI / 2 + sinal * (0.45 + rnd() * 0.55) * (1 - k * 0.4);
-    galho(gx, gy, ang, alt * (0.12 + rnd() * 0.12) * (1.1 - k * 0.5), Math.max(0.8, grosso * 0.5), perto ? 3 : 2);
-  }
-  pontas.push([topoX, topoY]);
-  // Copa: tufos em volta das pontas dos galhos (no inverno, só os galhos nus).
-  if (estacao === 'Inverno') return;
-  const ralo = estacao === 'Outono' ? 0.55 : 1;
-  const tufo = alt * (perto ? 0.026 : 0.034);
-  const destaques = [];
-  g.fillStyle = cor;
-  g.beginPath();
-  for (const [px, py] of pontas) {
-    for (let i = 0; i < 6; i++) {
-      if (rnd() > ralo) continue;
-      const qx = px + (rnd() - 0.5) * tufo * 2.4, qy = py + (rnd() - 0.35) * tufo * 1.8, r = tufo * (0.3 + rnd() * 0.45);
-      g.moveTo(qx + r, qy); g.arc(qx, qy, r, 0, 6.2832);
-      if (rnd() < 0.35) destaques.push([qx + (rnd() - 0.5) * r, qy - r * 0.3, r * 0.55]);
-    }
-  }
-  g.fill();
-  // Um toque da estação nas copas, bem leve (de noite quase tudo é sombra).
-  const toque = { Primavera: ['214,170,196', '226,196,214'], Outono: ['150,84,44', '136,104,52'] }[estacao];
-  if (!toque) return;
-  for (const [qx, qy, r] of destaques) {
-    g.fillStyle = `rgba(${toque[rnd() < 0.5 ? 0 : 1]},${(0.32 * o.sombra).toFixed(2)})`;
-    g.beginPath(); g.arc(qx, qy, r, 0, 6.2832); g.fill();
-  }
-}
-function arbusto(g, x, base, larg, rnd, cor) {
-  g.fillStyle = cor;
-  g.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const r = larg * (0.18 + rnd() * 0.2);
-    g.moveTo(x + (rnd() - 0.5) * larg + r, base - r * 0.4);
-    g.arc(x + (rnd() - 0.5) * larg, base - r * 0.4, r, 0, 6.2832);
-  }
-  g.fill();
-}
+// As fotos chegam depois da página (não atrasam a entrada); cada camada aparece suavemente quando chega.
+const fotos = CAMADAS.map((c, i) => {
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
+  img.src = `${c.foto}?v=76`;
+  return img;
+});
 
 function desenharFloresta() {
-  const estacao = clima?.estacao || 'Outono';
   const luz = corDaLuz(), forca = 0.12 + 0.88 * luzDaLua();
+  const brilhoNevoa = 0.78 + 0.4 * luzDaLua();
   CAMADAS.forEach((c, i) => {
-    const t = florestas[i];
-    const L = largura + SOBRA * 2, A = Math.round(altura * c.alto);
+    const img = fotos[i], t = florestas[i];
+    if (!img.complete || !img.naturalWidth) return;
+    const L = largura + SOBRA * 2;
+    const k = Math.max(L / img.naturalWidth, (altura * c.amin) / img.naturalHeight);
+    const w = img.naturalWidth * k, h = img.naturalHeight * k;
+    const A = Math.round(Math.min(h, altura * c.amax));
     t.style.width = `${L}px`; t.style.height = `${A}px`; t.style.left = `${-SOBRA}px`;
     t.width = Math.round(L * escala); t.height = Math.round(A * escala);
     const g = t.getContext('2d');
     g.setTransform(escala, 0, 0, escala, 0, 0);
     g.clearRect(0, 0, L, A);
-    const rnd = semente(101 + i * 17);
-    const U = Math.min(altura, largura * 0.7 + 240);     // tamanho das árvores (no celular em pé, a largura manda)
-    const cor = `rgb(${c.cor.join(',')})`;
-    const base = A - altura * c.chao;
-    const neve = estacao === 'Inverno' && i > 0 ? `rgba(215,224,245,${[0, 0.3, 0.22][i]})` : null;
+    const x0 = (L - w) / 2, y0 = c.corta === 'alto' ? A - h : 0;
 
-    // Chão: uma linha ondulada (morros) até o pé da tela.
-    g.fillStyle = cor;
-    g.beginPath(); g.moveTo(0, A);
-    for (let x = 0; x <= L; x += 24) g.lineTo(x, base - Math.sin(x * 0.004 + i * 2) * altura * 0.012 - rnd() * altura * 0.006);
-    g.lineTo(L, A); g.closePath(); g.fill();
-    const chaoEm = x => base - Math.sin(x * 0.004 + i * 2) * altura * 0.012;
-
-    if (i === 0) {
-      // Longe: uma fileira cerrada de pinheiros pequenos, com bétulas aqui e ali.
-      for (let x = -10; x < L + 10; x += U * (0.018 + rnd() * 0.022)) {
-        const alt = U * (0.08 + rnd() * 0.13);
-        if (rnd() < 0.15) betula(g, x, chaoEm(x) + 3, alt * 1.15, rnd, { cor, estacao, perto: false, luz, sombra: [1, 0.7][i] });
-        else pinheiro(g, x, chaoEm(x) + 3, alt, alt * (0.34 + rnd() * 0.12), rnd, cor, neve);
-      }
-    } else if (i === 1) {
-      // Meio: árvores mais espaçadas e maiores, mais altas para as beiradas.
-      for (let x = -20; x < L + 20; x += U * (0.045 + rnd() * 0.06)) {
-        const beirada = Math.abs(x / L - 0.5) * 2;
-        const alt = U * (0.12 + rnd() * 0.12 + beirada * 0.1);
-        if (rnd() < 0.45) betula(g, x, chaoEm(x) + 4, alt * 1.12, rnd, { cor, estacao, perto: false, luz, sombra: [1, 0.7][i] });
-        else pinheiro(g, x, chaoEm(x) + 4, alt, alt * (0.32 + rnd() * 0.12), rnd, cor, neve);
-      }
-    } else {
-      // Perto: arbustos no chão e árvores altas só nas beiradas.
-      for (let x = 0; x < L; x += U * (0.05 + rnd() * 0.08)) arbusto(g, x, chaoEm(x) + 6, U * (0.05 + rnd() * 0.05), rnd, cor);
-      const beiras = largura < 700 ? [[0.0, 0.1], [0.9, 1.0]] : [[0.0, 0.12], [0.88, 1.0]];
-      for (const [de, ate] of beiras) {
-        const n = largura < 700 ? 2 : 3;
-        for (let k = 0; k < n; k++) {
-          const x = SOBRA + largura * (de + (ate - de) * (k + rnd() * 0.6) / n);
-          const alt = U * (0.36 + rnd() * 0.22);
-          if (rnd() < 0.6) betula(g, x, chaoEm(x) + 6, alt, rnd, { cor, estacao, perto: true, luz, sombra: 0.4 });
-          else pinheiro(g, x, chaoEm(x) + 6, alt, alt * 0.36, rnd, cor, neve);
-        }
-      }
+    // A névoa da camada: some no alto, cheia do meio para baixo (esconde o pé da camada de trás).
+    if (c.nevoa) {
+      const neb = corNevoaAtual.map(v => Math.round(Math.min(255, v * c.nevoa * brilhoNevoa))).join(',');
+      const gr = g.createLinearGradient(0, 0, 0, A);
+      gr.addColorStop(0, `rgba(${neb},0)`);
+      gr.addColorStop(0.15, `rgba(${neb},0)`);
+      gr.addColorStop(0.45, `rgba(${neb},${(c.nevoaMax * 0.45).toFixed(2)})`);
+      gr.addColorStop(0.75, `rgba(${neb},${c.nevoaMax})`);
+      gr.addColorStop(1, `rgba(${neb},${c.nevoaMax})`);
+      g.fillStyle = gr; g.fillRect(0, 0, L, A);
     }
 
-    // A luz da lua bate de cima e do lado da lua (direita): pratea as bordas de cima.
-    g.globalCompositeOperation = 'source-atop';
-    const lado = g.createLinearGradient(L, 0, 0, 0);
-    lado.addColorStop(0, `rgba(${luz.join(',')},${(0.05 + 0.04 * i) * forca})`);
+    // As árvores: a máscara pintada da cor da camada, com a luz da lua batendo de cima e da direita.
+    tinta.width = t.width; tinta.height = t.height;
+    const p = tinta.getContext('2d');
+    p.setTransform(escala, 0, 0, escala, 0, 0);
+    p.clearRect(0, 0, L, A);
+    p.drawImage(img, x0, y0, w, h);
+    p.globalCompositeOperation = 'source-in';
+    p.fillStyle = `rgb(${c.arvore.join(',')})`; p.fillRect(0, 0, L, A);
+    p.globalCompositeOperation = 'source-atop';
+    const lado = p.createLinearGradient(L, 0, 0, 0);
+    lado.addColorStop(0, `rgba(${luz.join(',')},${(0.07 + 0.03 * i) * forca})`);
     lado.addColorStop(0.6, `rgba(${luz.join(',')},0)`);
-    g.fillStyle = lado; g.fillRect(0, 0, L, A);
-    const cima = g.createLinearGradient(0, 0, 0, A);
-    cima.addColorStop(0, `rgba(${luz.join(',')},${0.06 * forca})`);
+    p.fillStyle = lado; p.fillRect(0, 0, L, A);
+    const cima = p.createLinearGradient(0, 0, 0, A);
+    cima.addColorStop(0, `rgba(${luz.join(',')},${0.08 * forca})`);
     cima.addColorStop(0.5, `rgba(${luz.join(',')},0)`);
-    g.fillStyle = cima; g.fillRect(0, 0, L, A);
-    // Longe, a névoa apaga o pé das árvores (perspectiva do ar).
-    if (c.neblina) {
-      const neb = corNevoaAlvo()[0].map(Math.round).join(',');
-      const pe = g.createLinearGradient(0, A, 0, A * 0.35);
-      pe.addColorStop(0, `rgba(${neb},${c.neblina})`);
-      pe.addColorStop(1, `rgba(${neb},0)`);
-      g.fillStyle = pe; g.fillRect(0, 0, L, A);
+    p.fillStyle = cima; p.fillRect(0, 0, L, A);
+    if (c.corta === 'alto') {
+      // Onde a foto foi cortada em cima, as árvores somem aos poucos no céu (sem linha reta).
+      p.globalCompositeOperation = 'destination-in';
+      const topo = p.createLinearGradient(0, 0, 0, A * 0.3);
+      topo.addColorStop(0, 'rgba(0,0,0,0)');
+      topo.addColorStop(1, 'rgba(0,0,0,1)');
+      p.fillStyle = topo; p.fillRect(0, 0, L, A);
     }
-    g.globalCompositeOperation = 'source-over';
+    p.globalCompositeOperation = 'source-over';
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(tinta, 0, 0);
   });
 }
-
 // ---------- A névoa (WebGL) ----------
 // Ruído fractal em duas camadas que se arrastam devagar: mais densa no chão, só fiapos no alto.
 // Desenhada em resolução baixa (névoa não precisa de nitidez) e esticada pelo CSS.
@@ -693,7 +580,7 @@ function andarCorNevoa(dt) {
 }
 
 // ---------- Estrelas cadentes ----------
-let cadentes = [], proximaCadente = 0;
+let cadentes = [], proximaCadente = 0, quadroN = 0;
 function talvezCadente(t) {
   if (!proximaCadente) { proximaCadente = t + sortear(5, 14); return; }
   if (t < proximaCadente) return;
@@ -772,7 +659,7 @@ function quadro(agora) {
   antes = agora;
   const t = agora / 1000;
   pincel.clearRect(0, 0, largura, altura);
-  andarCorNevoa(dt);
+  if (andarCorNevoa(dt) && !(quadroN++ % 4)) desenharFloresta();
   nevoaGL?.desenhar(t);
   vigiarDesempenho(dt);
   andarProfundidade(dt);
@@ -932,8 +819,7 @@ addEventListener('cor-fundo', e => {
   const cor = e.detail?.cor;
   const antes = String(corPessoa);
   corPessoa = cor ? String(cor).split(',').map(Number) : null;
-  if (String(corPessoa) !== antes) desenharFloresta();       // a neblina do pé das árvores de longe muda de cor
-  if (parado.matches || !rodando) { [corNevoaAtual, corNevoa2Atual] = corNevoaAlvo().map(c => [...c]); andarCorNevoa(1); nevoaGL?.desenhar(40); }
+  if (parado.matches || !rodando) { [corNevoaAtual, corNevoa2Atual] = corNevoaAlvo().map(c => [...c]); andarCorNevoa(1); desenharFloresta(); nevoaGL?.desenhar(40); }
 });
 
 // Antes do login o calendário não carrega: vale o último clima visto neste navegador.
