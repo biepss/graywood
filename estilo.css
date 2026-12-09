@@ -449,7 +449,8 @@ button.musica-mini[aria-pressed="true"] { color: var(--ouro); background: rgba(2
 .musica-progresso:hover::-webkit-slider-thumb, .musica-progresso:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .musica-progresso:hover::-moz-range-thumb, .musica-progresso:focus-visible::-moz-range-thumb { opacity: 1; }
 /* O anel em volta do ♪: vai se fechando conforme a música anda (some com a música desligada). */
-.musica-controle button.musica { position: relative; }
+/* "inset: auto" desfaz o right/bottom do botão solto no canto (senão ele sobe e sai do alinhamento). */
+.musica-controle button.musica { position: relative; inset: auto; }
 .musica-controle button.musica::before {
   content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(var(--ouro) var(--andou, 0%), rgba(255, 255, 255, .07) 0);
