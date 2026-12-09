@@ -2,8 +2,8 @@
 // O navegador só deixa tocar som depois que a pessoa clica ou aperta uma tecla na página,
 // então a música começa no primeiro clique (o de "Entrar", por exemplo).
 //
-// No canto de baixo: ♪ liga e desliga; ao passar o mouse (no celular, sempre) aparecem
-// o "repetir esta música", o "próxima" e a barra de volume. Quando uma música acaba,
+// No canto de baixo: ♪ liga e desliga (e lembra na próxima visita); ao passar o mouse
+// (no celular, sempre) aparecem voltar, pausar, próxima, "repetir esta música" e o volume. Quando uma música acaba,
 // vem a seguinte da lista; depois da última, a lista recomeça.
 // Antes do login o banco não deixa ler a lista, então vale a última lista vista neste navegador.
 
@@ -30,6 +30,8 @@ let atual = localStorage.getItem(CHAVE_FAIXA);
 if (!lista.some(m => m.video_id === atual)) atual = lista[0].video_id;
 
 let player = null, pronto = false, querTocar = false, apiPedida = false, carregada = null;
+let pausada = false, tocandoAgora = false;
+let direcao = 1, errosSeguidos = 0;     // para onde pular quando um vídeo não toca
 const ouvintes = new Set();
 const avisar = () => ouvintes.forEach(fn => { try { fn(); } catch (erro) { console.warn(erro); } });
 
@@ -65,10 +67,23 @@ export function alternarRepetir() {
   avisar();
 }
 
-export function proximaMusica() {
-  const i = lista.findIndex(m => m.video_id === atual);
-  trocar(lista[(i + 1) % lista.length].video_id);
+// Próxima e anterior: dão a volta na lista e sempre tocam (mesmo se estava pausada).
+function pular(passo) {
+  direcao = passo;
+  const i = Math.max(0, lista.findIndex(m => m.video_id === atual));
+  trocar(lista[(i + passo + lista.length) % lista.length].video_id);
+  pausada = false;
   if (ligada) tocar();
+}
+export const proximaMusica = () => pular(1);
+export const musicaAnterior = () => pular(-1);
+
+// Pausar e continuar: vale só para agora. O ♪ é que guarda "sem música" para as próximas visitas.
+export function pausarOuTocar() {
+  if (!ligada) { pausada = false; ligar(true); return; }
+  if (tocandoAgora) { pausada = true; querTocar = false; if (pronto) player.pauseVideo(); }
+  else { pausada = false; tocar(); }
+  marcar();
 }
 
 // ---------- Player ----------
@@ -81,7 +96,7 @@ function trocar(videoId) {
 }
 
 function tocar() {
-  if (!ligada) return;
+  if (!ligada || pausada) return;
   querTocar = true;
   carregarApi();
   if (!pronto) return;
@@ -105,14 +120,19 @@ function carregarApi() {
           if (querTocar && ligada) tocar();
         },
         onStateChange: e => {
+          const agora = e.data === YT.PlayerState.PLAYING ? true
+            : e.data === YT.PlayerState.BUFFERING ? tocandoAgora : false;
+          if (agora !== tocandoAgora) { tocandoAgora = agora; marcar(); avisar(); }
+          if (e.data === YT.PlayerState.PLAYING) errosSeguidos = 0;
           if (e.data !== YT.PlayerState.ENDED || !ligada) return;
           if (repetir) { player.seekTo(0); player.playVideo(); }
           else proximaMusica();
         },
-        // Vídeo removido ou que não deixa ser embutido: pula para a próxima.
+        // Vídeo removido ou que não deixa ser embutido: pula para a seguinte, no sentido
+        // em que se estava andando (voltar continua voltando). Se nenhuma tocar, desiste.
         onError: e => {
           console.warn('Música indisponível (YouTube, erro ' + e.data + '): ' + atual);
-          if (lista.length > 1 && ligada) setTimeout(proximaMusica, 1500);
+          if (++errosSeguidos < lista.length && ligada && !pausada) setTimeout(() => pular(direcao), 1500);
         },
       },
     });
@@ -124,6 +144,7 @@ function carregarApi() {
 
 function ligar(sim) {
   ligada = sim;
+  if (sim) pausada = false;
   localStorage.setItem(CHAVE, ligada ? 'sim' : 'nao');
   marcar();
   avisar();
@@ -136,6 +157,9 @@ function ligar(sim) {
 const svg = corpo => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${corpo}</svg>`;
 const ICONE_REPETIR = svg('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/><text x="12" y="15" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="sans-serif">1</text>');
 const ICONE_PROXIMA = svg('<polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" y1="5" x2="19" y2="19"/>');
+const ICONE_ANTERIOR = svg('<polygon points="19 20 9 12 19 4 19 20" fill="currentColor"/><line x1="5" y1="19" x2="5" y2="5"/>');
+const ICONE_PAUSAR = svg('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/>');
+const ICONE_TOCAR = svg('<polygon points="7 4 20 12 7 20 7 4" fill="currentColor"/>');
 
 const caixa = document.createElement('div');
 caixa.className = 'musica-player';
@@ -149,16 +173,22 @@ const botao = criar('button', 'musica', { type: 'button', textContent: '♪' });
 const botaoRepetir = criar('button', 'musica-mini', { type: 'button', innerHTML: ICONE_REPETIR });
 const botaoProxima = criar('button', 'musica-mini', { type: 'button', innerHTML: ICONE_PROXIMA, title: 'Próxima música' });
 botaoProxima.setAttribute('aria-label', 'Próxima música');
+const botaoAnterior = criar('button', 'musica-mini', { type: 'button', innerHTML: ICONE_ANTERIOR, title: 'Música anterior' });
+botaoAnterior.setAttribute('aria-label', 'Música anterior');
+const botaoPausar = criar('button', 'musica-mini musica-pausar', { type: 'button' });
+// Voltar, pausar e próxima juntos; o repetir fica ao lado da barra de volume.
 const botoes = criar('div', 'musica-botoes');
-botoes.append(botaoRepetir, botaoProxima);
+botoes.append(botaoAnterior, botaoPausar, botaoProxima);
 const titulo = criar('span', 'musica-titulo');
 
 // Barra de volume.
 const barra = criar('input', 'musica-volume', { type: 'range', min: '0', max: '100', step: '1', value: String(volume) });
 barra.setAttribute('aria-label', 'Volume da música');
+const linha = criar('div', 'musica-linha');
+linha.append(botaoRepetir, barra);
 
 const controle = criar('div', 'musica-controle');
-controle.append(titulo, botoes, barra, botao);
+controle.append(titulo, botoes, linha, botao);
 
 function marcar() {
   const texto = ligada ? 'Música ligada (clique para silenciar)' : 'Música desligada (clique para tocar)';
@@ -170,6 +200,11 @@ function marcar() {
   botaoRepetir.setAttribute('aria-label', textoRepetir);
   botaoRepetir.title = textoRepetir;
   controle.classList.toggle('repetindo', repetir);
+  const mostraPausar = ligada && !pausada && (tocandoAgora || querTocar);
+  botaoPausar.innerHTML = mostraPausar ? ICONE_PAUSAR : ICONE_TOCAR;
+  const textoPausar = mostraPausar ? 'Pausar' : 'Tocar';
+  botaoPausar.setAttribute('aria-label', textoPausar);
+  botaoPausar.title = textoPausar;
   const m = musicaAtual();
   titulo.textContent = m ? `♪ ${m.titulo || 'Sem título'}${m.artista ? ' · ' + m.artista : ''}` : '';
   barra.style.setProperty('--cheio', `${volume}%`);
@@ -179,6 +214,8 @@ function marcar() {
 botao.addEventListener('click', () => ligar(!ligada));
 botaoRepetir.addEventListener('click', alternarRepetir);
 botaoProxima.addEventListener('click', proximaMusica);
+botaoAnterior.addEventListener('click', musicaAnterior);
+botaoPausar.addEventListener('click', pausarOuTocar);
 
 barra.addEventListener('input', () => {
   volume = Number(barra.value);
@@ -191,7 +228,7 @@ barra.addEventListener('input', () => {
 
 // Primeiro clique ou tecla em qualquer lugar da página: a música começa.
 const primeiroToque = evento => {
-  if (evento.target === botao) return;
+  if (evento.target.closest?.('button.musica, .musica-pausar')) return;
   removeEventListener('pointerdown', primeiroToque, true);
   removeEventListener('keydown', primeiroToque, true);
   tocar();

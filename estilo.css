@@ -400,8 +400,11 @@ button.som, button.musica {
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 .musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 96px; opacity: 1; }
-/* Repetir e próxima: aparecem junto com a barra. */
-.musica-botoes { display: flex; gap: 4px; }
+/* Voltar, pausar, próxima e repetir: aparecem junto com a barra. */
+.musica-botoes, .musica-linha { display: flex; align-items: center; gap: 4px; }
+.musica-linha { gap: 10px; }
+.musica-controle:not(:hover):not(:focus-within) .musica-linha { gap: 0; }
+button.musica-pausar { color: var(--texto); }
 button.musica-mini {
   width: 0; height: 30px; padding: 0; opacity: 0; overflow: hidden; flex: none;
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
@@ -429,12 +432,14 @@ button.musica-mini[aria-pressed="true"] { color: var(--ouro); background: rgba(2
 /* No celular não existe "passar o mouse": os controles ficam sempre à mostra, em cima da nota
    (ao lado encostariam no botão do calendário). O nome da música aparece na aba Playlist. */
 @media (hover: none) {
+  /* Em cima: voltar, pausar, próxima. No meio: repetir e volume. Embaixo: ♪. */
   .musica-controle, .musica-controle:hover, .musica-controle:focus-within {
-    flex-direction: column; gap: 12px; right: 58px; padding: 10px 10px 0;
+    flex-direction: column; gap: 8px; right: 58px; padding: 8px 8px 0;
     border-radius: 28px; background: rgba(30, 28, 34, .75);
   }
-  .musica-volume, .musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 72px; opacity: 1; }
-  button.musica-mini, .musica-controle:hover button.musica-mini { width: 30px; opacity: 1; }
+  .musica-controle .musica-linha, .musica-controle:not(:hover):not(:focus-within) .musica-linha { gap: 6px; }
+  .musica-volume, .musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 58px; opacity: 1; }
+  button.musica-mini, .musica-controle:hover button.musica-mini, .musica-controle:focus-within button.musica-mini { width: 28px; height: 28px; opacity: 1; }
   .musica-titulo { display: none; }
 }
 button.som[aria-pressed="true"], button.musica[aria-pressed="true"] { color: var(--ouro); border-color: rgba(201, 164, 106, .5); box-shadow: 0 0 16px -4px rgba(201, 164, 106, .6); }
