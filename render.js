@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=74';
-import { montarCalendario, MESES } from './calendario.js?v=74';
-import { painelFichaJogo } from './fichajogo.js?v=74';
-import * as musica from './musica.js?v=74';
-import { ICONES } from './icones.js?v=74';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=74';
-import { painelMapa } from './mapa.js?v=74';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=75';
+import { montarCalendario, MESES } from './calendario.js?v=75';
+import { painelFichaJogo } from './fichajogo.js?v=75';
+import * as musica from './musica.js?v=75';
+import { ICONES } from './icones.js?v=75';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=75';
+import { painelMapa } from './mapa.js?v=75';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -668,7 +668,12 @@ function paginaPessoa(p, sub, base) {
     h('div', { class: 'ficha-cabeca' }, fundo, voltar, topo),
     trilho(secoes, atual, base),
     h('div', { class: 'ficha-corpo' }, corpo));
-  if (capa) corDaFoto(capa.url).then(cor => { if (cor) layout.style.setProperty('--cor-pessoa', cor); });
+  // A cor da foto também tinge a névoa do fundo (fundo.js, evento "cor-fundo") enquanto a ficha está aberta.
+  if (capa) corDaFoto(capa.url).then(cor => {
+    if (cor) layout.style.setProperty('--cor-pessoa', cor);
+    if (layout.isConnected && !layout.closest('.painel')?.hidden) window.dispatchEvent(new CustomEvent('cor-fundo', { detail: { cor: cor || null } }));
+  });
+  else window.dispatchEvent(new CustomEvent('cor-fundo', { detail: { cor: null } }));
   return [layout];
 }
 
@@ -1264,8 +1269,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=74' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=74' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=75' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=75' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1961,6 +1966,7 @@ function mostrarRota(rolar) {
   }
 
   for (const p of document.querySelectorAll('.painel')) p.hidden = p.id !== `painel-${painelAtivo}`;
+  if (painelAtivo !== 'ficha') window.dispatchEvent(new CustomEvent('cor-fundo', { detail: { cor: null } }));
   // O Núcleo em 3D só anima com a aba aberta (fechada, não gasta bateria).
   const nucleo3d = document.getElementById('painel-nucleo');
   if (painelAtivo === 'nucleo') nucleo3d?.ativar?.(); else nucleo3d?.desativar?.();

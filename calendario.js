@@ -41,9 +41,13 @@ const nomeLongo = d => `${semanaDe(d)[0]}, ${nomeCurto(d)} de ${d.ano}`;
 // O fundo do site (fundo.js) acompanha o dia de hoje da história: a estação muda o que cai do
 // céu e a lua aparece na fase do dia. Fica guardado neste navegador para a tela de entrada também.
 const CHAVE_CLIMA = 'graywood-clima';
-function anunciarClima(d) {
+// Nos dias importantes (e nos aniversários deles) o céu muda: cai mais estrela cadente; se o que
+// aconteceu naquele dia fala de sangue (a lua de sangue, a noite de sangue), a lua fica vermelha.
+function anunciarClima(d, eventos = []) {
   if (!d) return;
-  const clima = { estacao: MESES[d.mes - 1][1], fase: faseDe(d.dia)[2], dia: d.dia };
+  const doDia = eventos.filter(e => Number(e.mes) === d.mes && Number(e.dia) === d.dia && Number(e.ano) <= d.ano);
+  const clima = { estacao: MESES[d.mes - 1][1], fase: faseDe(d.dia)[2], dia: d.dia,
+    importante: doDia.length > 0, sangue: doDia.some(e => /sangue/i.test(e.titulo || '')) };
   try { localStorage.setItem(CHAVE_CLIMA, JSON.stringify(clima)); } catch { /* sem espaço: tudo bem */ }
   window.dispatchEvent(new CustomEvent('clima', { detail: clima }));
 }
@@ -69,9 +73,9 @@ function h(tag, atributos, ...filhos) {
 // e aparecem no detalhe do dia, com link para o evento na Linha do tempo.
 export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, api }) {
   let hoje = linha ? dataDe(linha) : null;
-  anunciarClima(hoje);
   let lembretes = lista || [];
   const eventos = (listaEventos || []).filter(e => e.ano != null && e.mes != null && e.dia != null);
+  anunciarClima(hoje, eventos);
   let escolhido = hoje || { ano: ANO_INICIAL, mes: 1, dia: 1 };
   let vendo = { ano: escolhido.ano, mes: escolhido.mes };
   let mensagem = '';
@@ -139,7 +143,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
   const marcarHoje = d => executar('Salvando…', async () => {
     await api.marcarHoje(d);
     hoje = { ...d };
-    anunciarClima(hoje);
+    anunciarClima(hoje, eventos);
   }, `Hoje agora é ${nomeLongo(d)}.`);
 
   function grade() {

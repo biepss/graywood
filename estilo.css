@@ -589,8 +589,6 @@ body[data-estacao="verao"] .nevoa-2 { background: radial-gradient(circle, rgba(1
 body[data-estacao="verao"] .nevoa-3 { background: radial-gradient(circle, rgba(230, 200, 110, .09), transparent 60%); }
 body[data-estacao="outono"] .nevoa-1 { background: radial-gradient(circle, rgba(130, 70, 60, .24), transparent 62%); }
 body[data-estacao="outono"] .nevoa-2 { background: radial-gradient(circle, rgba(170, 90, 40, .2), transparent 62%); }
-/* Lua cheia: um véu prateado a mais vindo de cima. */
-body[data-lua="lua-cheia"] .fundo-sonho { background: radial-gradient(ellipse at 88% 0%, rgba(200, 210, 240, .07), transparent 55%); }
 @keyframes deriva-1 { to { transform: translate(18vw, 22vh) scale(1.18); } }
 @keyframes deriva-2 { to { transform: translate(-22vw, -16vh) scale(1.12); } }
 @keyframes deriva-3 { 50% { transform: translate(-14vw, 10vh) scale(1.25); } to { transform: translate(10vw, -12vh) scale(.9); } }
@@ -1639,3 +1637,52 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .mapa-zona.escolhida { animation: none; }
 }
+
+/* ---------- v75: Graywood ao entardecer (fundo.js) ---------- */
+/* Céu de crepúsculo: as cores mudam com a estação e na lua de sangue, devagar (as @property deixam o degradê transitar). */
+@property --ceu-1 { syntax: '<color>'; inherits: true; initial-value: #090a14; }
+@property --ceu-2 { syntax: '<color>'; inherits: true; initial-value: #121327; }
+@property --ceu-3 { syntax: '<color>'; inherits: true; initial-value: #231b36; }
+@property --ceu-4 { syntax: '<color>'; inherits: true; initial-value: #4a2836; }
+@property --ceu-5 { syntax: '<color>'; inherits: true; initial-value: #6a3a30; }
+.fundo-sonho {
+  --nevoa-cor: 140, 128, 168;
+  background:
+    radial-gradient(ellipse 90% 38% at 50% 100%, color-mix(in srgb, var(--ceu-5) 70%, transparent), transparent 70%),
+    linear-gradient(to bottom, var(--ceu-1) 0%, var(--ceu-2) 34%, var(--ceu-3) 60%, var(--ceu-4) 80%, var(--ceu-5) 100%);
+  transition: --ceu-1 4s, --ceu-2 4s, --ceu-3 4s, --ceu-4 4s, --ceu-5 4s;
+}
+body[data-estacao="inverno"] { --ceu-1: #080b16; --ceu-2: #0f1530; --ceu-3: #1c2240; --ceu-4: #343350; --ceu-5: #4c4762; }
+body[data-estacao="primavera"] { --ceu-1: #0a0a16; --ceu-2: #151429; --ceu-3: #2a1d3c; --ceu-4: #53304a; --ceu-5: #7a4a52; }
+body[data-estacao="verao"] { --ceu-1: #0a0a14; --ceu-2: #141326; --ceu-3: #2b1c33; --ceu-4: #5c3034; --ceu-5: #8c5234; }
+body[data-estacao="outono"] { --ceu-1: #0a0912; --ceu-2: #151225; --ceu-3: #2a1a2e; --ceu-4: #552c2c; --ceu-5: #84482c; }
+body.lua-sangue { --ceu-1: #0d0609; --ceu-2: #1b0a11; --ceu-3: #340f19; --ceu-4: #5c1419; --ceu-5: #7d1d18; }
+
+/* Estrelas: duas telas que piscam fora de compasso; somem um pouco na lua cheia (--estrelas, do fundo.js). */
+.fundo-sonho canvas.fundo-estrelas { opacity: var(--estrelas, .8); transition: opacity 3s; }
+.fundo-estrelas-a { animation: cintila 5.5s ease-in-out infinite alternate; }
+.fundo-estrelas-b { animation: cintila 7s ease-in-out -3s infinite alternate-reverse; }
+@keyframes cintila { from { filter: brightness(.65); } to { filter: brightness(1.15); } }
+.fundo-sonho canvas.fundo-lua { z-index: 1; }
+
+/* Névoa da placa de vídeo: esticada (é desenhada em resolução baixa), por cima do céu e atrás das árvores. */
+.fundo-sonho canvas.fundo-nevoa-gl { filter: blur(6px); opacity: .95; }
+.fundo-sonho:not(.com-gl) canvas.fundo-nevoa-gl { display: none; }
+.fundo-sonho.com-gl .nevoa { display: none; }
+
+/* Floresta: três telas presas no pé da tela; o tamanho e o deslocamento vêm do fundo.js. */
+.fundo-sonho canvas.fundo-arvores { inset: auto; top: auto; bottom: 0; will-change: transform; }
+.fundo-arvores-0 { opacity: .92; }
+.nevoa-baixa { position: absolute; left: -5%; right: -5%; bottom: 0; pointer-events: none; will-change: transform; }
+.nevoa-baixa-1 { height: 34vh; background: linear-gradient(to top, rgba(var(--nevoa-cor), .34), rgba(var(--nevoa-cor), .12) 45%, transparent); }
+.nevoa-baixa-2 { height: 20vh; background: linear-gradient(to top, rgba(var(--nevoa-cor), .26), transparent); }
+.fundo-sonho canvas.fundo-poeira { z-index: 2; }
+
+/* Com a floresta no pé da tela, o texto solto em cima dela ganha uma sombra para não sumir. */
+.painel > h2, .painel > .intro { text-shadow: 0 1px 12px rgba(8, 7, 12, .85); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fundo-estrelas-a, .fundo-estrelas-b { animation: none; }
+}
+/* O nome da entrada passa um pouco da largura do formulário de propósito; a página não rola de lado por isso. */
+html, body { overflow-x: clip; }

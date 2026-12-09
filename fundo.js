@@ -1,27 +1,33 @@
-// Fundo de sonho: três névoas que derivam devagar (só CSS) e um punhado de partículas
-// de luz subindo como poeira num quarto escuro. Quem pede ao sistema menos movimento
-// recebe o fundo parado. Ao clicar numa subaba, um sopro de poeira sai do botão
-// (evento "sonho" com as coordenadas do clique).
+// Fundo: Graywood ao entardecer. Um céu de crepúsculo com estrelas e a lua na fase do dia,
+// sobre uma floresta cinzenta em três camadas (longe, meio e perto), com névoa entre elas.
+// Ao rolar a página ou mexer o mouse, as camadas andam em velocidades diferentes (profundidade).
 //
-// O fundo também acompanha o dia de hoje da história (evento "clima", vindo do calendário):
-//   Inverno: neve caindo devagar e névoas frias.     Primavera: pétalas soltas no vento.
-//   Verão: vaga-lumes piscando.                      Outono: folhas caindo e girando.
-// E a lua aparece no alto, à direita, na fase do dia (na Lua Nova, quase sumida).
+// O fundo acompanha o dia de hoje da história (evento "clima", vindo do calendário):
+//   Inverno: árvores nuas, neve nos pinheiros e caindo.   Primavera: copas com flor, pétalas no vento.
+//   Verão: copas cheias e vaga-lumes.                     Outono: copas ralas e folhas caindo.
+//   A lua ilumina a cena: na Cheia a névoa e as copas ficam prateadas; na Nova aparecem mais estrelas.
+//   Dia importante: mais estrelas cadentes. Dia de sangue (lua de sangue, noite de sangue): lua vermelha.
+// Com a ficha de uma pessoa aberta, a névoa ganha a cor da foto dela (evento "cor-fundo").
+// A névoa é desenhada pela placa de vídeo (WebGL); sem ela, voltam as manchas de névoa em CSS.
+// Quem pede ao sistema menos movimento recebe o fundo parado.
+// Ao clicar numa subaba, um sopro de poeira sai do botão (evento "sonho" com as coordenadas do clique).
 
 const parado = matchMedia('(prefers-reduced-motion: reduce)');
 
 const camada = document.createElement('div');
 camada.className = 'fundo-sonho';
 camada.setAttribute('aria-hidden', 'true');
-for (const n of [1, 2, 3]) {
-  const nevoa = document.createElement('div');
-  nevoa.className = `nevoa nevoa-${n}`;
-  camada.append(nevoa);
-}
-const telaLua = document.createElement('canvas');
-telaLua.className = 'fundo-lua';
-const tela = document.createElement('canvas');
-camada.append(telaLua, tela);
+const criarTela = classe => { const t = document.createElement('canvas'); t.className = classe; return t; };
+const estrelasA = criarTela('fundo-estrelas fundo-estrelas-a');
+const estrelasB = criarTela('fundo-estrelas fundo-estrelas-b');
+const telaLua = criarTela('fundo-lua');
+const telaNevoa = criarTela('fundo-nevoa-gl');
+const nevoasCss = [1, 2, 3].map(n => { const d = document.createElement('div'); d.className = `nevoa nevoa-${n}`; return d; });
+const florestas = [0, 1, 2].map(i => criarTela(`fundo-arvores fundo-arvores-${i}`));
+const faixas = [1, 2].map(i => { const d = document.createElement('div'); d.className = `nevoa-baixa nevoa-baixa-${i}`; return d; });
+const tela = criarTela('fundo-poeira');
+camada.append(estrelasA, estrelasB, telaLua, telaNevoa, ...nevoasCss,
+  florestas[0], faixas[0], florestas[1], faixas[1], florestas[2], tela);
 document.body.prepend(camada);
 
 const pincel = tela.getContext('2d');
@@ -234,8 +240,9 @@ function desenharLua() {
 
   // Halo: quanto mais cheia, mais brilho em volta.
   const halo = g.createRadialGradient(c, c, R * 0.8, c, c, c);
-  halo.addColorStop(0, `rgba(214,220,240,${0.05 + 0.22 * acesa})`);
-  halo.addColorStop(1, 'rgba(214,220,240,0)');
+  const tomHalo = clima.sangue ? '226,96,84' : '214,220,240';
+  halo.addColorStop(0, `rgba(${tomHalo},${0.05 + 0.22 * acesa + (clima.sangue ? 0.12 : 0)})`);
+  halo.addColorStop(1, `rgba(${tomHalo},0)`);
   g.fillStyle = halo; g.fillRect(0, 0, lado, lado);
 
   // Com a foto da NASA já carregada, a lua de verdade; enquanto isso, o desenho simples abaixo.
@@ -290,7 +297,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=74';
+  img.src = 'lua.jpg?v=75';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -301,6 +308,7 @@ function desenharLuaReal(g, c, R, p, dpr) {
   const { dados, largura: TL, altura: TA } = texturaLua;
   const ang = p * 2 * Math.PI;
   const Lx = Math.sin(ang), Lz = -Math.cos(ang);
+  const sangue = !!clima?.sangue;
   const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (let py = 0; py < lado; py++) {
     const ny = (py + 0.5 - Rp - 1) / Rp;
@@ -319,10 +327,13 @@ function desenharLuaReal(g, c, R, p, dpr) {
       // A lua cheia parece plana (a poeira reflete por igual), por isso pouca sombra dentro da parte acesa.
       const brilho = acesa * (0.8 + 0.2 * Math.max(0, luz)) * (0.82 + 0.18 * nz) + 0.05;
       const o = (py * lado + px) * 4;
-      saida[o] = Math.min(255, dados[k] * brilho * 1.05);
-      saida[o + 1] = Math.min(255, dados[k + 1] * brilho * 1.03);
-      saida[o + 2] = Math.min(255, dados[k + 2] * brilho * 1.1);
-      saida[o + 3] = 255 * borda * (0.22 + 0.78 * acesa);
+      // Lua de sangue: a luz que chega é a do pôr do sol filtrada pela terra (vermelha); a parte escura também avermelha.
+      const [kr, kg, kb] = sangue ? [1.25, 0.42, 0.34] : [1.05, 1.03, 1.1];
+      const fundoSangue = sangue ? 0.32 * (1 - acesa) : 0;
+      saida[o] = Math.min(255, dados[k] * (brilho + fundoSangue) * kr);
+      saida[o + 1] = Math.min(255, dados[k + 1] * (brilho + fundoSangue * 0.25) * kg);
+      saida[o + 2] = Math.min(255, dados[k + 2] * (brilho + fundoSangue * 0.25) * kb);
+      saida[o + 3] = 255 * borda * (sangue ? 0.75 + 0.25 * acesa : 0.22 + 0.78 * acesa);
     }
   }
   const disco = document.createElement('canvas');
@@ -333,6 +344,395 @@ function desenharLuaReal(g, c, R, p, dpr) {
   const centro = c * dpr;
   g.drawImage(disco, Math.round(centro - Rp - 1), Math.round(centro - Rp - 1));
   g.restore();
+}
+
+// ---------- A luz da noite ----------
+// Quanto do disco da lua está aceso (0 na Nova, 1 na Cheia) e a cor da luz (prata; vermelha em dia de sangue).
+const faseDaLua = () => ((((Number(clima?.dia) || 16) - 1) / 30) + 1) % 1;
+const luzDaLua = () => (1 - Math.cos(faseDaLua() * 2 * Math.PI)) / 2;
+const corDaLuz = () => (clima?.sangue ? [235, 120, 105] : [205, 215, 240]);
+
+// Sorteio com semente: a floresta sai sempre igual (é um lugar, não muda a cada visita).
+function semente(n) {
+  return () => {
+    n = (n + 0x6D2B79F5) | 0;
+    let t = Math.imul(n ^ (n >>> 15), 1 | n);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- O céu: estrelas ----------
+// Desenhadas uma vez, em duas telas que piscam fora de compasso (o CSS faz a cintilação).
+// Na Lua Nova aparecem quase todas; na Cheia, o céu claro apaga as mais fracas.
+function desenharEstrelas() {
+  const rnd = semente(11);
+  const quantas = Math.round(Math.min(520, (largura * altura) / 2600));
+  for (const [i, t] of [estrelasA, estrelasB].entries()) {
+    t.width = Math.round(largura * escala); t.height = Math.round(altura * escala);
+    const g = t.getContext('2d');
+    g.setTransform(escala, 0, 0, escala, 0, 0);
+    for (let k = 0; k < quantas / 2; k++) {
+      const x = rnd() * largura, y = Math.pow(rnd(), 1.6) * altura * 0.72;   // mais estrelas no alto
+      const r = 0.25 + Math.pow(rnd(), 3) * 1.25;
+      const tom = rnd();
+      const cor = tom < 0.15 ? '255,226,196' : tom < 0.3 ? '200,214,255' : '240,240,250';
+      g.fillStyle = `rgba(${cor},${0.35 + rnd() * 0.6})`;
+      g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+      if (r > 1.15) {                                    // as maiores ganham um brilho em cruz
+        g.strokeStyle = `rgba(${cor},.28)`; g.lineWidth = 0.6;
+        g.beginPath(); g.moveTo(x - r * 4, y); g.lineTo(x + r * 4, y); g.moveTo(x, y - r * 4); g.lineTo(x, y + r * 4); g.stroke();
+      }
+    }
+  }
+  camada.style.setProperty('--estrelas', (0.45 + 0.55 * (1 - luzDaLua())).toFixed(2));
+}
+
+// ---------- A floresta ----------
+// Três telas presas no pé da tela. Longe: pinheiros miúdos, claros e azulados pela distância.
+// Meio: pinheiros e bétulas. Perto: árvores altas só nas beiradas (emolduram sem cobrir o texto),
+// com o tronco claro das bétulas pegando a luz da lua, e arbustos baixos.
+const CAMADAS = [
+  { alto: 0.40, chao: 0.055, cor: [46, 41, 66], neblina: 0.4, mouse: 8, rola: 0.010, max: 16 },
+  { alto: 0.50, chao: 0.045, cor: [27, 24, 40], neblina: 0.2, mouse: 18, rola: 0.026, max: 38 },
+  { alto: 0.64, chao: 0.05, cor: [12, 11, 17], neblina: 0, mouse: 32, rola: 0.05, max: 72 },
+];
+const SOBRA = 48;           // pixels a mais de cada lado, para o deslocamento com o mouse
+
+function pinheiro(g, x, base, alt, larg, rnd, cor, neve) {
+  const andares = 5 + Math.floor(rnd() * 4);
+  const passo = alt * 0.9 / andares;
+  const lado = sinal => {
+    const pts = [];
+    for (let k = 1; k <= andares; k++) {
+      const y = base - alt + alt * 0.08 + passo * k;
+      const w = larg / 2 * (0.2 + 0.8 * k / andares) * (0.85 + rnd() * 0.3);
+      pts.push([x + sinal * w, y], [x + sinal * w * (0.42 + rnd() * 0.12), y - passo * 0.12]);
+    }
+    pts.pop();
+    pts.push([x + sinal * larg * 0.05, base - alt * 0.04], [x + sinal * larg * 0.05, base + 2]);
+    return pts;
+  };
+  const esq = lado(-1), dir = lado(1);
+  g.fillStyle = cor;
+  g.beginPath(); g.moveTo(x, base - alt);
+  for (const [px, py] of esq) g.lineTo(px, py);
+  for (const [px, py] of dir.reverse()) g.lineTo(px, py);
+  g.closePath(); g.fill();
+  if (neve) {
+    // Neve: um risco claro em cima de cada andar (do miolo até a ponta do galho).
+    g.strokeStyle = neve; g.lineCap = 'round'; g.lineWidth = Math.max(0.8, larg * 0.03);
+    dir.reverse();
+    for (const pts of [esq, dir]) {
+      g.beginPath();
+      // só a metade de fora de cada galho (onde a neve assenta), um tanto curvada para baixo
+      for (let k = 1; k + 1 < pts.length - 1; k += 2) {
+        const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
+        g.moveTo(ax + (bx - ax) * 0.45, ay + (by - ay) * 0.45 - 0.5); g.lineTo(bx, by - 0.8);
+      }
+      g.stroke();
+    }
+  }
+}
+
+function betula(g, x, base, alt, rnd, o) {
+  const { cor, estacao, perto, luz } = o;
+  o.sombra ??= 1;
+  const inclina = (rnd() - 0.5) * alt * 0.08;
+  const grosso = Math.max(1.6, alt * (perto ? 0.028 : 0.022));
+  const topoX = x + inclina, topoY = base - alt;
+  // Tronco (afina para cima). Perto, o tronco é claro (casca de bétula) com as marcas escuras.
+  g.fillStyle = perto ? `rgba(${luz.map(c => Math.round(c * 0.3)).join(',')},1)` : cor;
+  g.beginPath();
+  g.moveTo(x - grosso, base + 2); g.lineTo(topoX - grosso * 0.25, topoY); g.lineTo(topoX + grosso * 0.25, topoY); g.lineTo(x + grosso, base + 2);
+  g.closePath(); g.fill();
+  if (perto) {
+    g.fillStyle = cor;
+    for (let y = base - alt * 0.08; y > topoY + alt * 0.1; y -= alt * (0.03 + rnd() * 0.05)) {
+      const k = (base - y) / alt, cx = x + inclina * k, w = grosso * (1 - k * 0.75);
+      g.fillRect(cx - w * (rnd() < 0.5 ? 1 : 0.2), y, w * (0.6 + rnd() * 0.9), Math.max(1, alt * 0.006 * (0.5 + rnd())));
+    }
+  }
+  // Galhos: saem da metade de cima do tronco, para o alto; cada um se divide em dois ou três.
+  const pontas = [];
+  const galho = (gx, gy, ang, comp, esp, nivel) => {
+    const fx = gx + Math.cos(ang) * comp, fy = gy + Math.sin(ang) * comp;
+    g.strokeStyle = cor; g.lineWidth = esp; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(gx, gy); g.quadraticCurveTo((gx + fx) / 2 + (rnd() - 0.5) * comp * 0.2, (gy + fy) / 2, fx, fy); g.stroke();
+    if (nivel <= 0 || comp < 3) { pontas.push([fx, fy]); return; }
+    const filhos = 2 + (rnd() < 0.35 ? 1 : 0);
+    for (let i = 0; i < filhos; i++) galho(fx, fy, ang + (rnd() - 0.5) * 1.1, comp * (0.55 + rnd() * 0.2), esp * 0.62, nivel - 1);
+  };
+  const quantos = 4 + Math.floor(rnd() * 4);
+  for (let i = 0; i < quantos; i++) {
+    const k = 0.42 + 0.55 * (i / quantos) + rnd() * 0.04;
+    const gx = x + inclina * k, gy = base - alt * k;
+    const sinal = i % 2 ? 1 : -1;
+    const ang = -Math.PI / 2 + sinal * (0.45 + rnd() * 0.55) * (1 - k * 0.4);
+    galho(gx, gy, ang, alt * (0.12 + rnd() * 0.12) * (1.1 - k * 0.5), Math.max(0.8, grosso * 0.5), perto ? 3 : 2);
+  }
+  pontas.push([topoX, topoY]);
+  // Copa: tufos em volta das pontas dos galhos (no inverno, só os galhos nus).
+  if (estacao === 'Inverno') return;
+  const ralo = estacao === 'Outono' ? 0.55 : 1;
+  const tufo = alt * (perto ? 0.026 : 0.034);
+  const destaques = [];
+  g.fillStyle = cor;
+  g.beginPath();
+  for (const [px, py] of pontas) {
+    for (let i = 0; i < 6; i++) {
+      if (rnd() > ralo) continue;
+      const qx = px + (rnd() - 0.5) * tufo * 2.4, qy = py + (rnd() - 0.35) * tufo * 1.8, r = tufo * (0.3 + rnd() * 0.45);
+      g.moveTo(qx + r, qy); g.arc(qx, qy, r, 0, 6.2832);
+      if (rnd() < 0.35) destaques.push([qx + (rnd() - 0.5) * r, qy - r * 0.3, r * 0.55]);
+    }
+  }
+  g.fill();
+  // Um toque da estação nas copas, bem leve (de noite quase tudo é sombra).
+  const toque = { Primavera: ['214,170,196', '226,196,214'], Outono: ['150,84,44', '136,104,52'] }[estacao];
+  if (!toque) return;
+  for (const [qx, qy, r] of destaques) {
+    g.fillStyle = `rgba(${toque[rnd() < 0.5 ? 0 : 1]},${(0.32 * o.sombra).toFixed(2)})`;
+    g.beginPath(); g.arc(qx, qy, r, 0, 6.2832); g.fill();
+  }
+}
+function arbusto(g, x, base, larg, rnd, cor) {
+  g.fillStyle = cor;
+  g.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const r = larg * (0.18 + rnd() * 0.2);
+    g.moveTo(x + (rnd() - 0.5) * larg + r, base - r * 0.4);
+    g.arc(x + (rnd() - 0.5) * larg, base - r * 0.4, r, 0, 6.2832);
+  }
+  g.fill();
+}
+
+function desenharFloresta() {
+  const estacao = clima?.estacao || 'Outono';
+  const luz = corDaLuz(), forca = 0.12 + 0.88 * luzDaLua();
+  CAMADAS.forEach((c, i) => {
+    const t = florestas[i];
+    const L = largura + SOBRA * 2, A = Math.round(altura * c.alto);
+    t.style.width = `${L}px`; t.style.height = `${A}px`; t.style.left = `${-SOBRA}px`;
+    t.width = Math.round(L * escala); t.height = Math.round(A * escala);
+    const g = t.getContext('2d');
+    g.setTransform(escala, 0, 0, escala, 0, 0);
+    g.clearRect(0, 0, L, A);
+    const rnd = semente(101 + i * 17);
+    const U = Math.min(altura, largura * 0.7 + 240);     // tamanho das árvores (no celular em pé, a largura manda)
+    const cor = `rgb(${c.cor.join(',')})`;
+    const base = A - altura * c.chao;
+    const neve = estacao === 'Inverno' && i > 0 ? `rgba(215,224,245,${[0, 0.3, 0.22][i]})` : null;
+
+    // Chão: uma linha ondulada (morros) até o pé da tela.
+    g.fillStyle = cor;
+    g.beginPath(); g.moveTo(0, A);
+    for (let x = 0; x <= L; x += 24) g.lineTo(x, base - Math.sin(x * 0.004 + i * 2) * altura * 0.012 - rnd() * altura * 0.006);
+    g.lineTo(L, A); g.closePath(); g.fill();
+    const chaoEm = x => base - Math.sin(x * 0.004 + i * 2) * altura * 0.012;
+
+    if (i === 0) {
+      // Longe: uma fileira cerrada de pinheiros pequenos, com bétulas aqui e ali.
+      for (let x = -10; x < L + 10; x += U * (0.018 + rnd() * 0.022)) {
+        const alt = U * (0.08 + rnd() * 0.13);
+        if (rnd() < 0.15) betula(g, x, chaoEm(x) + 3, alt * 1.15, rnd, { cor, estacao, perto: false, luz, sombra: [1, 0.7][i] });
+        else pinheiro(g, x, chaoEm(x) + 3, alt, alt * (0.34 + rnd() * 0.12), rnd, cor, neve);
+      }
+    } else if (i === 1) {
+      // Meio: árvores mais espaçadas e maiores, mais altas para as beiradas.
+      for (let x = -20; x < L + 20; x += U * (0.045 + rnd() * 0.06)) {
+        const beirada = Math.abs(x / L - 0.5) * 2;
+        const alt = U * (0.12 + rnd() * 0.12 + beirada * 0.1);
+        if (rnd() < 0.45) betula(g, x, chaoEm(x) + 4, alt * 1.12, rnd, { cor, estacao, perto: false, luz, sombra: [1, 0.7][i] });
+        else pinheiro(g, x, chaoEm(x) + 4, alt, alt * (0.32 + rnd() * 0.12), rnd, cor, neve);
+      }
+    } else {
+      // Perto: arbustos no chão e árvores altas só nas beiradas.
+      for (let x = 0; x < L; x += U * (0.05 + rnd() * 0.08)) arbusto(g, x, chaoEm(x) + 6, U * (0.05 + rnd() * 0.05), rnd, cor);
+      const beiras = largura < 700 ? [[0.0, 0.1], [0.9, 1.0]] : [[0.0, 0.12], [0.88, 1.0]];
+      for (const [de, ate] of beiras) {
+        const n = largura < 700 ? 2 : 3;
+        for (let k = 0; k < n; k++) {
+          const x = SOBRA + largura * (de + (ate - de) * (k + rnd() * 0.6) / n);
+          const alt = U * (0.36 + rnd() * 0.22);
+          if (rnd() < 0.6) betula(g, x, chaoEm(x) + 6, alt, rnd, { cor, estacao, perto: true, luz, sombra: 0.4 });
+          else pinheiro(g, x, chaoEm(x) + 6, alt, alt * 0.36, rnd, cor, neve);
+        }
+      }
+    }
+
+    // A luz da lua bate de cima e do lado da lua (direita): pratea as bordas de cima.
+    g.globalCompositeOperation = 'source-atop';
+    const lado = g.createLinearGradient(L, 0, 0, 0);
+    lado.addColorStop(0, `rgba(${luz.join(',')},${(0.05 + 0.04 * i) * forca})`);
+    lado.addColorStop(0.6, `rgba(${luz.join(',')},0)`);
+    g.fillStyle = lado; g.fillRect(0, 0, L, A);
+    const cima = g.createLinearGradient(0, 0, 0, A);
+    cima.addColorStop(0, `rgba(${luz.join(',')},${0.06 * forca})`);
+    cima.addColorStop(0.5, `rgba(${luz.join(',')},0)`);
+    g.fillStyle = cima; g.fillRect(0, 0, L, A);
+    // Longe, a névoa apaga o pé das árvores (perspectiva do ar).
+    if (c.neblina) {
+      const neb = corNevoaAlvo()[0].map(Math.round).join(',');
+      const pe = g.createLinearGradient(0, A, 0, A * 0.35);
+      pe.addColorStop(0, `rgba(${neb},${c.neblina})`);
+      pe.addColorStop(1, `rgba(${neb},0)`);
+      g.fillStyle = pe; g.fillRect(0, 0, L, A);
+    }
+    g.globalCompositeOperation = 'source-over';
+  });
+}
+
+// ---------- A névoa (WebGL) ----------
+// Ruído fractal em duas camadas que se arrastam devagar: mais densa no chão, só fiapos no alto.
+// Desenhada em resolução baixa (névoa não precisa de nitidez) e esticada pelo CSS.
+const COR_NEVOA = {
+  Inverno: [[150, 168, 210], [108, 118, 168]],
+  Primavera: [[166, 140, 182], [128, 106, 156]],
+  'Verão': [[150, 136, 164], [170, 132, 104]],
+  Outono: [[160, 124, 118], [124, 100, 128]],
+  sangue: [[160, 48, 56], [104, 28, 44]],
+  nada: [[140, 128, 168], [118, 96, 140]],
+};
+let corPessoa = null;                       // [r,g,b] da foto da ficha aberta
+let corNevoaAtual = [140, 128, 168], corNevoa2Atual = [118, 96, 140];
+function corNevoaAlvo() {
+  const [a, b] = COR_NEVOA[clima?.sangue ? 'sangue' : clima?.estacao] || COR_NEVOA.nada;
+  if (!corPessoa) return [a, b];
+  const mistura = (c, k) => c.map((v, i) => v * (1 - k) + corPessoa[i] * k);
+  return [mistura(a, 0.55), mistura(b, 0.4)];
+}
+
+// Aparelho fraco (pouca memória) fica com a névoa em CSS desde o começo.
+let nevoaGL = (() => {
+  if (navigator.deviceMemory && navigator.deviceMemory < 3) return null;
+  let gl;
+  try { gl = telaNevoa.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false }); } catch { gl = null; }
+  if (!gl) return null;
+  const vs = 'attribute vec2 p; varying vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }';
+  const fs = `precision mediump float;
+    varying vec2 uv; uniform vec2 res; uniform float t; uniform vec3 c1; uniform vec3 c2; uniform vec2 lua; uniform float luz; uniform vec3 corLuz;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+    float fbm(vec2 p){ float v = 0., a = .5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+      for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= .5; } return v; }
+    void main(){
+      float asp = res.x / res.y;
+      vec2 p = vec2(uv.x * asp, uv.y);
+      float q = fbm(p * 1.4 + vec2(t * .010, t * .003));
+      float r = fbm(p * 2.2 + vec2(q * 1.7 - t * .018, q * .8 + t * .006));
+      float chao = smoothstep(.62, .02, uv.y);
+      float alto = smoothstep(.45, 1., uv.y) * .32;
+      float d = smoothstep(.38, .9, r) * (chao * .85 + alto);
+      vec3 c = mix(c2, c1, smoothstep(.25, .85, q)) / 255.;
+      float dl = distance(p, vec2(lua.x * asp, lua.y));
+      c += corLuz / 255. * luz * .45 * exp(-dl * 2.4);
+      d = clamp(d * (.85 + .35 * luz), 0., .78);
+      gl_FragColor = vec4(c * d, d);
+    }`;
+  const compilar = (tipo, fonte) => { const s = gl.createShader(tipo); gl.shaderSource(s, fonte); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
+  const v = compilar(gl.VERTEX_SHADER, vs), f = compilar(gl.FRAGMENT_SHADER, fs);
+  if (!v || !f) return null;
+  const prog = gl.createProgram();
+  gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const u = nome => gl.getUniformLocation(prog, nome);
+  const U = { res: u('res'), t: u('t'), c1: u('c1'), c2: u('c2'), lua: u('lua'), luz: u('luz'), corLuz: u('corLuz') };
+  telaNevoa.addEventListener('webglcontextlost', e => { e.preventDefault(); camada.classList.remove('com-gl'); });
+  return {
+    medir() {
+      const k = largura < 700 ? 0.25 : 0.32;            // resolução da névoa
+      telaNevoa.width = Math.max(64, Math.round(largura * k)); telaNevoa.height = Math.max(64, Math.round(altura * k));
+      gl.viewport(0, 0, telaNevoa.width, telaNevoa.height);
+    },
+    desenhar(t) {
+      const r = telaLua.getBoundingClientRect();
+      gl.uniform2f(U.res, telaNevoa.width, telaNevoa.height);
+      gl.uniform1f(U.t, t);
+      gl.uniform3fv(U.c1, corNevoaAtual); gl.uniform3fv(U.c2, corNevoa2Atual);
+      gl.uniform2f(U.lua, (r.left + r.width / 2) / largura, 1 - (r.top + r.height / 2) / altura);
+      gl.uniform1f(U.luz, luzDaLua());
+      gl.uniform3fv(U.corLuz, corDaLuz());
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+  };
+})();
+if (nevoaGL) camada.classList.add('com-gl');
+// Vigia: se nos primeiros segundos os quadros saem lentos demais, desliga a névoa da placa de vídeo
+// e volta para a névoa em CSS (que é leve).
+const vigia = { quadros: 0, tempo: 0 };
+function vigiarDesempenho(dt) {
+  if (!nevoaGL || vigia.quadros < 0) return;
+  if (dt >= 0.1) return;                      // volta de aba escondida, não conta
+  vigia.quadros++; vigia.tempo += dt;
+  if (vigia.quadros < 90) return;
+  if (vigia.tempo / vigia.quadros > 0.055) { nevoaGL = null; camada.classList.remove('com-gl'); }
+  vigia.quadros = -1;
+}
+
+// A cor da névoa muda devagar (estação, ficha aberta). As faixas baixas em CSS acompanham.
+function andarCorNevoa(dt) {
+  const [a, b] = corNevoaAlvo();
+  const k = Math.min(1, dt * 0.9);
+  let mexeu = false;
+  for (let i = 0; i < 3; i++) {
+    const da = a[i] - corNevoaAtual[i], db = b[i] - corNevoa2Atual[i];
+    if (Math.abs(da) > 0.3 || Math.abs(db) > 0.3) mexeu = true;
+    corNevoaAtual[i] += da * k; corNevoa2Atual[i] += db * k;
+  }
+  if (mexeu) camada.style.setProperty('--nevoa-cor', corNevoaAtual.map(Math.round).join(','));
+  return mexeu;
+}
+
+// ---------- Estrelas cadentes ----------
+let cadentes = [], proximaCadente = 0;
+function talvezCadente(t) {
+  if (!proximaCadente) { proximaCadente = t + sortear(5, 14); return; }
+  if (t < proximaCadente) return;
+  const especial = clima?.importante;
+  proximaCadente = t + (especial ? sortear(5, 14) : sortear(22, 60));
+  const ang = Math.PI * (0.78 + Math.random() * 0.14);         // para baixo e para a esquerda
+  const vel = sortear(650, 1000);
+  cadentes.push({ x: sortear(largura * 0.25, largura * 1.05), y: sortear(altura * 0.02, altura * 0.3),
+    vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: sortear(0.6, 1), total: 0 });
+}
+function desenharCadentes(dt) {
+  cadentes = cadentes.filter(c => (c.total += dt) < c.vida);
+  for (const c of cadentes) {
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    const k = c.total / c.vida, alfa = Math.sin(k * Math.PI);
+    const rabo = 0.13;
+    const g = pincel.createLinearGradient(c.x, c.y, c.x - c.vx * rabo, c.y - c.vy * rabo);
+    g.addColorStop(0, `rgba(255,250,235,${0.9 * alfa})`);
+    g.addColorStop(1, 'rgba(255,250,235,0)');
+    pincel.strokeStyle = g; pincel.lineWidth = 1.6; pincel.lineCap = 'round';
+    pincel.beginPath(); pincel.moveTo(c.x, c.y); pincel.lineTo(c.x - c.vx * rabo, c.y - c.vy * rabo); pincel.stroke();
+    desenharGrao(c.x, c.y, 1.3, 0.8 * alfa, '255,246,226');
+  }
+}
+
+// ---------- Profundidade: mouse e rolagem ----------
+const alvoPar = { x: 0, y: 0 }, par = { x: 0, y: 0 };
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') alvoPar.x = e.clientX / (innerWidth || 1) - 0.5; }, { passive: true });
+addEventListener('scroll', () => { alvoPar.y = Math.min(scrollY, 4000); }, { passive: true });
+function andarProfundidade(dt) {
+  const k = Math.min(1, dt * 4);
+  const dx = alvoPar.x - par.x, dy = alvoPar.y - par.y;
+  if (Math.abs(dx) < 0.0005 && Math.abs(dy) < 0.3) return;
+  par.x += dx * k; par.y += dy * k;
+  CAMADAS.forEach((c, i) => {
+    florestas[i].style.transform = `translate3d(${(-par.x * c.mouse).toFixed(1)}px, ${Math.min(par.y * c.rola, c.max).toFixed(1)}px, 0)`;
+  });
+  faixas[0].style.transform = `translate3d(0, ${Math.min(par.y * 0.018, 27).toFixed(1)}px, 0)`;
+  faixas[1].style.transform = `translate3d(0, ${Math.min(par.y * 0.038, 55).toFixed(1)}px, 0)`;
 }
 
 // ---------- Tamanho e quadro a quadro ----------
@@ -349,6 +749,10 @@ function medir() {
   while (poeira.length < quantos) poeira.push(grao());
   repovoar(false);
   desenharLua();
+  desenharEstrelas();
+  desenharFloresta();
+  nevoaGL?.medir();
+  if (parado.matches) nevoaGL?.desenhar(40);
 }
 
 function desenharGrao(x, y, r, alfa, cor) {
@@ -368,6 +772,12 @@ function quadro(agora) {
   antes = agora;
   const t = agora / 1000;
   pincel.clearRect(0, 0, largura, altura);
+  andarCorNevoa(dt);
+  nevoaGL?.desenhar(t);
+  vigiarDesempenho(dt);
+  andarProfundidade(dt);
+  talvezCadente(t);
+  desenharCadentes(dt);
 
   for (const g of poeira) {
     g.y -= g.sobe * dt;
@@ -493,11 +903,13 @@ const conferir = () => (parado.matches ? desligar() : ligar());
 function mudarClima(novo) {
   if (!novo || !ESTACOES[novo.estacao]) return;
   const trocouEstacao = novo.estacao !== clima?.estacao;
-  clima = { estacao: novo.estacao, fase: novo.fase, dia: Number(novo.dia) || 1 };
+  clima = { estacao: novo.estacao, fase: novo.fase, dia: Number(novo.dia) || 1, importante: !!novo.importante, sangue: !!novo.sangue };
+  document.body.classList.toggle('lua-sangue', clima.sangue);
   document.body.dataset.estacao = clima.estacao.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   document.body.dataset.lua = String(clima.fase || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '-');
   medir();
   if (trocouEstacao) repovoar(true);
+  if (parado.matches || !rodando) { [corNevoaAtual, corNevoa2Atual] = corNevoaAlvo().map(c => [...c]); andarCorNevoa(1); desenharFloresta(); nevoaGL?.desenhar(40); }
 }
 
 addEventListener('resize', medir);
@@ -516,6 +928,13 @@ addEventListener('sonho', e => {
 });
 
 addEventListener('entrada', e => formarNome(e.detail?.alvo));
+addEventListener('cor-fundo', e => {
+  const cor = e.detail?.cor;
+  const antes = String(corPessoa);
+  corPessoa = cor ? String(cor).split(',').map(Number) : null;
+  if (String(corPessoa) !== antes) desenharFloresta();       // a neblina do pé das árvores de longe muda de cor
+  if (parado.matches || !rodando) { [corNevoaAtual, corNevoa2Atual] = corNevoaAlvo().map(c => [...c]); andarCorNevoa(1); nevoaGL?.desenhar(40); }
+});
 
 // Antes do login o calendário não carrega: vale o último clima visto neste navegador.
 try { mudarClima(JSON.parse(localStorage.getItem('graywood-clima'))); } catch { /* sem clima guardado */ }
