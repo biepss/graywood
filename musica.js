@@ -1,59 +1,92 @@
-// Música de fundo: "Winterfell" (Ramin Djawadi), tocada pelo player oficial do YouTube, escondido.
+// Música de fundo: a playlist (tabela "musicas") tocada pelo player oficial do YouTube, escondido.
 // O navegador só deixa tocar som depois que a pessoa clica ou aperta uma tecla na página,
 // então a música começa no primeiro clique (o de "Entrar", por exemplo).
-// O botão ♪ no canto liga e desliga, e a barra ao lado dele muda o volume;
-// as duas escolhas ficam guardadas neste navegador.
+//
+// No canto de baixo: ♪ liga e desliga; ao passar o mouse (no celular, sempre) aparecem
+// o "repetir esta música", o "próxima" e a barra de volume. Quando uma música acaba,
+// vem a seguinte da lista; depois da última, a lista recomeça.
+// Antes do login o banco não deixa ler a lista, então vale a última lista vista neste navegador.
 
-const VIDEO = 'fyY8H6KYIkw';
-const VOLUME_INICIAL = 30;          // de 0 a 100: fundo, sem cobrir os sons do site
 const CHAVE = 'graywood-musica';
 const CHAVE_VOLUME = 'graywood-musica-volume';
+const CHAVE_REPETIR = 'graywood-musica-repetir';
+const CHAVE_FAIXA = 'graywood-musica-faixa';
+const CHAVE_LISTA = 'graywood-playlist';
+const VOLUME_INICIAL = 30;          // de 0 a 100: fundo, sem cobrir os sons do site
+const LISTA_INICIAL = [
+  { video_id: 'fyY8H6KYIkw', titulo: 'Winterfell', artista: 'Ramin Djawadi' },
+  { video_id: '6NZzjs3_VwY', titulo: 'Burden the Heavens', artista: 'Sabrina Jordan' },
+];
+
+const lerJson = (chave, padrao) => { try { return JSON.parse(localStorage.getItem(chave)) ?? padrao; } catch { return padrao; } };
 
 let ligada = localStorage.getItem(CHAVE) !== 'nao';
+let repetir = localStorage.getItem(CHAVE_REPETIR) === 'sim';
 const guardado = Number(localStorage.getItem(CHAVE_VOLUME));
 let volume = localStorage.getItem(CHAVE_VOLUME) !== null && guardado >= 0 && guardado <= 100 ? guardado : VOLUME_INICIAL;
-let player = null, pronto = false, querTocar = false, apiPedida = false;
+let lista = lerJson(CHAVE_LISTA, null);
+if (!Array.isArray(lista) || !lista.length) lista = LISTA_INICIAL;
+let atual = localStorage.getItem(CHAVE_FAIXA);
+if (!lista.some(m => m.video_id === atual)) atual = lista[0].video_id;
 
-const caixa = document.createElement('div');
-caixa.className = 'musica-player';
-caixa.setAttribute('aria-hidden', 'true');
-const alvo = document.createElement('div');
-caixa.append(alvo);
+let player = null, pronto = false, querTocar = false, apiPedida = false, carregada = null;
+const ouvintes = new Set();
+const avisar = () => ouvintes.forEach(fn => { try { fn(); } catch (erro) { console.warn(erro); } });
 
-const botao = document.createElement('button');
-botao.type = 'button';
-botao.className = 'musica';
-botao.textContent = '♪';
+// ---------- O que o resto do site usa ----------
 
-// Barra de volume: aparece ao passar o mouse sobre o ♪ (no celular fica sempre à mostra).
-const barra = document.createElement('input');
-barra.type = 'range';
-barra.className = 'musica-volume';
-barra.min = '0'; barra.max = '100'; barra.step = '1';
-barra.value = String(volume);
-barra.setAttribute('aria-label', 'Volume da música');
+export const musicaAtual = () => lista.find(m => m.video_id === atual) || null;
+export const repetindo = () => repetir;
+export const musicaLigada = () => ligada;
+export function aoMudarMusica(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
 
-const controle = document.createElement('div');
-controle.className = 'musica-controle';
-controle.append(barra, botao);
-
-function pintarBarra() {
-  barra.style.setProperty('--cheio', `${volume}%`);
-  barra.title = `Volume: ${volume}`;
+// A lista vinda do banco (depois do login) substitui a guardada.
+export function definirLista(nova) {
+  const limpa = (nova || []).filter(m => /^[\w-]{11}$/.test(m.video_id))
+    .map(({ id, video_id, titulo, artista }) => ({ id, video_id, titulo, artista }));
+  if (!limpa.length) return;
+  lista = limpa;
+  localStorage.setItem(CHAVE_LISTA, JSON.stringify(lista));
+  // Se a música atual saiu da lista, ela termina e a próxima é a primeira.
+  avisar();
 }
 
-function marcar() {
-  const texto = ligada ? 'Música ligada (clique para silenciar)' : 'Música desligada (clique para tocar)';
-  botao.setAttribute('aria-pressed', String(ligada));
-  botao.setAttribute('aria-label', texto);
-  botao.title = texto;
+export function tocarMusica(videoId) {
+  if (!lista.some(m => m.video_id === videoId)) return;
+  trocar(videoId);
+  if (!ligada) ligar(true);
+  else tocar();
+}
+
+export function alternarRepetir() {
+  repetir = !repetir;
+  localStorage.setItem(CHAVE_REPETIR, repetir ? 'sim' : 'nao');
+  marcar();
+  avisar();
+}
+
+export function proximaMusica() {
+  const i = lista.findIndex(m => m.video_id === atual);
+  trocar(lista[(i + 1) % lista.length].video_id);
+  if (ligada) tocar();
+}
+
+// ---------- Player ----------
+
+function trocar(videoId) {
+  atual = videoId;
+  localStorage.setItem(CHAVE_FAIXA, atual);
+  marcar();
+  avisar();
 }
 
 function tocar() {
   if (!ligada) return;
   querTocar = true;
   carregarApi();
-  if (pronto) player.playVideo();
+  if (!pronto) return;
+  if (carregada !== atual) { carregada = atual; player.loadVideoById(atual); }
+  else player.playVideo();
 }
 
 // O player do YouTube é pesado: só é buscado depois que o site abriu, para não atrasar a entrada.
@@ -61,18 +94,26 @@ function carregarApi() {
   if (apiPedida) return;
   apiPedida = true;
   window.onYouTubeIframeAPIReady = () => {
+    carregada = atual;
     player = new YT.Player(alvo, {
-      width: 200, height: 200, videoId: VIDEO,
-      playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0, loop: 1, playlist: VIDEO },
+      width: 200, height: 200, videoId: atual,
+      playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0 },
       events: {
         onReady: () => {
           pronto = true;
           player.setVolume(volume);
-          if (querTocar && ligada) player.playVideo();
+          if (querTocar && ligada) tocar();
         },
-        // Recomeça do início quando acaba.
-        onStateChange: e => { if (e.data === YT.PlayerState.ENDED && ligada) { player.seekTo(0); player.playVideo(); } },
-        onError: e => console.warn('Música indisponível (YouTube, erro ' + e.data + ').'),
+        onStateChange: e => {
+          if (e.data !== YT.PlayerState.ENDED || !ligada) return;
+          if (repetir) { player.seekTo(0); player.playVideo(); }
+          else proximaMusica();
+        },
+        // Vídeo removido ou que não deixa ser embutido: pula para a próxima.
+        onError: e => {
+          console.warn('Música indisponível (YouTube, erro ' + e.data + '): ' + atual);
+          if (lista.length > 1 && ligada) setTimeout(proximaMusica, 1500);
+        },
       },
     });
   };
@@ -85,16 +126,64 @@ function ligar(sim) {
   ligada = sim;
   localStorage.setItem(CHAVE, ligada ? 'sim' : 'nao');
   marcar();
+  avisar();
   if (ligada) tocar();
   else { querTocar = false; if (pronto) player.pauseVideo(); }
 }
 
+// ---------- Botões no canto ----------
+
+const svg = corpo => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${corpo}</svg>`;
+const ICONE_REPETIR = svg('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/><text x="12" y="15" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="sans-serif">1</text>');
+const ICONE_PROXIMA = svg('<polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" y1="5" x2="19" y2="19"/>');
+
+const caixa = document.createElement('div');
+caixa.className = 'musica-player';
+caixa.setAttribute('aria-hidden', 'true');
+const alvo = document.createElement('div');
+caixa.append(alvo);
+
+const criar = (tag, classe, extra = {}) => Object.assign(document.createElement(tag), { className: classe }, extra);
+
+const botao = criar('button', 'musica', { type: 'button', textContent: '♪' });
+const botaoRepetir = criar('button', 'musica-mini', { type: 'button', innerHTML: ICONE_REPETIR });
+const botaoProxima = criar('button', 'musica-mini', { type: 'button', innerHTML: ICONE_PROXIMA, title: 'Próxima música' });
+botaoProxima.setAttribute('aria-label', 'Próxima música');
+const botoes = criar('div', 'musica-botoes');
+botoes.append(botaoRepetir, botaoProxima);
+const titulo = criar('span', 'musica-titulo');
+
+// Barra de volume.
+const barra = criar('input', 'musica-volume', { type: 'range', min: '0', max: '100', step: '1', value: String(volume) });
+barra.setAttribute('aria-label', 'Volume da música');
+
+const controle = criar('div', 'musica-controle');
+controle.append(titulo, botoes, barra, botao);
+
+function marcar() {
+  const texto = ligada ? 'Música ligada (clique para silenciar)' : 'Música desligada (clique para tocar)';
+  botao.setAttribute('aria-pressed', String(ligada));
+  botao.setAttribute('aria-label', texto);
+  botao.title = texto;
+  const textoRepetir = repetir ? 'Repetindo esta música (clique para seguir a lista)' : 'Repetir esta música';
+  botaoRepetir.setAttribute('aria-pressed', String(repetir));
+  botaoRepetir.setAttribute('aria-label', textoRepetir);
+  botaoRepetir.title = textoRepetir;
+  controle.classList.toggle('repetindo', repetir);
+  const m = musicaAtual();
+  titulo.textContent = m ? `♪ ${m.titulo || 'Sem título'}${m.artista ? ' · ' + m.artista : ''}` : '';
+  barra.style.setProperty('--cheio', `${volume}%`);
+  barra.title = `Volume: ${volume}`;
+}
+
 botao.addEventListener('click', () => ligar(!ligada));
+botaoRepetir.addEventListener('click', alternarRepetir);
+botaoProxima.addEventListener('click', proximaMusica);
 
 barra.addEventListener('input', () => {
   volume = Number(barra.value);
   localStorage.setItem(CHAVE_VOLUME, String(volume));
-  pintarBarra();
+  marcar();
   if (pronto) player.setVolume(volume);
   // Subir o volume com a música desligada liga de novo.
   if (volume > 0 && !ligada) ligar(true);
@@ -111,7 +200,6 @@ addEventListener('pointerdown', primeiroToque, true);
 addEventListener('keydown', primeiroToque, true);
 
 marcar();
-pintarBarra();
 document.body.append(caixa, controle);
 // Já deixa o player pronto alguns segundos depois de abrir, para o som sair logo no primeiro clique.
 addEventListener('load', () => setTimeout(() => { if (ligada) carregarApi(); }, 2500));

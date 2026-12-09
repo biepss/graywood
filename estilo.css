@@ -400,14 +400,42 @@ button.som, button.musica {
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 .musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 96px; opacity: 1; }
-/* No celular não existe "passar o mouse": a barra fica sempre à mostra, em cima da nota
-   (ao lado ela encostaria no botão do calendário). */
+/* Repetir e próxima: aparecem junto com a barra. */
+.musica-botoes { display: flex; gap: 4px; }
+button.musica-mini {
+  width: 0; height: 30px; padding: 0; opacity: 0; overflow: hidden; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  border: none; border-radius: 50%; background: transparent; color: var(--suave);
+  transition: width .3s, opacity .3s, color .3s, background .3s;
+}
+button.musica-mini:hover { color: var(--texto, #eee); background: rgba(255, 255, 255, .06); }
+button.musica-mini[aria-pressed="true"] { color: var(--ouro); background: rgba(201, 164, 106, .14); }
+.musica-controle:hover button.musica-mini, .musica-controle:focus-within button.musica-mini { width: 30px; opacity: 1; }
+/* Com "repetir" ligado, um pontinho dourado no ♪ avisa mesmo com tudo fechado. */
+.musica-controle.repetindo button.musica { position: relative; }
+.musica-controle.repetindo button.musica::after {
+  content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ouro); box-shadow: 0 0 6px rgba(201, 164, 106, .8);
+}
+/* O nome da música que está tocando, por cima do grupo. */
+.musica-titulo {
+  position: absolute; right: 0; bottom: calc(100% + 8px); max-width: 280px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 4px 12px; border-radius: 12px; font-size: .8rem; color: var(--suave);
+  background: rgba(30, 28, 34, .85); border: 1px solid var(--borda);
+  opacity: 0; pointer-events: none; transition: opacity .3s;
+}
+.musica-controle:hover .musica-titulo { opacity: 1; }
+/* No celular não existe "passar o mouse": os controles ficam sempre à mostra, em cima da nota
+   (ao lado encostariam no botão do calendário). O nome da música aparece na aba Playlist. */
 @media (hover: none) {
   .musica-controle, .musica-controle:hover, .musica-controle:focus-within {
-    flex-direction: column; gap: 14px; right: 58px; padding: 16px 10px 0;
+    flex-direction: column; gap: 12px; right: 58px; padding: 10px 10px 0;
     border-radius: 28px; background: rgba(30, 28, 34, .75);
   }
   .musica-volume, .musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 72px; opacity: 1; }
+  button.musica-mini, .musica-controle:hover button.musica-mini { width: 30px; opacity: 1; }
+  .musica-titulo { display: none; }
 }
 button.som[aria-pressed="true"], button.musica[aria-pressed="true"] { color: var(--ouro); border-color: rgba(201, 164, 106, .5); box-shadow: 0 0 16px -4px rgba(201, 164, 106, .6); }
 button.som[aria-pressed="false"], button.musica[aria-pressed="false"] { opacity: .55; }
@@ -1137,3 +1165,42 @@ button.fj-descanso-botao:hover { border-color: var(--ouro); }
 /* PV e PM lado a lado, com o contador na mesma altura */
 .fj-pv { align-content: start; }
 .fj-pv-linha { margin-top: 4px; }
+
+/* ---------- Playlist ---------- */
+.playlist { list-style: none; margin: 18px 0 10px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 720px; }
+.pl-item {
+  min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--raio);
+  background: var(--cartao); border: 1px solid var(--borda); transition: border-color .3s, box-shadow .3s, opacity .2s;
+}
+.pl-item.tocando { border-color: rgba(201, 164, 106, .55); box-shadow: 0 0 18px -8px rgba(201, 164, 106, .7); }
+.pl-item.arrastando { opacity: .85; border-color: var(--ouro); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .7); }
+button.pl-alca {
+  flex: none; width: 32px; height: 40px; padding: 0; border: none; background: none; color: var(--suave);
+  cursor: grab; touch-action: none; letter-spacing: -2px; font-size: 1rem; border-radius: 8px;
+}
+button.pl-alca:hover, button.pl-alca:focus-visible { color: var(--ouro); background: rgba(255, 255, 255, .05); }
+.pl-item.arrastando button.pl-alca { cursor: grabbing; }
+.pl-numero { flex: none; width: 1.6em; text-align: center; color: var(--suave); font-size: .85rem; }
+.pl-item.tocando .pl-numero { color: var(--ouro); }
+button.pl-nome {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 4px 6px; border: none; background: none; text-align: left; cursor: pointer; border-radius: 8px;
+}
+button.pl-nome:hover { background: rgba(255, 255, 255, .04); }
+button.pl-nome strong { font-weight: 600; max-width: 100%; overflow-wrap: anywhere; line-height: 1.3; }
+@media (max-width: 520px) {
+  .pl-item { gap: 4px; padding: 6px; }
+  button.pl-alca { width: 26px; }
+  .pl-numero { width: 1.2em; }
+  .pl-link, button.pl-tirar { width: 28px; }
+}
+.pl-item.tocando button.pl-nome strong { color: var(--ouro); }
+button.pl-nome span { font-size: .82rem; color: var(--suave); }
+.pl-link, button.pl-tirar {
+  flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; color: var(--suave); text-decoration: none; border: none; background: none; padding: 0; cursor: pointer;
+}
+.pl-link:hover { color: var(--ouro); background: rgba(255, 255, 255, .05); }
+button.pl-tirar { font-size: 1.2rem; }
+button.pl-tirar:hover { color: var(--vermelho); background: rgba(184, 67, 63, .12); }
+.pl-novo { max-width: 720px; margin-top: 14px; }

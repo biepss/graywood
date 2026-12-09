@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=61';
+import { desenharTudo } from './render.js?v=62';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -15,7 +15,7 @@ const TABELAS = {
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
   calendario_estado: 'id', lembretes: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
-  ficha_jogo: 'id',
+  ficha_jogo: 'id', musicas: 'ordem',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -52,6 +52,7 @@ const editavel = tabela => ({
 const vinculos = editavel('vinculos');
 const objetivos = editavel('objetivos');
 const lembretes = editavel('lembretes');
+const musicas = editavel('musicas');
 
 // Calendário: a tabela calendario_estado tem uma linha só (id 1) com o dia atual da história.
 const calendario = {
@@ -185,7 +186,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);

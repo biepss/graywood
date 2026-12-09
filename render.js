@@ -1,9 +1,10 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=61';
-import { montarCalendario, MESES } from './calendario.js?v=61';
-import { painelFichaJogo } from './fichajogo.js?v=61';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=62';
+import { montarCalendario, MESES } from './calendario.js?v=62';
+import { painelFichaJogo } from './fichajogo.js?v=62';
+import * as musica from './musica.js?v=62';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -876,6 +877,161 @@ function painelObsidianas(d) {
     h('div', { class: 'grade' }, d.obsidianas.map(cartaoObsidiana)));
 }
 
+// ---------- Playlist ----------
+// A música de fundo (musica.js) toca esta lista em ordem. Arrastar pela alça (⋮⋮) muda a ordem;
+// no teclado, a alça também anda com as setas para cima e para baixo.
+
+// Aceita youtu.be/ID, youtube.com/watch?v=ID, /shorts/ID, /embed/ID, music.youtube.com e o ID puro.
+function idDoYoutube(texto) {
+  const t = String(texto || '').trim();
+  if (/^[\w-]{11}$/.test(t)) return t;
+  try {
+    const u = new URL(t.startsWith('http') ? t : 'https://' + t);
+    if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$/.test(u.hostname)) return null;
+    const id = u.hostname.endsWith('youtu.be') ? u.pathname.slice(1, 12)
+      : u.searchParams.get('v') || (/^\/(?:shorts|embed|live)\/([\w-]{11})/.exec(u.pathname) || [])[1];
+    return /^[\w-]{11}$/.test(id || '') ? id : null;
+  } catch { return null; }
+}
+
+// Nome e artista pelo YouTube; "Artista - Música (Official Music Video)" vira só "Música".
+async function dadosDoVideo(id) {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`);
+    if (!r.ok) return { titulo: null, artista: null };
+    const j = await r.json();
+    const artista = String(j.author_name || '').replace(/\s*-\s*Topic$/i, '').trim() || null;
+    let titulo = String(j.title || '').replace(/\s*[([](official|oficial|lyrics?|letra|audio|áudio|video|vídeo|music video|hd|4k)[^)\]]*[)\]]/gi, '').trim();
+    if (artista && titulo.toLowerCase().startsWith(artista.toLowerCase() + ' - ')) titulo = titulo.slice(artista.length + 3).trim();
+    return { titulo: titulo || null, artista };
+  } catch { return { titulo: null, artista: null }; }
+}
+
+function painelPlaylist(d) {
+  const api = estado.musicas;
+  const status = h('p', { class: 'contador', role: 'status' });
+  const lista = h('ol', { class: 'playlist' });
+  const ordenadas = () => [...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+
+  const botaoRepetir = h('button', { type: 'button', class: 'chip', onclick: () => musica.alternarRepetir() });
+  const marcarRepetir = () => {
+    botaoRepetir.setAttribute('aria-pressed', String(musica.repetindo()));
+    botaoRepetir.textContent = musica.repetindo() ? '🔂 Repetindo a música atual' : '🔁 Tocando a lista em ordem';
+  };
+
+  const executar = async (texto, acao, feito) => {
+    status.textContent = texto;
+    try {
+      await acao();
+      d.musicas = await api.carregar();
+      musica.definirLista(ordenadas());
+      desenhar();
+      status.textContent = feito;
+    } catch (erro) {
+      status.textContent = 'Não deu certo: ' + erro.message;
+      desenhar();
+    }
+  };
+
+  // Salva a ordem nova (só as músicas que mudaram de lugar).
+  const salvarOrdem = ids => {
+    const mudancas = ids.map((id, i) => [id, i + 1]).filter(([id, ordem]) => d.musicas.find(m => Number(m.id) === id)?.ordem !== ordem);
+    if (!mudancas.length) return;
+    for (const [id, ordem] of mudancas) d.musicas.find(m => Number(m.id) === id).ordem = ordem;
+    musica.definirLista(ordenadas());
+    executar('Salvando a ordem…', () => Promise.all(mudancas.map(([id, ordem]) => api.mudar(id, { ordem }))), 'Ordem salva.');
+  };
+  const idsNaTela = () => [...lista.children].map(li => Number(li.dataset.id));
+
+  const item = (m, i) => {
+    const tocando = musica.musicaAtual()?.video_id === m.video_id;
+    const alca = h('button', { type: 'button', class: 'pl-alca', 'aria-label': `Mudar a posição de ${m.titulo || 'esta música'} (arraste, ou use as setas)`, title: 'Arraste para mudar a ordem' }, '⋮⋮');
+    const li = h('li', { class: 'pl-item' + (tocando ? ' tocando' : '') },
+      alca,
+      h('span', { class: 'pl-numero' }, tocando && musica.musicaLigada() ? '♪' : String(i + 1)),
+      h('button', { type: 'button', class: 'pl-nome', title: 'Tocar agora', onclick: () => musica.tocarMusica(m.video_id) },
+        h('strong', null, m.titulo || 'Sem título'),
+        m.artista && h('span', null, m.artista)),
+      h('a', { class: 'pl-link', href: `https://youtu.be/${m.video_id}`, target: '_blank', rel: 'noopener', title: 'Abrir no YouTube' }, '↗'),
+      h('button', { type: 'button', class: 'pl-tirar', 'aria-label': `Tirar ${m.titulo || 'esta música'} da playlist`, title: 'Tirar da playlist',
+        onclick: () => {
+          if (d.musicas.length <= 1) { status.textContent = 'A playlist precisa de pelo menos uma música.'; return; }
+          if (!confirm(`Tirar "${m.titulo || 'esta música'}" da playlist?`)) return;
+          executar('Tirando…', () => api.remover(m.id), 'Música tirada da playlist.');
+        } }, '×'));
+    li.dataset.id = m.id;
+    // Teclado: setas movem a música.
+    alca.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      const vizinho = e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
+      if (!vizinho) return;
+      lista.insertBefore(li, e.key === 'ArrowUp' ? vizinho : vizinho.nextElementSibling);
+      alca.focus();
+      salvarOrdem(idsNaTela());
+    });
+    return li;
+  };
+
+  // Arrastar (mouse e dedo): a música segue o ponteiro e troca de lugar com as vizinhas.
+  lista.addEventListener('pointerdown', e => {
+    const alca = e.target.closest('.pl-alca');
+    if (!alca || e.button > 0) return;
+    e.preventDefault();
+    const li = alca.closest('li');
+    const antes = idsNaTela().join();
+    // Escuta na janela inteira: mover o item na lista faria o navegador "soltar" a alça.
+    li.classList.add('arrastando');
+    const mover = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (ev.clientY < 70) scrollBy(0, -12);
+      else if (ev.clientY > innerHeight - 70) scrollBy(0, 12);
+      const depois = [...lista.children].filter(x => x !== li)
+        .find(x => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+      if ((depois || null) !== li.nextElementSibling) lista.insertBefore(li, depois || null);
+    };
+    const soltar = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener('pointermove', mover);
+      removeEventListener('pointerup', soltar);
+      removeEventListener('pointercancel', soltar);
+      li.classList.remove('arrastando');
+      if (idsNaTela().join() !== antes) salvarOrdem(idsNaTela());
+    };
+    addEventListener('pointermove', mover);
+    addEventListener('pointerup', soltar);
+    addEventListener('pointercancel', soltar);
+  });
+
+  const campo = h('input', { type: 'url', placeholder: 'Cole o link de uma música do YouTube', 'aria-label': 'Link do YouTube' });
+  const adicionar = h('form', { class: 'objetivo-novo pl-novo', onsubmit: async e => {
+    e.preventDefault();
+    const id = idDoYoutube(campo.value);
+    if (!id) { status.textContent = 'Não reconheci esse link. Pode ser youtu.be/… ou youtube.com/watch?v=…'; return; }
+    if (d.musicas.some(m => m.video_id === id)) { status.textContent = 'Essa música já está na playlist.'; return; }
+    status.textContent = 'Buscando o nome da música…';
+    const info = await dadosDoVideo(id);
+    const ordem = Math.max(0, ...d.musicas.map(m => m.ordem)) + 1;
+    campo.value = '';
+    executar('Adicionando…', () => api.adicionar({ video_id: id, ...info, ordem }), `"${info.titulo || 'Música'}" entrou no fim da playlist.`);
+  } }, campo, h('button', { class: 'botao' }, 'Adicionar'));
+
+  function desenhar() {
+    lista.replaceChildren(...ordenadas().map(item));
+    marcarRepetir();
+  }
+
+  // O player avisa quando muda a música, o repetir ou o ligar/desligar.
+  musica.aoMudarMusica(() => { if (lista.isConnected) desenhar(); });
+  desenhar();
+
+  const secao = painel('playlist', 'Playlist', 'A música de fundo do site. Toque no nome para ouvir agora; arraste pela alça ⋮⋮ para mudar a ordem.',
+    h('div', { class: 'filtros' }, botaoRepetir),
+    api ? adicionar : null, lista, status);
+  if (!api) status.textContent = 'Sem conexão com o banco: a lista não pode ser mudada aqui.';
+  return secao;
+}
+
 // ---------- Arquivo ----------
 
 function painelArquivo(d) {
@@ -1538,8 +1694,10 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [],
-    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], ...dados,
+    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], ...dados,
   };
+  // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
+  if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
   estado.d = d;
   estado.raiz = raiz;
   estado.fotos = opcoes.fotos || null;
@@ -1547,10 +1705,11 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.objetivos = opcoes.objetivos || null;
   estado.mapaFotos = opcoes.mapaFotos || new Map();
   estado.textosFragmentos = opcoes.textosFragmentos || null;
+  estado.musicas = opcoes.musicas || null;
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'],
+    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['playlist', 'Playlist'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -1583,7 +1742,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     })
     : painelMecanica(d);
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d),
+    nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelPlaylist(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {
