@@ -377,7 +377,38 @@ button.som, button.musica {
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   transition: color .3s, border-color .3s, box-shadow .4s, opacity .3s;
 }
-button.musica { right: 66px; }
+/* A nota fica num grupo com a barra de volume, que se abre para a esquerda ao passar o mouse. */
+.musica-controle {
+  position: fixed; right: 66px; bottom: 18px; z-index: 20;
+  display: flex; align-items: center; gap: 10px; padding-left: 0; border-radius: 22px;
+  transition: background .3s, padding .3s;
+}
+.musica-controle button.musica { position: static; flex: none; }
+.musica-volume {
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  width: 0; height: 4px; margin: 0; padding: 0; border: none; opacity: 0; border-radius: 2px;
+  background: linear-gradient(to right, var(--ouro) var(--cheio, 30%), rgba(255, 255, 255, .15) var(--cheio, 30%));
+  transition: width .3s, opacity .3s;
+}
+.musica-volume::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--ouro); border: none; box-shadow: 0 0 8px rgba(201, 164, 106, .6);
+}
+.musica-volume::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ouro); border: none; }
+.musica-controle:hover, .musica-controle:focus-within {
+  padding-left: 14px; background: rgba(30, 28, 34, .75);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 96px; opacity: 1; }
+/* No celular não existe "passar o mouse": a barra fica sempre à mostra, em cima da nota
+   (ao lado ela encostaria no botão do calendário). */
+@media (hover: none) {
+  .musica-controle, .musica-controle:hover, .musica-controle:focus-within {
+    flex-direction: column; gap: 14px; right: 58px; padding: 16px 10px 0;
+    border-radius: 28px; background: rgba(30, 28, 34, .75);
+  }
+  .musica-volume, .musica-controle:hover .musica-volume, .musica-controle:focus-within .musica-volume { width: 72px; opacity: 1; }
+}
 button.som[aria-pressed="true"], button.musica[aria-pressed="true"] { color: var(--ouro); border-color: rgba(201, 164, 106, .5); box-shadow: 0 0 16px -4px rgba(201, 164, 106, .6); }
 button.som[aria-pressed="false"], button.musica[aria-pressed="false"] { opacity: .55; }
 button.musica[aria-pressed="false"] { text-decoration: line-through; }
