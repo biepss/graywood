@@ -3,8 +3,8 @@
 // Ao rolar a página ou mexer o mouse, as camadas andam em velocidades diferentes (profundidade).
 //
 // O fundo acompanha o dia de hoje da história (evento "clima", vindo do calendário):
-//   Inverno: árvores nuas, neve nos pinheiros e caindo.   Primavera: copas com flor, pétalas no vento.
-//   Verão: copas cheias e vaga-lumes.                     Outono: copas ralas e folhas caindo.
+//   Inverno: flocos macios caindo.   Primavera: pétalas de cerejeira no vento.
+//   Verão: vaga-lumes piscando.       Outono: folhas de verdade (fotos recortadas) caindo e virando.
 //   A lua ilumina a cena: na Cheia a névoa e as copas ficam prateadas; na Nova aparecem mais estrelas.
 //   Dia importante: mais estrelas cadentes. Dia de sangue (lua de sangue, noite de sangue): lua vermelha.
 // Com a ficha de uma pessoa aberta, a névoa ganha a cor da foto dela (evento "cor-fundo").
@@ -27,7 +27,7 @@ ceuFoto.className = 'fundo-ceu-foto';
 {
   const img = new Image();
   img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
-  img.src = 'fundo/ceu-estrelas.webp?v=77';
+  img.src = 'fundo/ceu-estrelas.webp?v=78';
 }
 const telaLua = criarTela('fundo-lua');
 const telaNevoa = criarTela('fundo-nevoa-gl');
@@ -35,11 +35,13 @@ const nevoasCss = [1, 2, 3].map(n => { const d = document.createElement('div'); 
 const florestas = [0, 1, 2].map(i => criarTela(`fundo-arvores fundo-arvores-${i}`));
 const faixas = [1, 2].map(i => { const d = document.createElement('div'); d.className = `nevoa-baixa nevoa-baixa-${i}`; return d; });
 const tela = criarTela('fundo-poeira');
+const telaAtras = criarTela('fundo-poeira-atras');     // o que cai longe passa atrás das árvores da frente
 camada.append(ceuFoto, estrelasA, estrelasB, telaLua, telaNevoa, ...nevoasCss,
-  florestas[0], faixas[0], florestas[1], faixas[1], florestas[2], tela);
+  florestas[0], faixas[0], florestas[1], faixas[1], telaAtras, florestas[2], tela);
 document.body.prepend(camada);
 
 const pincel = tela.getContext('2d');
+const pincelAtras = telaAtras.getContext('2d');
 const CORES = ['201,164,106', '190,170,230', '240,232,220'];   // ouro, lilás, papel
 let largura = 0, altura = 0, escala = 1;
 let poeira = [];
@@ -58,124 +60,151 @@ function grao(y) {
   };
 }
 
-// ---------- Desenhos das estações ----------
-// Floco de neve (seis braços com galhos), pétala de cerejeira (com o corte na ponta) e dois tipos de
-// folha (uma comprida com nervuras e uma larga de bétula, com a borda serrilhada). Cada desenho é feito uma vez,
-// numa telinha de 64 px por cor, e depois só copiado girando: bem mais leve que desenhar a cada quadro.
-const LADO_DESENHO = 64;
-const desenhos = new Map();
-function desenho(tipo, cor) {
-  const chave = `${tipo}|${cor}`;
-  if (desenhos.has(chave)) return desenhos.get(chave);
-  const t = document.createElement('canvas');
-  t.width = t.height = LADO_DESENHO;
-  const g = t.getContext('2d');
-  g.translate(32, 32);
-  const [r, gr, b] = cor.split(',').map(Number);
-  const tom = (k, a = 1) => `rgba(${Math.round(r * k)},${Math.round(gr * k)},${Math.round(b * k)},${a})`;
-  if (tipo === 'floco') {
-    g.strokeStyle = tom(1); g.lineCap = 'round';
-    g.shadowColor = tom(1, 0.9); g.shadowBlur = 4;
-    for (let i = 0; i < 6; i++) {
-      g.save(); g.rotate((i * Math.PI) / 3);
-      g.lineWidth = 2.6;
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -24); g.stroke();
-      g.lineWidth = 1.8;
-      for (const [y, l] of [[-10, 7], [-17, 5]]) {
-        g.beginPath(); g.moveTo(0, y); g.lineTo(-l, y - l); g.moveTo(0, y); g.lineTo(l, y - l); g.stroke();
-      }
-      g.restore();
-    }
-    g.fillStyle = tom(1); g.beginPath(); g.arc(0, 0, 3, 0, 6.2832); g.fill();
-  } else if (tipo === 'petala') {
-    const cor1 = g.createLinearGradient(0, 26, 0, -26);
-    cor1.addColorStop(0, tom(0.82)); cor1.addColorStop(0.6, tom(1)); cor1.addColorStop(1, tom(1.06));
-    g.fillStyle = cor1;
-    g.beginPath();
-    g.moveTo(0, 27);
-    g.bezierCurveTo(-24, 10, -20, -20, -7, -27);
-    g.lineTo(0, -20);                          // o cortezinho na ponta
-    g.lineTo(7, -27);
-    g.bezierCurveTo(20, -20, 24, 10, 0, 27);
-    g.fill();
-    g.strokeStyle = tom(0.75, 0.45); g.lineWidth = 1;
-    g.beginPath(); g.moveTo(0, 24); g.quadraticCurveTo(-2, 0, 0, -18); g.stroke();
-  } else if (tipo === 'folha') {
-    const cor1 = g.createLinearGradient(-14, 26, 14, -26);
-    cor1.addColorStop(0, tom(0.72)); cor1.addColorStop(1, tom(1.08));
-    g.fillStyle = cor1;
-    g.beginPath();
-    g.moveTo(0, 24);
-    g.bezierCurveTo(-20, 12, -16, -14, 0, -28);
-    g.bezierCurveTo(16, -14, 20, 12, 0, 24);
-    g.fill();
-    g.strokeStyle = tom(0.55, 0.7); g.lineWidth = 1.4;
-    g.beginPath(); g.moveTo(0, 30); g.lineTo(0, -24); g.stroke();       // talo e nervura do meio
-    g.lineWidth = 0.9;
-    for (let y = 14; y > -18; y -= 8) {
-      g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(-6, y - 3, -11, y - 8);
-      g.moveTo(0, y); g.quadraticCurveTo(6, y - 3, 11, y - 8); g.stroke();
-    }
-  } else {                                     // folha larga, de bétula: quase redonda, com a borda serrilhada
-    const cor1 = g.createRadialGradient(-4, 0, 2, 0, 0, 28);
-    cor1.addColorStop(0, tom(1.12)); cor1.addColorStop(1, tom(0.74));
-    g.fillStyle = cor1;
-    g.beginPath();
-    for (let i = 0; i <= 90; i++) {
-      const a = (i / 90) * 2 * Math.PI;       // a partir da ponta, no sentido do relógio
-      const forma = 0.62 + 0.38 * Math.abs(Math.cos(a / 2)) ** 0.6;          // ponta em cima, base larga
-      const serra = 1 + 0.045 * Math.abs(Math.sin(a * 14));
-      const raio = 24 * forma * serra;
-      const embaixo = a > Math.PI / 2 && a < 1.5 * Math.PI;
-      const x = Math.sin(a) * raio * 0.92, y = -Math.cos(a) * raio * (embaixo ? 0.72 : 1.05);
-      if (i) g.lineTo(x, y); else g.moveTo(x, y);
-    }
-    g.closePath();
-    g.fill();
-    g.strokeStyle = tom(0.55, 0.7); g.lineWidth = 1.3;
-    g.beginPath(); g.moveTo(0, 26); g.lineTo(0, -22); g.stroke();
-    g.lineWidth = 0.8;
-    for (let y = 10; y > -18; y -= 7) {
-      g.beginPath(); g.moveTo(0, y); g.lineTo(-13, y - 9); g.moveTo(0, y); g.lineTo(13, y - 9); g.stroke();
-    }
-  }
-  desenhos.set(chave, t);
-  return t;
+// ---------- As estações: o que cai do céu ----------
+// Tudo tem profundidade (z: 0 longe, 1 perto). Longe: pequeno, lento, apagado pela névoa e desenhado
+// ATRÁS das árvores da frente (tela de trás). Perto: grande, rápido e desfocado, como numa foto.
+// Um vento com rajadas empurra tudo; o que é leve (pétala, folha) sente mais.
+//   Inverno: flocos macios (redondos e desfocados, não o desenho de seis braços).
+//   Primavera: pétalas de cerejeira translúcidas que viram no ar.
+//   Verão: vaga-lumes que acendem e apagam no ritmo dos de verdade (lampejo, escuro, às vezes duplo).
+//   Outono: folhas de verdade (fotos recortadas, frente e verso) caindo em zigue-zague e girando.
+
+// Vento: brisa que muda devagar + rajadas de vez em quando (pixels por segundo, para a direita).
+function vento(t) {
+  const brisa = 10 + 9 * Math.sin(t * 0.05) + 6 * Math.sin(t * 0.13 + 1.3);
+  const rajada = Math.max(0, Math.sin(t * 0.21) * Math.sin(t * 0.037 + 2)) ** 2 * 70;
+  return brisa + rajada;
 }
 
-// ---------- Estações ----------
-// Cada estação: quantos (por área da tela), como nasce cada pedaço e como se desenha.
+// Figurinhas feitas uma vez e só copiadas: floco macio, brilho do vaga-lume, pétala (frente e verso).
+const figuras = new Map();
+function figura(nome, fazer, lado = 64) {
+  if (figuras.has(nome)) return figuras.get(nome);
+  const t = document.createElement('canvas');
+  t.width = t.height = lado;
+  fazer(t.getContext('2d'), lado);
+  figuras.set(nome, t);
+  return t;
+}
+const floco = () => figura('floco', (g, l) => {
+  const r = g.createRadialGradient(l / 2, l / 2, 0, l / 2, l / 2, l / 2);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.85)');
+  r.addColorStop(0.7, 'rgba(255,255,255,.25)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, l, l);
+});
+const brilhoVagalume = () => figura('vagalume', (g, l) => {
+  const r = g.createRadialGradient(l / 2, l / 2, 0, l / 2, l / 2, l / 2);
+  r.addColorStop(0, 'rgba(250,255,210,1)'); r.addColorStop(0.08, 'rgba(225,255,140,.95)');
+  r.addColorStop(0.25, 'rgba(190,240,90,.35)'); r.addColorStop(0.6, 'rgba(160,220,70,.08)'); r.addColorStop(1, 'rgba(160,220,70,0)');
+  g.fillStyle = r; g.fillRect(0, 0, l, l);
+}, 96);
+// Pétala de cerejeira: base estreita, ponta larga com o cortezinho, rosa na borda e quase branca no meio,
+// um pouco transparente (a luz passa) e um vinco no centro. O verso é mais claro e opaco.
+function petala(tom, verso) {
+  return figura(`petala|${tom}|${verso}`, (g, l) => {
+    const [r, gr, b] = tom.split(',').map(Number);
+    g.translate(l / 2, l / 2);
+    const forma = () => {
+      g.beginPath();
+      g.moveTo(0, 26);
+      g.bezierCurveTo(-10, 18, -22, 0, -19, -16);
+      g.bezierCurveTo(-16, -26, -6, -27, -2, -21);
+      g.lineTo(0, -17);
+      g.lineTo(2, -21);
+      g.bezierCurveTo(6, -27, 16, -26, 19, -16);
+      g.bezierCurveTo(22, 0, 10, 18, 0, 26);
+      g.closePath();
+    };
+    const c = g.createRadialGradient(0, 14, 2, 0, -4, 30);
+    const k = verso ? 1.06 : 1;
+    c.addColorStop(0, `rgba(${Math.min(255, 250 * k)},${Math.min(255, 238 * k)},${Math.min(255, 240 * k)},${verso ? 0.92 : 0.86})`);
+    c.addColorStop(1, `rgba(${r},${gr},${b},${verso ? 0.9 : 0.78})`);
+    forma(); g.fillStyle = c; g.fill();
+    g.save(); forma(); g.clip();
+    g.strokeStyle = `rgba(${r * 0.8 | 0},${gr * 0.7 | 0},${b * 0.75 | 0},.28)`; g.lineWidth = 1;
+    for (const dx of [-7, 0, 7]) { g.beginPath(); g.moveTo(0, 24); g.quadraticCurveTo(dx * 0.6, 2, dx, -18); g.stroke(); }
+    g.restore();
+  });
+}
+// Versões desfocadas (para o que passa perto da câmera), feitas uma vez por figura.
+function desfocada(fig, raio) {
+  const chave = fig;
+  if (!desfocada.cache) desfocada.cache = new Map();
+  let porRaio = desfocada.cache.get(chave);
+  if (!porRaio) desfocada.cache.set(chave, porRaio = new Map());
+  if (porRaio.has(raio)) return porRaio.get(raio);
+  const folga = Math.ceil(raio * 3);
+  const t = document.createElement('canvas');
+  t.width = fig.width + folga * 2; t.height = fig.height + folga * 2;
+  const g = t.getContext('2d');
+  g.filter = `blur(${raio}px)`;
+  g.drawImage(fig, folga, folga);
+  const r = { tela: t, folga };
+  porRaio.set(raio, r);
+  return r;
+}
+
+// Folhas de verdade: uma folha de figurinhas (fundo/folhas.webp), cada uma num quadrado de 128 px;
+// linha de cima a frente, linha de baixo o verso.
+const FOLHA_CEL = 128;
+let folhasFoto = null;           // [{ frente, verso }] em telinhas separadas
+{
+  const img = new Image();
+  img.onload = () => {
+    const n = Math.round(img.naturalWidth / FOLHA_CEL);
+    folhasFoto = Array.from({ length: n }, (_, i) => {
+      const corta = linha => {
+        const t = document.createElement('canvas');
+        t.width = t.height = FOLHA_CEL;
+        t.getContext('2d').drawImage(img, i * FOLHA_CEL, linha * FOLHA_CEL, FOLHA_CEL, FOLHA_CEL, 0, 0, FOLHA_CEL, FOLHA_CEL);
+        return t;
+      };
+      return { frente: corta(0), verso: corta(1) };
+    });
+  };
+  img.src = 'fundo/folhas.webp?v=78';
+}
+
 const ESTACOES = {
   Inverno: {
-    densidade: 14000, maximo: 90,
-    // Os flocos pequenos (longe) são pontinhos de luz; os maiores mostram o desenho do floco.
-    nasce: y => ({ y: y ?? sortear(0, altura), r: sortear(0.8, 3.2), desce: sortear(10, 26),
-      balanco: sortear(10, 30), alfa: sortear(0.3, 0.7), giro: sortear(-0.6, 0.6), angulo: sortear(0, 6.28),
-      cor: escolher(['235,240,255', '210,222,245', '255,255,255']) }),
+    densidade: 3800, maximo: 260,
+    nasce: (y, zz) => {
+      const z = zz ?? Math.random() ** 1.3;
+      return { z, y: y ?? sortear(-10, altura), r: 1.1 + z * 3.8 + (z > 0.9 ? sortear(0, 4) : 0),
+        desce: 18 + z * 52, leve: 0.5 + 0.5 * Math.random(), balanco: sortear(6, 18) * (0.4 + z), alfa: 0.5 + 0.45 * z };
+    },
   },
   Primavera: {
-    densidade: 32000, maximo: 34,
-    nasce: y => ({ y: y ?? sortear(0, altura), r: sortear(3.5, 6), desce: sortear(14, 28), vento: sortear(10, 26),
-      balanco: sortear(14, 34), giro: sortear(-1.6, 1.6), angulo: sortear(0, 6.28), alfa: sortear(0.45, 0.75),
-      cor: escolher(['242,182,206', '236,200,230', '250,214,222']) }),
+    densidade: 13000, maximo: 80,
+    nasce: (y, zz) => {
+      const z = zz ?? Math.random() ** 1.3;
+      return { z, y: y ?? sortear(-20, altura), r: 4 + z * 10, desce: 14 + z * 24, leve: 1.3 + Math.random() * 0.6,
+        balanco: sortear(14, 36), giro: sortear(-1.6, 1.6), angulo: sortear(0, 6.28), vira: sortear(1.6, 3.6),
+        tom: escolher(['236,170,196', '242,190,210', '226,160,190']) };
+    },
   },
   'Verão': {
-    densidade: 50000, maximo: 26,
-    nasce: () => ({ y: sortear(altura * 0.25, altura), r: sortear(1.2, 2.2), vx: sortear(-14, 14), vy: sortear(-10, 10),
-      pisca: sortear(0.4, 1.1), alfa: sortear(0.5, 0.9), cor: escolher(['226,232,120', '240,212,110', '200,236,140']) }),
+    densidade: 20000, maximo: 54,
+    nasce: (y, zz) => {
+      const z = zz ?? Math.random() ** 1.2;
+      return { z, y: sortear(altura * 0.35, altura * 0.98), r: 1.2 + z * 2.6, rumo: sortear(0, 6.28), vel: sortear(6, 18),
+        periodo: sortear(3, 7.5), duplo: Math.random() < 0.3, relogio: sortear(0, 7) };
+    },
   },
   Outono: {
-    densidade: 34000, maximo: 30,
-    nasce: y => ({ y: y ?? sortear(0, altura), r: sortear(5, 8.5), desce: sortear(18, 36),
-      balanco: sortear(24, 60), giro: sortear(-2.2, 2.2), angulo: sortear(0, 6.28), alfa: sortear(0.5, 0.8),
-      forma: Math.random() < 0.45 ? 'betula' : 'folha',
-      cor: escolher(['196,112,52', '214,150,64', '170,78,44', '201,164,106']) }),
+    densidade: 30000, maximo: 36,
+    nasce: (y, zz) => {
+      const z = zz ?? Math.random() ** 1.3;
+      return { z, y: y ?? sortear(-40, altura), r: 9 + z * 26, desce: 26 + z * 44, leve: 1 + Math.random() * 0.5,
+        balanco: sortear(30, 70) * (0.5 + z), giro: sortear(-1.2, 1.2), angulo: sortear(0, 6.28), vira: sortear(0.8, 2.4),
+        qual: Math.floor(Math.random() * 64) };
+    },
   },
 };
 
-function pedaco(y) {
+function pedaco(y, z) {
   const e = ESTACOES[clima?.estacao];
-  return e ? { x: sortear(0, largura), fase: sortear(0, 6.28), ritmo: sortear(0.3, 0.8), ...e.nasce(y) } : null;
+  return e ? { x: sortear(-60, largura), vx: 0, fase: sortear(0, 6.28), ritmo: sortear(0.3, 0.8), ...e.nasce(y, z) } : null;
 }
 function repovoar(tudo) {
   const e = ESTACOES[clima?.estacao];
@@ -184,53 +213,85 @@ function repovoar(tudo) {
   if (tudo) caindo = [];
   caindo = caindo.slice(0, quantos);
   while (caindo.length < quantos) caindo.push(pedaco());
+  caindo.sort((a, b) => a.z - b.z);              // o de longe é desenhado primeiro
 }
 
+// Onde desenhar: o que está longe vai para a tela de trás (atrás das árvores da frente).
+const LONGE = 0.42;
 function desenharPedaco(p, t, dt) {
   const est = clima.estacao;
+  const g = p.z < LONGE ? pincelAtras : pincel;
+  const nevoa = p.z < LONGE ? 0.55 + p.z : 1;     // longe, a névoa apaga um pouco
+
   if (est === 'Verão') {
-    // Vaga-lume: anda à toa, muda de rumo devagar e pisca.
-    p.vx += sortear(-8, 8) * dt; p.vy += sortear(-8, 8) * dt;
-    p.vx = Math.max(-16, Math.min(16, p.vx)); p.vy = Math.max(-12, Math.min(12, p.vy));
-    p.x += p.vx * dt; p.y += p.vy * dt;
-    if (p.x < -20) p.x = largura + 20; if (p.x > largura + 20) p.x = -20;
-    if (p.y < altura * 0.15) p.vy = Math.abs(p.vy); if (p.y > altura + 10) p.vy = -Math.abs(p.vy);
-    const luz = Math.max(0, Math.sin(t * p.pisca + p.fase)) ** 3;
-    desenharGrao(p.x, p.y, p.r * (1 + luz), p.alfa * (0.15 + 0.85 * luz), p.cor);
+    // Vaga-lume: voo lento que muda de rumo aos poucos; pisca com lampejo (sobe rápido, desce devagar).
+    p.rumo += sortear(-1.2, 1.2) * dt;
+    p.x += Math.cos(p.rumo) * p.vel * dt; p.y += Math.sin(p.rumo) * p.vel * 0.6 * dt;
+    if (p.x < -30) p.x = largura + 30; if (p.x > largura + 30) p.x = -30;
+    if (p.y < altura * 0.3) p.rumo = Math.abs(p.rumo) % Math.PI; if (p.y > altura) p.rumo = -Math.abs(p.rumo) % Math.PI;
+    p.relogio = (p.relogio + dt) % p.periodo;
+    const lampejo = s => (s < 0 ? 0 : s < 0.12 ? s / 0.12 : s < 0.3 ? 1 : s < 0.9 ? 1 - (s - 0.3) / 0.6 : 0);
+    let luz = lampejo(p.relogio);
+    if (p.duplo) luz = Math.max(luz, 0.8 * lampejo(p.relogio - 1.0));
+    if (luz <= 0.01) return;
+    const lado = p.r * 16 * (0.7 + 0.3 * luz);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = Math.min(1, luz * (0.35 + 0.65 * p.z) * nevoa);
+    g.drawImage(brilhoVagalume(), p.x - lado / 2, p.y - lado / 2, lado, lado);
+    g.restore();
     return;
   }
-  p.y += p.desce * dt;
-  if (p.vento) p.x += p.vento * dt;
-  if (p.y > altura + 14 || p.x > largura + 20) Object.assign(p, pedaco(-14), p.vento ? { x: sortear(-largura * 0.3, largura) } : {});
-  const x = p.x + Math.sin(t * p.ritmo + p.fase) * p.balanco;
-  p.angulo += p.giro * dt;
+
+  // O que cai: o vento puxa (com inércia), o balanço vai e vem, e o que é leve sente mais.
+  const alvo = vento(t) * p.leve * (0.4 + 0.6 * p.z);
+  p.vx += (alvo - p.vx) * Math.min(1, dt * 1.2);
+  p.x += (p.vx + Math.cos(t * p.ritmo + p.fase) * p.balanco * p.ritmo) * dt;
+  // Folha e pétala freiam nas pontas do zigue-zague (como uma folha de verdade caindo).
+  const freia = est === 'Inverno' ? 1 : 0.45 + 0.55 * Math.abs(Math.cos(t * p.ritmo + p.fase));
+  p.y += p.desce * freia * dt;
+  if (p.y > altura + 40 || p.x > largura + 80) {
+    // Renasce lá em cima com a mesma profundidade (a ordem de desenho, de longe para perto, não muda).
+    Object.assign(p, pedaco(-30, p.z), { x: sortear(-largura * 0.4, largura), vx: p.vx });
+    return;
+  }
+
   if (est === 'Inverno') {
-    // Floco pequeno: um miolo nítido e um halo fraco em volta. Floco grande: o desenho de seis braços.
-    desenharGrao(x, p.y, p.r * 0.7, p.alfa * 0.45, p.cor);
-    if (p.r < 2) {
-      pincel.fillStyle = `rgba(${p.cor},${p.alfa})`;
-      pincel.beginPath(); pincel.arc(x, p.y, p.r * 0.55, 0, 6.2832); pincel.fill();
-      return;
-    }
-    const lado = p.r * 4.2;
-    pincel.save();
-    pincel.globalAlpha = p.alfa;
-    pincel.translate(x, p.y);
-    pincel.rotate(p.angulo);
-    pincel.drawImage(desenho('floco', p.cor), -lado / 2, -lado / 2, lado, lado);
-    pincel.restore();
+    const perto = p.z > 0.86;                    // passando rente à câmera: grande e desfocado
+    const lado = p.r * (perto ? 4.2 : 2.6);
+    g.globalAlpha = p.alfa * nevoa * (perto ? 0.45 : 1);
+    g.drawImage(floco(), p.x - lado / 2, p.y - lado / 2, lado, lado);
+    g.globalAlpha = 1;
     return;
   }
-  // Pétala ou folha: gira enquanto cai e "vira" no ar (achata e volta).
-  const achata = 0.3 + 0.7 * Math.abs(Math.cos(t * p.ritmo * 2 + p.fase));
-  const lado = p.r * 4;
-  pincel.save();
-  pincel.globalAlpha = p.alfa * (0.75 + 0.25 * achata);      // de lado, a folha parece mais escura
-  pincel.translate(x, p.y);
-  pincel.rotate(p.angulo);
-  pincel.scale(1, achata);
-  pincel.drawImage(desenho(est === 'Outono' ? p.forma : 'petala', p.cor), -lado / 2, -lado / 2, lado, lado);
-  pincel.restore();
+
+  // Pétala ou folha: gira no plano e vira no ar (de frente, de lado, o verso).
+  p.angulo += p.giro * dt;
+  const virada = Math.cos(t * p.vira + p.fase);
+  const achata = Math.max(0.08, Math.abs(virada));
+  let fig;
+  if (est === 'Outono') {
+    if (!folhasFoto) return;
+    const f = folhasFoto[p.qual % folhasFoto.length];
+    fig = virada >= 0 ? f.frente : f.verso;
+  } else {
+    fig = petala(p.tom, virada < 0);
+  }
+  const borrao = p.z > 0.85 ? Math.round((p.z - 0.85) * 30) : 0;     // perto da câmera: fora de foco
+  const lado = p.r * 2;
+  g.save();
+  g.translate(p.x, p.y);
+  g.rotate(p.angulo);
+  g.scale(achata, 1);
+  g.globalAlpha = nevoa * (0.6 + 0.4 * achata) * (est === 'Outono' ? 1 : 0.9);
+  if (borrao) {
+    const d = desfocada(fig, borrao);
+    const k = lado / fig.width;
+    g.drawImage(d.tela, -lado / 2 - d.folga * k, -lado / 2 - d.folga * k, d.tela.width * k, d.tela.height * k);
+  } else {
+    g.drawImage(fig, -lado / 2, -lado / 2, lado, lado);
+  }
+  g.restore();
 }
 
 // ---------- A lua ----------
@@ -306,7 +367,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=77';
+  img.src = 'lua.jpg?v=78';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -419,7 +480,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=77`;
+  img.src = `${c.foto}?v=78`;
   return img;
 });
 
@@ -638,8 +699,9 @@ function andarProfundidade(dt) {
 function medir() {
   escala = Math.min(window.devicePixelRatio || 1, 1.5);
   largura = innerWidth; altura = innerHeight;
-  tela.width = Math.round(largura * escala); tela.height = Math.round(altura * escala);
+  for (const t of [tela, telaAtras]) { t.width = Math.round(largura * escala); t.height = Math.round(altura * escala); }
   pincel.setTransform(escala, 0, 0, escala, 0, 0);
+  pincelAtras.setTransform(escala, 0, 0, escala, 0, 0);
   // Com a estação no ar, a poeira dourada diminui para não embolar.
   const base = Math.round(Math.min(42, Math.max(14, (largura * altura) / 38000)));
   const quantos = clima ? Math.round(base * 0.5) : base;
@@ -671,6 +733,7 @@ function quadro(agora) {
   antes = agora;
   const t = agora / 1000;
   pincel.clearRect(0, 0, largura, altura);
+  pincelAtras.clearRect(0, 0, largura, altura);
   if (andarCorNevoa(dt) && !(quadroN++ % 4)) desenharFloresta();
   nevoaGL?.desenhar(t);
   vigiarDesempenho(dt);
