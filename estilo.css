@@ -1688,3 +1688,13 @@ body.lua-sangue { --ceu-1: #0d0609; --ceu-2: #1b0a11; --ceu-3: #340f19; --ceu-4:
 }
 /* O nome da entrada passa um pouco da largura do formulário de propósito; a página não rola de lado por isso. */
 html, body { overflow-x: clip; }
+
+/* Céu de foto (v77): estrelas e Via Láctea; o preto da imagem some no modo "tela". Some perto do
+   horizonte (lá o ar e a névoa apagam as estrelas) e esmaece na lua cheia (--estrelas). */
+.fundo-ceu-foto {
+  position: absolute; left: 0; right: 0; top: 0; height: 88vh;
+  background: center top / cover no-repeat; mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 90%); mask-image: linear-gradient(to bottom, #000 30%, transparent 90%);
+  opacity: 0; transition: opacity 2.5s ease;
+}
+.fundo-ceu-foto.pronta { opacity: calc(.22 + .5 * var(--estrelas, .8)); }

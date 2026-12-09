@@ -20,13 +20,22 @@ camada.setAttribute('aria-hidden', 'true');
 const criarTela = classe => { const t = document.createElement('canvas'); t.className = classe; return t; };
 const estrelasA = criarTela('fundo-estrelas fundo-estrelas-a');
 const estrelasB = criarTela('fundo-estrelas fundo-estrelas-b');
+// O céu de verdade: estrelas e Via Láctea de uma foto (Unsplash, licença livre), com o fundo da foto
+// tirado (fica preto, e o preto some no modo "tela" do CSS). Chega depois da página.
+const ceuFoto = document.createElement('div');
+ceuFoto.className = 'fundo-ceu-foto';
+{
+  const img = new Image();
+  img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
+  img.src = 'fundo/ceu-estrelas.webp?v=77';
+}
 const telaLua = criarTela('fundo-lua');
 const telaNevoa = criarTela('fundo-nevoa-gl');
 const nevoasCss = [1, 2, 3].map(n => { const d = document.createElement('div'); d.className = `nevoa nevoa-${n}`; return d; });
 const florestas = [0, 1, 2].map(i => criarTela(`fundo-arvores fundo-arvores-${i}`));
 const faixas = [1, 2].map(i => { const d = document.createElement('div'); d.className = `nevoa-baixa nevoa-baixa-${i}`; return d; });
 const tela = criarTela('fundo-poeira');
-camada.append(estrelasA, estrelasB, telaLua, telaNevoa, ...nevoasCss,
+camada.append(ceuFoto, estrelasA, estrelasB, telaLua, telaNevoa, ...nevoasCss,
   florestas[0], faixas[0], florestas[1], faixas[1], florestas[2], tela);
 document.body.prepend(camada);
 
@@ -297,7 +306,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=76';
+  img.src = 'lua.jpg?v=77';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -330,10 +339,12 @@ function desenharLuaReal(g, c, R, p, dpr) {
       // Lua de sangue: a luz que chega é a do pôr do sol filtrada pela terra (vermelha); a parte escura também avermelha.
       const [kr, kg, kb] = sangue ? [1.25, 0.42, 0.34] : [1.05, 1.03, 1.1];
       const fundoSangue = sangue ? 0.32 * (1 - acesa) : 0;
-      saida[o] = Math.min(255, dados[k] * (brilho + fundoSangue) * kr);
-      saida[o + 1] = Math.min(255, dados[k + 1] * (brilho + fundoSangue * 0.25) * kg);
-      saida[o + 2] = Math.min(255, dados[k + 2] * (brilho + fundoSangue * 0.25) * kb);
-      saida[o + 3] = 255 * borda * (sangue ? 0.75 + 0.25 * acesa : 0.22 + 0.78 * acesa);
+      // A parte escura é um disco opaco da cor do céu noturno: a lua tapa as estrelas que estão atrás dela.
+      const escura = 1 - acesa, [br, bg, bb] = sangue ? [24, 9, 13] : [12, 13, 25];
+      saida[o] = Math.min(255, dados[k] * (brilho + fundoSangue) * kr + br * escura);
+      saida[o + 1] = Math.min(255, dados[k + 1] * (brilho + fundoSangue * 0.25) * kg + bg * escura);
+      saida[o + 2] = Math.min(255, dados[k + 2] * (brilho + fundoSangue * 0.25) * kb + bb * escura);
+      saida[o + 3] = 255 * borda;
     }
   }
   const disco = document.createElement('canvas');
@@ -367,7 +378,8 @@ function semente(n) {
 // Na Lua Nova aparecem quase todas; na Cheia, o céu claro apaga as mais fracas.
 function desenharEstrelas() {
   const rnd = semente(11);
-  const quantas = Math.round(Math.min(520, (largura * altura) / 2600));
+  // Poucas, só para cintilar por cima das estrelas da foto.
+  const quantas = Math.round(Math.min(180, (largura * altura) / 7000));
   for (const [i, t] of [estrelasA, estrelasB].entries()) {
     t.width = Math.round(largura * escala); t.height = Math.round(altura * escala);
     const g = t.getContext('2d');
@@ -407,7 +419,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=76`;
+  img.src = `${c.foto}?v=77`;
   return img;
 });
 
