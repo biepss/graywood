@@ -1,10 +1,12 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=71';
-import { montarCalendario, MESES } from './calendario.js?v=71';
-import { painelFichaJogo } from './fichajogo.js?v=71';
-import * as musica from './musica.js?v=71';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=72';
+import { montarCalendario, MESES } from './calendario.js?v=72';
+import { painelFichaJogo } from './fichajogo.js?v=72';
+import * as musica from './musica.js?v=72';
+import { ICONES } from './icones.js?v=72';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=72';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -183,13 +185,21 @@ const botaoBaixar = f => f.nomeBaixar && h('a', {
 }, 'Baixar');
 
 // Galeria em tela cheia: setas ou teclado para navegar, Esc para fechar.
-function abrirGaleria(p, lista, inicio) {
+// "origem" é a miniatura clicada: a foto cresce a partir dela e, ao fechar, volta para ela.
+function abrirGaleria(p, lista, inicio, origem) {
   let i = inicio;
   const perfil = fotosDe(p)[0];
   const imagem = h('img', { class: 'galeria-imagem', alt: '' });
   const legenda = h('p', { class: 'galeria-legenda' });
   const acoes = h('div', { class: 'galeria-acoes' });
-  const fechar = () => { caixa.remove(); document.removeEventListener('keydown', teclas); };
+  let fecharAnimado = null, fechando = false;
+  const remover = () => { caixa.remove(); document.removeEventListener('keydown', teclas); };
+  // Depois de navegar para outra foto, a miniatura de origem já não é a mesma: fecha sem voltar.
+  const fechar = () => {
+    if (fechando) return;
+    fechando = true;
+    if (fecharAnimado && i === inicio) fecharAnimado(remover); else remover();
+  };
   const ir = passo => { i = (i + passo + lista.length) % lista.length; mostrar(); };
   const mostrar = () => {
     const f = lista[i];
@@ -218,13 +228,17 @@ function abrirGaleria(p, lista, inicio) {
   document.addEventListener('keydown', teclas);
   document.body.append(caixa);
   mostrar();
+  fecharAnimado = zoomDaMiniatura(origem, imagem, caixa);
   caixa.querySelector('.galeria-fechar').focus();
 }
+
+// A imagem dentro do botão clicado (de onde a foto grande vai crescer).
+const fotoDoClique = e => e.currentTarget.querySelector('img') || e.currentTarget;
 
 // Miniaturas clicáveis que abrem a galeria na foto escolhida.
 function faixaFotos(p, lista, todas, classe = 'faixa-fotos') {
   return h('div', { class: classe }, lista.map(f => h('button', { type: 'button', class: 'miniatura',
-    onclick: () => abrirGaleria(p, todas, todas.indexOf(f)) },
+    onclick: e => abrirGaleria(p, todas, todas.indexOf(f), fotoDoClique(e)) },
     h('img', { src: f.url, alt: f.legenda || `Foto de ${p.nome}`, loading: 'lazy' }),
     f.legenda && h('span', { class: 'miniatura-legenda' }, f.legenda))));
 }
@@ -233,7 +247,7 @@ function retrato(p, classe, href) {
   const todas = fotosDe(p);
   const capa = todas[0];
   if (capa && classe === 'retrato') {
-    return h('button', { type: 'button', class: 'retrato-botao', title: 'Ver fotos', onclick: () => abrirGaleria(p, todas, 0) },
+    return h('button', { type: 'button', class: 'retrato-botao', title: 'Ver fotos', onclick: e => abrirGaleria(p, todas, 0, fotoDoClique(e)) },
       h('img', { class: classe, src: capa.url, alt: `Retrato de ${p.nome}` }));
   }
   if (capa) return h('img', { class: classe, src: capa.url, alt: `Retrato de ${p.nome}`, loading: 'lazy' });
@@ -586,7 +600,7 @@ function secaoFotos(p) {
     h('label', { class: 'botao' }, parte ? `Adicionar fotos de ${parte.nome}` : 'Adicionar fotos', entrada),
     aviso,
     lista.length ? h('div', { class: 'galeria' }, lista.map((f, i) => h('figure', { class: 'foto' },
-      h('button', { type: 'button', class: 'miniatura', onclick: () => abrirGaleria(p, lista, i) },
+      h('button', { type: 'button', class: 'miniatura', onclick: e => abrirGaleria(p, lista, i, fotoDoClique(e)) },
         h('img', { src: f.url, alt: f.legenda || `Foto ${i + 1} de ${parte ? parte.nome : p.nome}`, loading: 'lazy' })),
       h('figcaption', null,
         f.legenda && h('span', { class: 'foto-legenda' }, f.legenda),
@@ -631,7 +645,7 @@ function paginaPessoa(p, sub, base) {
       p.para_ele && h('p', { class: 'para-ele' }, h('b', null, `Para ${protagonista().nome.split(' ')[0]}: `), p.para_ele),
       fontes(p.fontes));
     const cartoes = h('div', { class: 'grade-secoes' }, secoes.map((s, i) =>
-      h('a', { class: `cartao-secao${s.adulto ? ' adulto' : ''}`, href: `${base}/${s.chave}`, onclick: e => entrarNoSonho(e, i + 1) },
+      h('a', { class: `cartao-secao carta${s.adulto ? ' adulto' : ''}`, href: `${base}/${s.chave}`, style: `--i:${i}`, onclick: e => entrarNoSonho(e, i + 1) },
         h('strong', null, s.titulo, s.adulto && h('span', { class: 'etiqueta' }, '+18')),
         s.descricao && h('span', { class: 'papel' }, s.descricao),
         h('span', { class: 'quantos' }, s.quantos ? `${s.quantos} ${s.quantos === 1 ? 'item' : 'itens'}` : 'vazio'))));
@@ -642,10 +656,17 @@ function paginaPessoa(p, sub, base) {
     corpo = [resumo, vitrine, h('p', { class: 'intro' }, 'Escolha uma parte da ficha, aqui ou na lateral.'), cartoes];
   }
 
-  return [h('div', { class: 'ficha-layout' },
-    h('div', { class: 'ficha-cabeca' }, voltar, topo),
+  // A foto de perfil, grande e desfocada, vira o pano de fundo do topo; a cor dela tinge a ficha
+  // (brilho do retrato, chips, orbe). Sem foto, fica o dourado de sempre.
+  const capa = fotosDe(p)[0];
+  const fundo = capa && h('div', { class: 'ficha-fundo', 'aria-hidden': 'true' },
+    h('img', { src: capa.url, alt: '', decoding: 'async', onload: e => e.currentTarget.classList.add('pronta') }));
+  const layout = h('div', { class: `ficha-layout${capa ? ' com-fundo' : ''}` },
+    h('div', { class: 'ficha-cabeca' }, fundo, voltar, topo),
     trilho(secoes, atual, base),
-    h('div', { class: 'ficha-corpo' }, corpo))];
+    h('div', { class: 'ficha-corpo' }, corpo));
+  if (capa) corDaFoto(capa.url).then(cor => { if (cor) layout.style.setProperty('--cor-pessoa', cor); });
+  return [layout];
 }
 
 // A lateral com as partes da ficha. O "orbe" marca a parte aberta e, nos navegadores
@@ -700,7 +721,7 @@ function painelPessoas() {
   const porGrupo = agrupar(visiveis, 'grupo');
   for (const g of GRUPOS_FIXOS) if (!porGrupo.has(g)) porGrupo.set(g, []);
   const ordenados = [...porGrupo].sort(([a], [b]) => posicao(a) - posicao(b));
-  const cartoes = pessoas => h('div', { class: 'grade' }, pessoas.map(p => h('a', { class: 'cartao pessoa-link', href: `#pessoa/${p.id}` },
+  const cartoes = pessoas => h('div', { class: 'grade' }, pessoas.map((p, i) => h('a', { class: 'cartao pessoa-link carta', href: `#pessoa/${p.id}`, style: `--i:${Math.min(i, 14)}` },
     retrato(p, 'mini'),
     h('div', null,
       h('strong', null, p.nome),
@@ -949,6 +970,10 @@ function painelPlaylist(d) {
     const li = h('li', { class: 'pl-item' + (tocando ? ' tocando' : '') },
       alca,
       h('span', { class: 'pl-numero' }, tocando && musica.musicaLigada() ? '♪' : String(i + 1)),
+      // A capa do vídeo (imagem pública do YouTube); tocando, ganha barrinhas que sobem e descem.
+      h('span', { class: 'pl-capa', 'aria-hidden': 'true' },
+        h('img', { src: musica.capaDe(m.video_id), alt: '', loading: 'lazy', decoding: 'async' }),
+        tocando && h('span', { class: `pl-ondas${musica.estaTocando() ? ' vivas' : ''}` }, h('i'), h('i'), h('i'))),
       h('button', { type: 'button', class: 'pl-nome', title: 'Tocar agora', onclick: () => musica.tocarMusica(m.video_id) },
         h('strong', null, m.titulo || 'Sem título'),
         m.artista && h('span', null, m.artista)),
@@ -1016,8 +1041,9 @@ function painelPlaylist(d) {
     executar('Adicionando…', () => api.adicionar({ video_id: id, ...info, ordem }), `"${info.titulo || 'Música'}" entrou no fim da playlist.`);
   } }, campo, h('button', { class: 'botao' }, 'Adicionar'));
 
+  // As músicas deslizam para o lugar novo (entrar, sair ou mudar de ordem) em vez de pular.
   function desenhar() {
-    lista.replaceChildren(...ordenadas().map(item));
+    animarLista(lista, () => lista.replaceChildren(...ordenadas().map(item)));
     marcarRepetir();
   }
 
@@ -1234,8 +1260,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=71' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=71' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=72' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=72' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1818,8 +1844,15 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
   // As abas de ABAS_OCULTAS saem do menu, mas continuam abrindo por link (ex.: #arquivo/45).
-  const nav = h('nav', { class: 'abas', 'aria-label': 'Seções' }, abas.map(([id, rotulo], i) => !ABAS_OCULTAS.has(id) &&
-    h('a', { href: `#${id}`, 'data-aba': id, onclick: e => { if (!e.currentTarget.hasAttribute('aria-current')) tocarAba(i); } }, rotulo)));
+  // Cada aba tem um ícone (game-icons.net); a "pílula" vermelha desliza até a aba aberta (ver moverPilula).
+  const nav = h('nav', { class: 'abas', 'aria-label': 'Seções' },
+    h('span', { class: 'abas-pilula', 'aria-hidden': 'true' }),
+    abas.map(([id, rotulo], i) => !ABAS_OCULTAS.has(id) &&
+      h('a', { href: `#${id}`, 'data-aba': id, onclick: e => { if (!e.currentTarget.hasAttribute('aria-current')) tocarAba(i); } },
+        ICONES[id] && icone(ICONES[id]), h('span', null, rotulo))));
+  // O menu só ganha tamanho quando o site aparece (e muda com a fonte e a largura da tela).
+  new ResizeObserver(() => moverPilula(false)).observe(nav);
+  ligarCartas();
   const botaoSom = h('button', { type: 'button', class: 'som', onclick: alternarSom }, '☾');
   marcarSom(botaoSom, somLigado());
 
@@ -1845,17 +1878,48 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
       aoMudarVinculos: fn => { estado.aoMudarVinculos = fn; },
     })
     : painelMecanica(d);
+  // Crédito pedido pela licença dos ícones, e o da textura da lua do fundo.
+  const rodape = h('footer', { class: 'rodape' },
+    'Ícones de ', h('a', { href: 'https://game-icons.net', target: '_blank', rel: 'noopener' }, 'game-icons.net'),
+    ' (Lorc, Delapouite e colaboradores, ', h('a', { href: 'https://creativecommons.org/licenses/by/3.0/', target: '_blank', rel: 'noopener' }, 'CC BY 3.0'),
+    ') · Lua: NASA, Lunar Reconnaissance Orbiter');
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
     nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelPlaylist(d),
-    painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
+    painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d), rodape));
 
   if (!ouvindo) {
     window.addEventListener('hashchange', trocarRota);
+    document.fonts?.ready.then(() => moverPilula(false));
     aoMudarSom(ligado => marcarSom(document.querySelector('button.som'), ligado));
     ouvindo = true;
   }
   estado.fichaAberta = null;
   mostrarRota(false);
+}
+
+function icone(desenho) {
+  return s('svg', { class: 'aba-icone', viewBox: '0 0 512 512', 'aria-hidden': 'true' }, s('path', { d: desenho, fill: 'currentColor' }));
+}
+
+// A pílula vermelha do menu vai até a aba aberta, deslizando (o CSS dá o "elástico").
+// animar = false: só se põe no lugar (ao abrir o site, ao mudar a largura da tela).
+function moverPilula(animar = true) {
+  const nav = document.querySelector('.abas');
+  const pilula = nav?.querySelector('.abas-pilula');
+  if (!pilula) return;
+  const ativa = nav.querySelector('a[aria-current]');
+  if (!ativa || !ativa.offsetWidth) { pilula.style.opacity = ativa ? pilula.style.opacity : '0'; return; }
+  const pular = !animar || !pilula.dataset.pronta || poucoMovimento.matches;
+  if (pular) pilula.style.transition = 'none';
+  pilula.style.opacity = '1';
+  pilula.style.width = `${ativa.offsetWidth}px`;
+  pilula.style.height = `${ativa.offsetHeight}px`;
+  pilula.style.transform = `translate(${ativa.offsetLeft}px, ${ativa.offsetTop}px)`;
+  if (pular) { void pilula.offsetWidth; pilula.style.transition = ''; pilula.dataset.pronta = '1'; }
+  // Em tela estreita o menu rola de lado: deixa a aba aberta à vista.
+  if (nav.scrollWidth > nav.clientWidth + 2) {
+    nav.scrollTo({ left: ativa.offsetLeft - (nav.clientWidth - ativa.offsetWidth) / 2, behavior: pular ? 'auto' : 'smooth' });
+  }
 }
 
 function marcarSom(botao, ligado) {
@@ -1904,6 +1968,7 @@ function mostrarRota(rolar) {
     if (a.dataset.aba === abaMarcada) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
+  moverPilula(rolar);
   if (painelAtivo === 'arquivo') document.getElementById('painel-arquivo')?.carregarTextos?.();
   if (painelAtivo === 'arquivo' && alvo) {
     const el = document.getElementById(`f${Number(alvo)}`);

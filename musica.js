@@ -39,6 +39,9 @@ const avisar = () => ouvintes.forEach(fn => { try { fn(); } catch (erro) { conso
 // ---------- O que o resto do site usa ----------
 
 export const musicaAtual = () => lista.find(m => m.video_id === atual) || null;
+export const estaTocando = () => ligada && !pausada && tocandoAgora;
+// A capa de cada música é a imagem pública do vídeo no YouTube (320×180).
+export const capaDe = videoId => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
 export const repetindo = () => repetir;
 export const musicaLigada = () => ligada;
 export function aoMudarMusica(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
@@ -204,8 +207,12 @@ const progresso = criar('input', 'musica-progresso', { type: 'range', min: '0', 
 progresso.setAttribute('aria-label', 'Posição na música');
 const linhaTempo = criar('div', 'musica-linha-tempo');
 linhaTempo.append(tempoPassou, progresso, tempoFalta);
+// A capa fica à esquerda do cartão; a mesma imagem, desfocada, tinge o fundo dele.
+const capa = criar('img', 'musica-capa', { alt: '', decoding: 'async' });
 const cartaoAgora = criar('div', 'musica-agora');
-cartaoAgora.append(titulo, linhaTempo);
+const textoAgora = criar('div', 'musica-agora-texto');
+textoAgora.append(titulo, linhaTempo);
+cartaoAgora.append(capa, textoAgora);
 const tempoCurto = criar('span', 'musica-tempo-curto');
 
 const controle = criar('div', 'musica-controle');
@@ -258,7 +265,13 @@ function marcar() {
   botaoPausar.setAttribute('aria-label', textoPausar);
   botaoPausar.title = textoPausar;
   const m = musicaAtual();
-  titulo.textContent = m ? `♪ ${m.titulo || 'Sem título'}${m.artista ? ' · ' + m.artista : ''}` : '';
+  titulo.textContent = m ? `${m.titulo || 'Sem título'}${m.artista ? ' · ' + m.artista : ''}` : '';
+  if (m && capa.dataset.video !== m.video_id) {
+    capa.dataset.video = m.video_id;
+    capa.src = capaDe(m.video_id);
+    cartaoAgora.style.setProperty('--capa', `url("${capaDe(m.video_id)}")`);
+  }
+  controle.classList.toggle('tocando', estaTocando());
   barra.style.setProperty('--cheio', `${volume}%`);
   barra.title = `Volume: ${volume}`;
 }

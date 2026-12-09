@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=71';
+import { desenharTudo } from './render.js?v=72';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -174,7 +174,13 @@ async function mostrar(sessao) {
   $('sair').hidden = !sessao;
   $('app').hidden = true;
   $('app').replaceChildren();
-  if (!sessao) return avisar('');
+  document.body.classList.toggle('na-entrada', !sessao);
+  if (!sessao) {
+    // Tela de login: o nome GRAYWOOD se forma com a poeira do fundo (fundo.js) e o formulário aparece depois.
+    window.dispatchEvent(new CustomEvent('entrada', { detail: { alvo: $('titulo-entrada') } }));
+    setTimeout(() => document.body.classList.add('entrada-feita'), 4500);   // garantia, se o fundo não animar
+    return avisar('');
+  }
   avisar('Buscando…');
   try {
     // Dados e fotos são buscados ao mesmo tempo.
