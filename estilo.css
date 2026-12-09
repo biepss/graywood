@@ -1770,3 +1770,10 @@ html.troca-sobe::view-transition-old(ficha-corpo) { animation-name: sonho-sai-ba
 }
 @keyframes revela { from { opacity: 0; transform: translateY(22px); } }
 @media (prefers-reduced-motion: reduce) { .linha > .evento { animation: none; } }
+
+/* O calendário fica parado na troca de aba (camada própria, sem a névoa), como o menu e os botões de som. */
+.calendario { view-transition-name: calendario; }
+.calendario-abrir { view-transition-name: calendario-abrir; }
+::view-transition-old(calendario), ::view-transition-old(calendario-abrir) { display: none; }
+::view-transition-new(calendario), ::view-transition-new(calendario-abrir),
+::view-transition-group(calendario), ::view-transition-group(calendario-abrir) { animation: none; }
