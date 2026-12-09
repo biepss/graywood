@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=79';
-import { montarCalendario, MESES } from './calendario.js?v=79';
-import { painelFichaJogo } from './fichajogo.js?v=79';
-import * as musica from './musica.js?v=79';
-import { ICONES } from './icones.js?v=79';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=79';
-import { painelMapa } from './mapa.js?v=79';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=80';
+import { montarCalendario, MESES } from './calendario.js?v=80';
+import { painelFichaJogo } from './fichajogo.js?v=80';
+import * as musica from './musica.js?v=80';
+import { ICONES } from './icones.js?v=80';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=80';
+import { painelMapa } from './mapa.js?v=80';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1269,8 +1269,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=79' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=79' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=80' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=80' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';

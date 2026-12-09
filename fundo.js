@@ -27,16 +27,17 @@ ceuFoto.className = 'fundo-ceu-foto';
 {
   const img = new Image();
   img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
-  img.src = 'fundo/ceu-estrelas.webp?v=79';
+  img.src = 'fundo/ceu-estrelas.webp?v=80';
 }
 const telaLua = criarTela('fundo-lua');
+const telaNuvens = criarTela('fundo-nuvens');     // nuvens passando pela lua (e o anel de gelo)
 const telaNevoa = criarTela('fundo-nevoa-gl');
 const nevoasCss = [1, 2, 3].map(n => { const d = document.createElement('div'); d.className = `nevoa nevoa-${n}`; return d; });
 const florestas = [0, 1, 2].map(i => criarTela(`fundo-arvores fundo-arvores-${i}`));
 const faixas = [1, 2].map(i => { const d = document.createElement('div'); d.className = `nevoa-baixa nevoa-baixa-${i}`; return d; });
 const tela = criarTela('fundo-poeira');
 const telaAtras = criarTela('fundo-poeira-atras');     // o que cai longe passa atrás das árvores da frente
-camada.append(ceuFoto, estrelasA, estrelasB, telaLua, telaNevoa, ...nevoasCss,
+camada.append(ceuFoto, estrelasA, estrelasB, telaLua, telaNuvens, telaNevoa, ...nevoasCss,
   florestas[0], faixas[0], florestas[1], faixas[1], telaAtras, florestas[2], tela);
 document.body.prepend(camada);
 
@@ -162,7 +163,7 @@ let folhasFoto = null;           // [{ frente, verso }] em telinhas separadas
       return { frente: corta(0), verso: corta(1) };
     });
   };
-  img.src = 'fundo/folhas.webp?v=79';
+  img.src = 'fundo/folhas.webp?v=80';
 }
 
 const ESTACOES = {
@@ -358,28 +359,48 @@ function carregarTexturaLua() {
   img.decoding = 'async';
   img.onload = () => {
     try {
-      // Reduzida para perto do tamanho em que vai aparecer: fica nítida sem "chuviscar".
+      // No tamanho original (1024 x 512): a cor é lida com suavização (bilinear) e o disco é desenhado
+      // no dobro do tamanho e reduzido, então as crateras ficam nítidas sem "chuviscar".
       const t = document.createElement('canvas');
-      t.width = 512; t.height = 256;
+      t.width = img.naturalWidth || 1024; t.height = img.naturalHeight || 512;
       const g = t.getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0, t.width, t.height);
       texturaLua = { dados: g.getImageData(0, 0, t.width, t.height).data, largura: t.width, altura: t.height };
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=79';
+  img.src = 'lua.jpg?v=80';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
-  const Rp = Math.max(8, Math.round(R * dpr));
+  const SS = 2;                                   // desenha no dobro e reduz (bordas e crateras mais limpas)
+  const Rp = Math.max(8, Math.round(R * dpr * SS));
   const lado = Rp * 2 + 2;
   const quadro = new ImageData(lado, lado);
   const saida = quadro.data;
   const { dados, largura: TL, altura: TA } = texturaLua;
   const ang = p * 2 * Math.PI;
-  const Lx = Math.sin(ang), Lz = -Math.cos(ang);
+  // A fase inclinada: ao entardecer o sol já se pôs, então a parte acesa aponta para baixo, na direção
+  // do horizonte (a crescente aparece "deitada", como um sorriso). INCLINA é o quanto ela desce.
+  const INCLINA = 0.62;                           // ~35 graus
+  const lado2d = Math.sin(ang);
+  const Lx = lado2d * Math.cos(INCLINA), Ly = Math.abs(lado2d) * Math.sin(INCLINA), Lz = -Math.cos(ang);
   const sangue = !!clima?.sangue;
   const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const [kr, kg, kb] = sangue ? [1.25, 0.42, 0.34] : [1.05, 1.03, 1.1];
+  const [br, bg, bb] = sangue ? [24, 9, 13] : [12, 13, 25];
+  const cor = [0, 0, 0];
+  // Cor do mapa com suavização entre os quatro pontos vizinhos (a longitude dá a volta).
+  const ler = (u, v) => {
+    const x = u * TL - 0.5, y = Math.min(TA - 1.001, Math.max(0, v * TA - 0.5));
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    const xa = ((x0 % TL) + TL) % TL, xb = (xa + 1) % TL, ya = y0, yb = Math.min(TA - 1, y0 + 1);
+    for (let k = 0; k < 3; k++) {
+      const a = dados[(ya * TL + xa) * 4 + k], b = dados[(ya * TL + xb) * 4 + k];
+      const c2 = dados[(yb * TL + xa) * 4 + k], d = dados[(yb * TL + xb) * 4 + k];
+      cor[k] = (a * (1 - fx) + b * fx) * (1 - fy) + (c2 * (1 - fx) + d * fx) * fy;
+    }
+  };
   for (let py = 0; py < lado; py++) {
     const ny = (py + 0.5 - Rp - 1) / Rp;
     for (let px = 0; px < lado; px++) {
@@ -389,22 +410,19 @@ function desenharLuaReal(g, c, R, p, dpr) {
       const borda = Math.min(1, Math.max(0, (1 - Math.sqrt(d2)) * Rp + 0.5));   // contorno sem serrilhado
       const nz = Math.sqrt(Math.max(0, 1 - d2));
       const lon = Math.atan2(nx, nz), lat = Math.asin(Math.max(-1, Math.min(1, -ny)));
-      const u = Math.min(TL - 1, Math.floor((0.5 + lon / (2 * Math.PI)) * TL));
-      const v = Math.min(TA - 1, Math.floor((0.5 - lat / Math.PI) * TA));
-      const k = (v * TL + u) * 4;
-      const luz = nx * Lx + nz * Lz;
+      ler(0.5 + lon / (2 * Math.PI), 0.5 - lat / Math.PI);
+      const luz = nx * Lx + ny * Ly + nz * Lz;
       const acesa = suave(-0.04, 0.1, luz);
       // A lua cheia parece plana (a poeira reflete por igual), por isso pouca sombra dentro da parte acesa.
       const brilho = acesa * (0.8 + 0.2 * Math.max(0, luz)) * (0.82 + 0.18 * nz) + 0.05;
       const o = (py * lado + px) * 4;
       // Lua de sangue: a luz que chega é a do pôr do sol filtrada pela terra (vermelha); a parte escura também avermelha.
-      const [kr, kg, kb] = sangue ? [1.25, 0.42, 0.34] : [1.05, 1.03, 1.1];
       const fundoSangue = sangue ? 0.32 * (1 - acesa) : 0;
       // A parte escura é um disco opaco da cor do céu noturno: a lua tapa as estrelas que estão atrás dela.
-      const escura = 1 - acesa, [br, bg, bb] = sangue ? [24, 9, 13] : [12, 13, 25];
-      saida[o] = Math.min(255, dados[k] * (brilho + fundoSangue) * kr + br * escura);
-      saida[o + 1] = Math.min(255, dados[k + 1] * (brilho + fundoSangue * 0.25) * kg + bg * escura);
-      saida[o + 2] = Math.min(255, dados[k + 2] * (brilho + fundoSangue * 0.25) * kb + bb * escura);
+      const escura = 1 - acesa;
+      saida[o] = Math.min(255, cor[0] * (brilho + fundoSangue) * kr + br * escura);
+      saida[o + 1] = Math.min(255, cor[1] * (brilho + fundoSangue * 0.25) * kg + bg * escura);
+      saida[o + 2] = Math.min(255, cor[2] * (brilho + fundoSangue * 0.25) * kb + bb * escura);
       saida[o + 3] = 255 * borda;
     }
   }
@@ -413,11 +431,11 @@ function desenharLuaReal(g, c, R, p, dpr) {
   disco.getContext('2d').putImageData(quadro, 0, 0);
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const centro = c * dpr;
-  g.drawImage(disco, Math.round(centro - Rp - 1), Math.round(centro - Rp - 1));
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  const centro = c * dpr, final = lado / SS;
+  g.drawImage(disco, centro - final / 2, centro - final / 2, final, final);
   g.restore();
 }
-
 // ---------- A luz da noite ----------
 // Quanto do disco da lua está aceso (0 na Nova, 1 na Cheia) e a cor da luz (prata; vermelha em dia de sangue).
 const faseDaLua = () => ((((Number(clima?.dia) || 16) - 1) / 30) + 1) % 1;
@@ -432,6 +450,120 @@ function semente(n) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// ---------- Nuvens passando pela lua (e o anel de gelo) ----------
+// Uma tela maior que a lua, centrada nela. As nuvens são ruído fractal (feito uma vez, dá a volta na
+// horizontal) e atravessam devagar, empurradas pelo vento. À noite só se vê nuvem perto da lua: ali ela
+// fica prateada, com as bordas finas mais acesas (por onde a luz passa); longe da lua ela some no escuro.
+// No inverno, em algumas noites de lua quase cheia, aparece o anel de gelo (cristais de gelo no ar).
+const pincelNuvens = telaNuvens.getContext('2d');
+let nuvemCorpo = null, nuvemBorda = null, nuvemX = 0;
+const nuvemTam = { L: 0, A: 0, R: 0 };
+const NUVEM_L = 640, NUVEM_A = 200;
+
+function fazerNuvens() {
+  const sem = semente(77);
+  const grades = [4, 8, 16, 32, 64].map(per => {
+    const alt = Math.ceil(per * NUVEM_A / NUVEM_L) + 2;
+    const g = new Float32Array(per * alt);
+    for (let i = 0; i < g.length; i++) g[i] = sem();
+    return { per, alt, g };
+  });
+  const corpo = new ImageData(NUVEM_L, NUVEM_A), borda = new ImageData(NUVEM_L, NUVEM_A);
+  for (let y = 0; y < NUVEM_A; y++) {
+    const faixa = Math.sin(Math.PI * y / NUVEM_A) ** 0.7;          // some em cima e embaixo
+    for (let x = 0; x < NUVEM_L; x++) {
+      let v = 0, amp = 0.5, soma = 0;
+      for (const { per, alt, g } of grades) {
+        const fx = (x / NUVEM_L) * per, fy = (y / NUVEM_L) * per;
+        const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+        const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+        const xa = x0 % per, xb = (x0 + 1) % per, ya = Math.min(alt - 1, y0), yb = Math.min(alt - 1, y0 + 1);
+        const a = g[ya * per + xa], b = g[ya * per + xb], c = g[yb * per + xa], d = g[yb * per + xb];
+        v += amp * ((a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy);
+        soma += amp; amp *= 0.5;
+      }
+      v /= soma;
+      // Céu quase sempre limpo: só os pedaços mais densos do ruído viram nuvem.
+      const dens = Math.min(1, Math.max(0, (v - 0.55) / 0.2)) * faixa;
+      const o = (y * NUVEM_L + x) * 4;
+      corpo.data[o] = 20; corpo.data[o + 1] = 21; corpo.data[o + 2] = 33;
+      corpo.data[o + 3] = 255 * Math.min(0.88, dens * 1.1);        // a mais grossa ainda deixa a lua aparecer um pouco
+      const fina = dens * (1 - dens) * 4;                          // borda: onde a nuvem é fina
+      borda.data[o] = borda.data[o + 1] = borda.data[o + 2] = 255;
+      borda.data[o + 3] = 255 * Math.min(1, fina * 0.9 + dens * 0.2);
+    }
+  }
+  const tela = img => { const t = document.createElement('canvas'); t.width = NUVEM_L; t.height = NUVEM_A; t.getContext('2d').putImageData(img, 0, 0); return t; };
+  nuvemCorpo = tela(corpo); nuvemBorda = tela(borda);
+}
+
+// Anel de gelo: só no inverno, com a lua quase cheia, e não em todas as noites.
+function temAnelDeGelo() {
+  if (!clima || clima.estacao !== 'Inverno' || clima.sangue || luzDaLua() < 0.8) return false;
+  return (Number(clima.dia) || 1) % 3 !== 1;
+}
+
+function medirNuvens() {
+  const r = telaLua.getBoundingClientRect();
+  if (!r.width) return;
+  const L = Math.round(r.width * 4.4), A = Math.round(r.width * 3);
+  Object.assign(telaNuvens.style, {
+    width: `${L}px`, height: `${A}px`,
+    left: `${Math.round(r.left + r.width / 2 - L / 2)}px`, top: `${Math.round(r.top + r.height / 2 - A / 2)}px`,
+  });
+  telaNuvens.width = L; telaNuvens.height = A;                 // nuvem é macia: não precisa de mais pixels
+  Object.assign(nuvemTam, { L, A, R: r.width * 0.2 });
+}
+
+function desenharNuvens(dt, t) {
+  const { L, A, R } = nuvemTam, g = pincelNuvens;
+  if (!L) return;
+  g.clearRect(0, 0, L, A);
+  if (!clima) return;
+  if (!nuvemCorpo) fazerNuvens();
+  const cx = L / 2, cy = A / 2;
+  const luz = corDaLuz().join(','), forca = 0.2 + 0.8 * luzDaLua();
+
+  // Andam com o vento (devagar: estão bem longe), dando a volta.
+  nuvemX = (nuvemX + (3 + vento(t) * 0.1) * dt) % NUVEM_L;
+  const esc = (A / NUVEM_A) * 1.2;
+  const w = NUVEM_L * esc, h = NUVEM_A * esc, y0 = cy - h / 2;
+  const x0 = -((nuvemX * esc) % w);
+  for (let x = x0; x < L; x += w) g.drawImage(nuvemCorpo, x, y0, w, h);
+  // A luz da lua por trás: clareia as nuvens perto dela...
+  g.globalCompositeOperation = 'source-atop';
+  const brilho = g.createRadialGradient(cx, cy, R * 0.4, cx, cy, R * 6);
+  brilho.addColorStop(0, `rgba(${luz},${0.7 * forca})`);
+  brilho.addColorStop(0.3, `rgba(${luz},${0.3 * forca})`);
+  brilho.addColorStop(1, `rgba(${luz},0)`);
+  g.fillStyle = brilho; g.fillRect(0, 0, L, A);
+  // ... e acende as bordas finas (o contorno prateado).
+  g.globalAlpha = 0.45 * forca;
+  for (let x = x0; x < L; x += w) g.drawImage(nuvemBorda, x, y0, w, h);
+  g.globalAlpha = 1;
+  // Longe da lua a nuvem some (e a tela não tem borda).
+  g.globalCompositeOperation = 'destination-in';
+  const perto = g.createRadialGradient(cx, cy, R * 1.5, cx, cy, Math.min(L, A) / 2);
+  perto.addColorStop(0, 'rgba(0,0,0,1)'); perto.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = perto; g.fillRect(0, 0, L, A);
+  g.globalCompositeOperation = 'source-over';
+
+  // Anel de gelo: fino, avermelhado por dentro e azulado por fora, bem fraco; fica atrás das nuvens.
+  if (temAnelDeGelo()) {
+    const raio = R * 5.2;
+    g.globalCompositeOperation = 'destination-over';
+    for (const [dr, cor, a] of [[-R * 0.16, '255,196,160', 0.06], [0, '232,234,246', 0.09], [R * 0.18, '186,202,255', 0.05]]) {
+      g.strokeStyle = `rgba(${cor},${a})`; g.lineWidth = R * 0.26;
+      g.beginPath(); g.arc(cx, cy, raio + dr, 0, 6.2832); g.stroke();
+    }
+    // O céu dentro do anel fica um pouco mais claro.
+    const dentro = g.createRadialGradient(cx, cy, R, cx, cy, raio);
+    dentro.addColorStop(0, 'rgba(220,226,245,0.05)'); dentro.addColorStop(1, 'rgba(220,226,245,0.015)');
+    g.fillStyle = dentro; g.beginPath(); g.arc(cx, cy, raio - R * 0.2, 0, 6.2832); g.fill();
+    g.globalCompositeOperation = 'source-over';
+  }
 }
 
 // ---------- O céu: estrelas ----------
@@ -480,7 +612,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=79`;
+  img.src = `${c.foto}?v=80`;
   return img;
 });
 
@@ -712,6 +844,8 @@ function medir() {
   while (poeira.length < quantos) poeira.push(grao());
   repovoar(false);
   desenharLua();
+  medirNuvens();
+  if (parado.matches) desenharNuvens(0, 0);
   desenharEstrelas();
   desenharFloresta();
   nevoaGL?.medir();
@@ -740,6 +874,7 @@ function quadro(agora) {
   nevoaGL?.desenhar(t);
   vigiarDesempenho(dt);
   andarProfundidade(dt);
+  desenharNuvens(dt, t);
   talvezCadente(t);
   desenharCadentes(dt);
 

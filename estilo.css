@@ -1664,6 +1664,8 @@ body.lua-sangue { --ceu-1: #0d0609; --ceu-2: #1b0a11; --ceu-3: #340f19; --ceu-4:
 .fundo-estrelas-b { animation: cintila 7s ease-in-out -3s infinite alternate-reverse; }
 @keyframes cintila { from { filter: brightness(.65); } to { filter: brightness(1.15); } }
 .fundo-sonho canvas.fundo-lua { z-index: 1; }
+/* v80: nuvens passando pela lua; a tela é posicionada pelo fundo.js em volta da lua */
+.fundo-sonho canvas.fundo-nuvens { inset: auto; z-index: 1; pointer-events: none; opacity: .92; }
 
 /* Névoa da placa de vídeo: esticada (é desenhada em resolução baixa), por cima do céu e atrás das árvores. */
 .fundo-sonho canvas.fundo-nevoa-gl { filter: blur(6px); opacity: .95; }
