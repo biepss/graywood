@@ -396,5 +396,5 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
     renderer.dispose();
   }
 
-  return { ativar, desativar };
+  return { ativar, desativar, desmontar };
 }

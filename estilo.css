@@ -580,6 +580,19 @@ button.som:hover, button.musica:hover { opacity: 1; }
   border-radius: var(--raio); border: 1px solid rgba(52, 48, 58, .6);
   background: radial-gradient(ellipse at 50% 45%, rgba(157, 134, 224, .12), rgba(20, 19, 23, 0) 65%);
 }
+/* Botão de dois modos (Claro / Órbitas), no canto de cima à direita da cena. */
+.nucleo-moldura { position: relative; }
+.nucleo-modos {
+  position: absolute; top: 12px; right: 14px; z-index: 2; display: flex; padding: 3px; gap: 2px;
+  background: rgba(20, 19, 23, .72); border: 1px solid var(--borda); border-radius: 999px;
+}
+.nucleo-modos button {
+  padding: 5px 14px; border: none; border-radius: 999px; background: transparent; color: var(--suave);
+  font: inherit; font-size: .8rem; cursor: pointer; transition: background .25s, color .25s;
+}
+.nucleo-modos button:hover { color: var(--texto, #ece5d8); }
+.nucleo-modos button[aria-pressed="true"] { background: rgba(201, 164, 106, .22); color: var(--ouro); box-shadow: inset 0 0 0 1px rgba(201, 164, 106, .45); }
+.nucleo-modos button:focus-visible { outline: 2px solid var(--ouro); outline-offset: 1px; }
 .nucleo-tela { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .nucleo-tela:active { cursor: grabbing; }
 .nucleo-aviso { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--suave); font-style: italic; animation: respirar-texto 2.4s ease-in-out infinite; }
@@ -607,6 +620,8 @@ button.som:hover, button.musica:hover { opacity: 1; }
 .nucleo-legenda li::before { content: ''; width: 16px; height: 2px; border-radius: 2px; background: var(--cor); box-shadow: 0 0 6px var(--cor); }
 @media (max-width: 700px) {
   .nucleo-palco.nucleo-3d { height: 62vh; margin-left: -8px; margin-right: -8px; }
+  .nucleo-modos { top: 8px; right: 0; }
+  .nucleo-modos button { padding: 4px 10px; font-size: .72rem; }
   .nucleo-legenda { left: 8px; top: 8px; padding: 6px 9px; font-size: .7rem; gap: 2px; }
   .nucleo-dica { font-size: .72rem; white-space: normal; width: max-content; max-width: 90%; text-align: center; }
 }

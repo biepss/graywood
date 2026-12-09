@@ -1,10 +1,10 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=66';
-import { montarCalendario, MESES } from './calendario.js?v=66';
-import { painelFichaJogo } from './fichajogo.js?v=66';
-import * as musica from './musica.js?v=66';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=67';
+import { montarCalendario, MESES } from './calendario.js?v=67';
+import { painelFichaJogo } from './fichajogo.js?v=67';
+import * as musica from './musica.js?v=67';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1223,21 +1223,31 @@ function painelNucleo(d) {
       })));
   }));
 
-  // O Núcleo em 3D (nucleo3d.js), montado na primeira vez que a aba abre.
+  // O Núcleo em 3D, montado na primeira vez que a aba abre. Dois modos, trocados pelo botão no canto:
+  // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
+  // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
+  const MODOS_NUCLEO = {
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=67' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=67' },
+  };
+  const CHAVE_MODO = 'graywood-nucleo-modo';
+  let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
   const palco = h('div', { class: 'nucleo-palco nucleo-3d' }, h('p', { class: 'nucleo-aviso' }, 'Abrindo o Núcleo…'));
-  const secao = painel('nucleo', 'Núcleo', 'A nova família de Vesper. Arraste para girar e clique num nome para abrir a ficha.', palco, lista);
-  let cena = null, pedido = false;
+  const botoesModo = Object.entries(MODOS_NUCLEO).map(([chave, m]) =>
+    h('button', { type: 'button', 'data-modo': chave, 'aria-pressed': String(chave === modo), onclick: () => trocarModo(chave) }, m.nome));
+  const seletor = h('div', { class: 'nucleo-modos', role: 'group', 'aria-label': 'Modo do Núcleo' }, botoesModo);
+  const moldura = h('div', { class: 'nucleo-moldura' }, palco, seletor);
+  const secao = painel('nucleo', 'Núcleo', 'A nova família de Vesper. Arraste para girar e clique num nome para abrir a ficha.', moldura, lista);
+  let cena = null, pedido = false, versao = 0;
   const usarDesenho = erro => {
     console.warn('Núcleo em 3D indisponível, voltando ao desenho:', erro);
+    seletor.remove();
     palco.className = 'nucleo-palco';
     palco.replaceChildren(desenho2d());
   };
-  secao.ativar = () => {
-    if (cena) { cena.ativar(); return; }
-    if (pedido) return;
-    pedido = true;
+  const dadosDoNucleo = () => {
     const prot = protagonista();
-    const dados = {
+    return {
       centro: { nome: prot?.nome.split(' ')[0] || 'Vesper', foto: prot ? fotosDe(prot)[0]?.url || null : null, href: '#visao' },
       // x e y: o lugar de cada um no desenho antigo (centro 978, 540), para o 3D manter o mesmo arranjo.
       membros: membros.map(n => ({ rotulo: n.rotulo, circulo: n.circulo, laco: n.laco || null, pessoaId: Number(n.pessoa.id),
@@ -1249,15 +1259,38 @@ function painelNucleo(d) {
         location.hash = alvo.href;
       },
     };
-    import('./nucleo3d.js?v=66')
-      .then(m => m.montar(palco, dados))
-      .then(c => { cena = c; if (!secao.hidden) cena.ativar(); })
-      .catch(usarDesenho);
+  };
+  function montarModo() {
+    const minha = ++versao;   // se trocar de modo no meio do carregamento, só vale o último pedido
+    import(MODOS_NUCLEO[modo].arquivo)
+      .then(m => minha === versao ? m.montar(palco, dadosDoNucleo()) : null)
+      .then(c => {
+        if (!c) return;
+        if (minha !== versao) { c.desmontar(); return; }
+        cena = c;
+        if (!secao.hidden) cena.ativar();
+      })
+      .catch(erro => { if (minha === versao) usarDesenho(erro); });
+  }
+  function trocarModo(novo) {
+    if (novo === modo) return;
+    modo = novo;
+    localStorage.setItem(CHAVE_MODO, modo);
+    for (const b of botoesModo) b.setAttribute('aria-pressed', String(b.dataset.modo === modo));
+    cena?.desmontar();
+    cena = null;
+    palco.replaceChildren(h('p', { class: 'nucleo-aviso' }, 'Abrindo o Núcleo…'));
+    montarModo();
+  }
+  secao.ativar = () => {
+    if (cena) { cena.ativar(); return; }
+    if (pedido) return;
+    pedido = true;
+    montarModo();
   };
   secao.desativar = () => cena?.desativar();
   return secao;
 }
-
 // ---------- Objetivos ----------
 
 // Cores dos objetivos. O significado do laranja e do roxo veio do usuário (Dúvidas, id 32);
