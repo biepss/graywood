@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=80';
-import { montarCalendario, MESES } from './calendario.js?v=80';
-import { painelFichaJogo } from './fichajogo.js?v=80';
-import * as musica from './musica.js?v=80';
-import { ICONES } from './icones.js?v=80';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=80';
-import { painelMapa } from './mapa.js?v=80';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=81';
+import { montarCalendario, MESES } from './calendario.js?v=81';
+import { painelFichaJogo } from './fichajogo.js?v=81';
+import * as musica from './musica.js?v=81';
+import { ICONES } from './icones.js?v=81';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=81';
+import { painelMapa } from './mapa.js?v=81';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -346,7 +346,8 @@ function itemEvento(e) {
             onclick: () => abrirEvento(li, !li.classList.contains('aberto')) },
             h('span', { class: 'evento-seta', 'aria-hidden': 'true' }), h('span', null, e.titulo), etiqueta)
         : [e.titulo, etiqueta]),
-      detalhe.length > 0 && h('div', { class: 'evento-detalhe', id: idDetalhe }, detalhe)));
+      // O miolo fica numa caixa própria: assim o detalhe abre e fecha deslizando (CSS).
+      detalhe.length > 0 && h('div', { class: 'evento-detalhe', id: idDetalhe }, h('div', { class: 'evento-detalhe-dentro' }, detalhe))));
   return li;
 }
 
@@ -355,7 +356,12 @@ function itemEvento(e) {
 function abrirTrecho(marco, abrir) {
   marco.classList.toggle('aberto', abrir);
   marco.querySelector('.trecho-abrir')?.setAttribute('aria-expanded', String(abrir));
-  for (let el = marco.nextElementSibling; el && !el.classList.contains('trecho-marco'); el = el.nextElementSibling) el.hidden = !abrir;
+  // Ao abrir, os eventos chegam um atrás do outro (--i dá o atraso de cada um).
+  let i = 0;
+  for (let el = marco.nextElementSibling; el && !el.classList.contains('trecho-marco'); el = el.nextElementSibling) {
+    el.hidden = !abrir;
+    if (abrir) el.style.setProperty('--i', Math.min(i++, 12));
+  }
 }
 
 // Botão "Abrir todos / Fechar todos" de uma lista de eventos (abre também os trechos).
@@ -1269,8 +1275,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=80' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=80' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=81' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=81' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1935,13 +1941,75 @@ function marcarSom(botao, ligado) {
 }
 
 // Troca de página com dissolução de sonho, nos navegadores que sabem fazer isso.
+// Mais duas coisas na troca:
+//   - direção: a aba à direita chega pela direita (e a da esquerda, pela esquerda); na lateral da ficha,
+//     a parte de baixo chega por baixo. O CSS lê a classe troca-<direção> no <html>;
+//   - a foto que voa: ao abrir alguém (em Pessoas ou nas Relações), a foto pequena cresce até o retrato
+//     da ficha; ao voltar para Pessoas, o retrato volta para o cartão (e a lista para nele).
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
+const VOO = 'retrato-voa';
+const DIRECOES = ['troca-direita', 'troca-esquerda', 'troca-desce', 'troca-sobe'];
+let rotaAnterior = location.hash;
+let cliqueVoo = null;            // a foto pequena do link de pessoa que acabou de ser clicado
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="#pessoa/"]');
+  cliqueVoo = a?.querySelector('.mini') || null;
+}, true);
+
+function abaDaRota(hash) {
+  const [aba] = decodeURIComponent(hash.replace(/^#/, '')).split('/');
+  if (aba === 'pessoa') return 'pessoas';
+  return abas.some(([id]) => id === aba) ? aba : 'visao';
+}
+function direcaoDaTroca(de, para) {
+  const ia = abas.findIndex(([id]) => id === abaDaRota(de)), ib = abas.findIndex(([id]) => id === abaDaRota(para));
+  if (ia !== ib) return ia < ib ? 'direita' : 'esquerda';
+  // Mesma aba: se as duas rotas estão na lateral da ficha aberta, sobe ou desce conforme a ordem dela.
+  const ordem = [...document.querySelectorAll('#painel-ficha:not([hidden]) .trilho a')].map(a => a.getAttribute('href'));
+  const lugar = hash => ordem.indexOf(hash || '#visao');
+  const a = lugar(de), b = lugar(para);
+  if (a < 0 || b < 0 || a === b) return null;
+  return a < b ? 'desce' : 'sobe';
+}
+const retratoDaFicha = () => document.querySelector('#painel-ficha:not([hidden]) .ficha-topo .retrato');
+const fotoNaLista = id => document.querySelector(`#painel-pessoas:not([hidden]) a[href="#pessoa/${id}"] .mini`);
+
 function trocarRota() {
-  if (document.startViewTransition && !poucoMovimento.matches && !document.hidden) {
-    document.startViewTransition(() => mostrarRota(true));
-  } else {
-    mostrarRota(true);
+  const de = rotaAnterior, para = location.hash;
+  rotaAnterior = para;
+  const clicada = cliqueVoo;
+  cliqueVoo = null;
+  if (!document.startViewTransition || poucoMovimento.matches || document.hidden) { mostrarRota(true); return; }
+
+  const idDe = /^#pessoa\/(\d+)/.exec(de)?.[1];
+  let antes = null, depois = null, voltarAoCartao = null;
+  if (clicada?.isConnected && /^#pessoa\/\d+/.test(para)) { antes = clicada; depois = retratoDaFicha; }
+  else if (idDe && abaDaRota(para) === 'pessoas' && !/^#pessoa\//.test(para)) {
+    antes = retratoDaFicha();
+    depois = () => fotoNaLista(idDe);
+    voltarAoCartao = idDe;
   }
+  const direcao = antes ? null : direcaoDaTroca(de, para);
+  const raiz = document.documentElement;
+  raiz.classList.remove(...DIRECOES);
+  if (direcao) raiz.classList.add(`troca-${direcao}`);
+
+  const nomeados = [];
+  const nomear = el => { if (el?.getClientRects().length) { el.style.viewTransitionName = VOO; nomeados.push(el); } };
+  nomear(antes);
+  const transicao = document.startViewTransition(() => {
+    for (const el of nomeados) el.style.viewTransitionName = '';
+    mostrarRota(true);
+    if (nomeados.length && depois) {
+      // De volta à lista: ela para no cartão de quem estava aberto, e a foto pousa nele.
+      if (voltarAoCartao) fotoNaLista(voltarAoCartao)?.closest('a')?.scrollIntoView({ block: 'center' });
+      nomear(depois());
+    }
+  });
+  transicao.finished.finally(() => {
+    raiz.classList.remove(...DIRECOES);
+    for (const el of nomeados) el.style.viewTransitionName = '';
+  });
 }
 
 function mostrarRota(rolar) {

@@ -181,7 +181,7 @@ details.bloco summary h3 { display: inline; }
 .evento-corpo h3 { margin: 0; font-size: 1.1rem; font-weight: normal; }
 .evento-corpo p { margin: 4px 0 0; }
 /* Evento fechado: só data e título. Aberto: texto e lugar. */
-.linha .evento { padding-bottom: 10px; }
+.linha .evento { padding-bottom: 10px; transition: padding-bottom .45s cubic-bezier(.2, .7, .2, 1); }
 .linha .evento.aberto { padding-bottom: 22px; }
 .evento-abrir {
   display: inline-flex; align-items: baseline; gap: 8px; text-align: left;
@@ -196,10 +196,19 @@ details.bloco summary h3 { display: inline; }
   color: var(--suave); transform: rotate(-45deg); transition: transform .15s ease;
 }
 .evento.aberto .evento-seta { transform: rotate(45deg); margin-bottom: .3em; }
-.evento-detalhe { display: none; padding-left: calc(.6em + 8px); }
-.evento.aberto .evento-detalhe { display: block; }
+/* O detalhe do evento abre deslizando (a altura vai de 0 ao tamanho do texto) e o texto se condensa. */
+.evento-detalhe {
+  display: grid; grid-template-rows: 0fr; padding-left: calc(.6em + 8px);
+  opacity: 0; visibility: hidden; filter: blur(3px);
+  transition: grid-template-rows .4s cubic-bezier(.4, 0, .2, 1), opacity .25s, filter .25s, visibility 0s .4s;
+}
+.evento.aberto .evento-detalhe {
+  grid-template-rows: 1fr; opacity: 1; visibility: visible; filter: none;
+  transition: grid-template-rows .5s cubic-bezier(.2, .7, .2, 1), opacity .45s .08s, filter .45s .08s, visibility 0s;
+}
+.evento-detalhe-dentro { min-height: 0; overflow: hidden; }
 .tempo-acoes { display: flex; justify-content: flex-end; margin: -10px 0 8px; }
-@media (prefers-reduced-motion: reduce) { .evento-seta { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .evento-seta, .evento-detalhe, .linha .evento { transition: none !important; } }
 .evento.hipotese .evento-corpo { color: var(--suave); }
 .lugar { font-size: .85rem; color: var(--suave); font-style: italic; }
 
@@ -1700,3 +1709,64 @@ html, body { overflow-x: clip; }
   opacity: 0; transition: opacity 2.5s ease;
 }
 .fundo-ceu-foto.pronta { opacity: calc(.22 + .5 * var(--estrelas, .8)); }
+
+/* ---------- v81: movimento ---------- */
+/* Eventos de um trecho da Linha do tempo chegam um atrás do outro quando o trecho abre. */
+.linha > .evento { animation: evento-chega .55s calc(var(--i, 0) * 45ms) cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes evento-chega { from { opacity: 0; transform: translateY(-6px); filter: blur(4px); } }
+
+/* Direção da troca: aba à direita chega pela direita; na lateral da ficha, a parte de baixo chega por baixo. */
+html.troca-direita::view-transition-new(painel) { animation-name: nevoa-entra-direita; }
+html.troca-esquerda::view-transition-new(painel) { animation-name: nevoa-entra-esquerda; }
+html.troca-direita::view-transition-old(painel) { animation-name: nevoa-sai-esquerda; }
+html.troca-esquerda::view-transition-old(painel) { animation-name: nevoa-sai-direita; }
+@keyframes nevoa-entra-direita {
+  from { opacity: 0; filter: blur(12px) brightness(1.3); transform: translateX(40px) scale(.99); }
+  50% { opacity: .85; filter: blur(3px) brightness(1.1); }
+}
+@keyframes nevoa-entra-esquerda {
+  from { opacity: 0; filter: blur(12px) brightness(1.3); transform: translateX(-40px) scale(.99); }
+  50% { opacity: .85; filter: blur(3px) brightness(1.1); }
+}
+@keyframes nevoa-sai-esquerda {
+  from { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  to { opacity: 0; filter: blur(14px); transform: translate(-28px, -12px) scale(1.015); -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+}
+@keyframes nevoa-sai-direita {
+  from { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  to { opacity: 0; filter: blur(14px); transform: translate(28px, -12px) scale(1.015); -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+}
+html.troca-desce::view-transition-new(ficha-corpo) { animation-name: sonho-entra-baixo; }
+html.troca-sobe::view-transition-new(ficha-corpo) { animation-name: sonho-entra-cima; }
+html.troca-desce::view-transition-old(ficha-corpo) { animation-name: sonho-sai-cima; }
+html.troca-sobe::view-transition-old(ficha-corpo) { animation-name: sonho-sai-baixo; }
+@keyframes sonho-entra-baixo { from { opacity: 0; filter: blur(10px); transform: translateY(34px) scale(.985); } }
+@keyframes sonho-entra-cima { from { opacity: 0; filter: blur(10px); transform: translateY(-34px) scale(.985); } }
+@keyframes sonho-sai-cima { to { opacity: 0; filter: blur(8px); transform: translateY(-24px) scale(1.01); } }
+@keyframes sonho-sai-baixo { to { opacity: 0; filter: blur(8px); transform: translateY(24px) scale(1.01); } }
+
+/* A foto que voa do cartão até o retrato da ficha (e volta). */
+::view-transition-group(retrato-voa) { animation-duration: .7s; animation-timing-function: cubic-bezier(.3, .7, .15, 1); }
+::view-transition-old(retrato-voa), ::view-transition-new(retrato-voa) {
+  height: 100%; object-fit: cover; animation-duration: .7s; animation-timing-function: cubic-bezier(.3, .7, .15, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Ao rolar, o texto da ficha e os lugares se condensam quando entram na tela (só onde o navegador sabe). */
+  @supports (animation-timeline: view()) {
+    .secao-ficha > :not(h2), .resumo > *, #painel-lugares .lugar {
+      animation: revela linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
+    }
+  }
+  /* Caixas que abrem ("Continuar lendo", textos do arquivo) deslizam em vez de pular. */
+  @supports selector(::details-content) {
+    details { interpolate-size: allow-keywords; }
+    details::details-content {
+      block-size: 0; overflow-y: clip; opacity: 0;
+      transition: block-size .45s cubic-bezier(.2, .7, .2, 1), opacity .35s, content-visibility .45s allow-discrete;
+    }
+    details[open]::details-content { block-size: auto; opacity: 1; }
+  }
+}
+@keyframes revela { from { opacity: 0; transform: translateY(22px); } }
+@media (prefers-reduced-motion: reduce) { .linha > .evento { animation: none; } }
