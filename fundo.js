@@ -27,7 +27,7 @@ ceuFoto.className = 'fundo-ceu-foto';
 {
   const img = new Image();
   img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
-  img.src = 'fundo/ceu-estrelas.webp?v=84';
+  img.src = 'fundo/ceu-estrelas.webp?v=85';
 }
 const telaLua = criarTela('fundo-lua');
 const telaNuvens = criarTela('fundo-nuvens');     // nuvens passando pela lua (e o anel de gelo)
@@ -163,7 +163,7 @@ let folhasFoto = null;           // [{ frente, verso }] em telinhas separadas
       return { frente: corta(0), verso: corta(1) };
     });
   };
-  img.src = 'fundo/folhas.webp?v=84';
+  img.src = 'fundo/folhas.webp?v=85';
 }
 
 const ESTACOES = {
@@ -369,7 +369,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=84';
+  img.src = 'lua.jpg?v=85';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -612,7 +612,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=84`;
+  img.src = `${c.foto}?v=85`;
   return img;
 });
 

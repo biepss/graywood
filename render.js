@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=84';
-import { montarCalendario, MESES } from './calendario.js?v=84';
-import { painelFichaJogo } from './fichajogo.js?v=84';
-import * as musica from './musica.js?v=84';
-import { ICONES } from './icones.js?v=84';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=84';
-import { painelMapa } from './mapa.js?v=84';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=85';
+import { montarCalendario, MESES } from './calendario.js?v=85';
+import { painelFichaJogo } from './fichajogo.js?v=85';
+import * as musica from './musica.js?v=85';
+import { ICONES } from './icones.js?v=85';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=85';
+import { painelMapa } from './mapa.js?v=85';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -21,6 +21,7 @@ const CATEGORIAS = {
   respostas: 'Respostas às dúvidas',
   sessoes: 'Sessões',
   ficha: 'Ficha de jogo',
+  mundo: 'Mundo e mapa',
 };
 
 // Seções da ficha, na ordem em que aparecem. A primeira coluna é o nome da seção no banco.
@@ -1273,8 +1274,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=84' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=84' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=85' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=85' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';

@@ -1,4 +1,4 @@
-// Aba Mapa: o mapa de Wynna com as zonas desenhadas por cima.
+// Aba Mapa: o mapa de Malkaria (Continente 1) com as zonas desenhadas por cima.
 //
 // A imagem (já sem os tracejados) e as formas das zonas ficam num arquivo cifrado no site
 // (mapas/wynna.bin). A chave fica na tabela "mapas", que só o dono lê: sem login, o arquivo
@@ -11,6 +11,7 @@
 const VERSAO_ARQUIVO = 1; // aumente quando o arquivo .bin for refeito
 
 export const TIPOS = {
+  defesa: { nome: 'Defesa', cor: '#a9bdd6' },
   nobreza: { nome: 'Nobreza', cor: '#e8bb5e' },
   cidade: { nome: 'Cidades', cor: '#8aa9ff' },
   comercio: { nome: 'Comércio e trabalho', cor: '#4fd6b8' },
@@ -20,6 +21,8 @@ export const TIPOS = {
   outro: { nome: 'Outros', cor: '#eadcbc' },
 };
 const tipoDe = z => TIPOS[z.tipo] ? z.tipo : 'outro';
+// A zona 18 (Wynna) tem o nome escrito grande no meio do mapa, no lugar do rótulo pequeno.
+const ZONA_DO_TITULO = '18';
 export const nomeDaZona = z => z.nome || 'Sem nome no mapa';
 
 const deBase64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
@@ -65,14 +68,14 @@ export function painelMapa(d, { h, s, painel, api }) {
     h('div', { class: 'mapa-legenda-camadas', role: 'group', 'aria-label': 'O que aparece no mapa' },
       chip('Nomes', null, true, () => { camadas.nomes = !camadas.nomes; pintar(); return camadas.nomes; }, 'Mostrar os nomes das zonas'),
       chip('Caminhos', null, true, () => { camadas.caminhos = !camadas.caminhos; pintar(); return camadas.caminhos; }, 'As duas linhas brancas pontilhadas'),
-      chip('Fronteira', null, true, () => { camadas.fronteira = !camadas.fronteira; pintar(); return camadas.fronteira; }, 'A linha rosa entre Wynna e Bielefelt')));
+      chip('Fronteira', null, true, () => { camadas.fronteira = !camadas.fronteira; pintar(); return camadas.fronteira; }, 'A linha rosa entre Wynna e Bielefeld')));
 
   const secao = painel('mapa', mapa?.nome ? `Mapa · ${mapa.nome}` : 'Mapa',
     'Toque ou passe o mouse numa zona para ver o que se sabe dela. Arraste para andar, use a roda ou dois dedos para aproximar.',
     legenda, h('div', { class: 'mapa-area' }, palco, ficha), status, lista);
 
   let pronto = null;
-  let svg, vb, W, H, selecionada = null, sobre = null, dica;
+  let svg, vb, W, H, selecionada = null, sobre = null, dica, titulo;
   const caminhos = new Map(), nomes = new Map(), caixas = new Map();
 
   secao.carregar = () => {
@@ -117,14 +120,15 @@ export function painelMapa(d, { h, s, painel, api }) {
       grupoZonas.append(p);
       const [x, y] = forma.rotulo;
       const t = s('text', { x, y, class: `tipo-${tipoDe(z)}`, style: `--cor:${TIPOS[tipoDe(z)].cor}` }, nomeDaZona(z));
+      if (numero === ZONA_DO_TITULO && geo.wynna) continue; // o nome dela é o título grande
       nomes.set(numero, t);
       grupoNomes.append(t);
     }
     const linhas = s('g', { class: 'mapa-linhas', 'aria-hidden': 'true' },
       ['oeste', 'leste'].filter(k => geo.linhas[k]).map(k => s('path', { d: geo.linhas[k], class: 'mapa-caminho' })),
       geo.linhas.fronteira && s('path', { d: geo.linhas.fronteira, class: 'mapa-fronteira' }));
-    const titulo = geo.wynna && s('text', { x: geo.wynna[0], y: geo.wynna[1], class: 'mapa-titulo' }, mapa.nome || '');
-    svg = s('svg', { class: 'mapa-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Mapa de ${mapa.nome || 'Wynna'} com ${zonas.length} zonas` },
+    titulo = geo.wynna && s('text', { x: geo.wynna[0], y: geo.wynna[1], class: 'mapa-titulo' }, porNumero.get(ZONA_DO_TITULO)?.nome || '');
+    svg = s('svg', { class: 'mapa-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Mapa de ${mapa.nome || 'Malkaria'} com ${zonas.length} zonas` },
       defs, s('image', { href: imagem, x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'none' }),
       grupoZonas, linhas, titulo, grupoNomes);
     dica = h('div', { class: 'mapa-dica', hidden: true });
@@ -323,6 +327,7 @@ export function painelMapa(d, { h, s, painel, api }) {
       el.style.setProperty('--cor', cor);
     }
     if (t) t.textContent = nomeDaZona(z);
+    if (titulo && z.numero === ZONA_DO_TITULO) titulo.textContent = z.nome || '';
     montarLista();
     pintar();
     atualizarEscala();
