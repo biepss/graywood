@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=83';
-import { montarCalendario, MESES } from './calendario.js?v=83';
-import { painelFichaJogo } from './fichajogo.js?v=83';
-import * as musica from './musica.js?v=83';
-import { ICONES } from './icones.js?v=83';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=83';
-import { painelMapa } from './mapa.js?v=83';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=84';
+import { montarCalendario, MESES } from './calendario.js?v=84';
+import { painelFichaJogo } from './fichajogo.js?v=84';
+import * as musica from './musica.js?v=84';
+import { ICONES } from './icones.js?v=84';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=84';
+import { painelMapa } from './mapa.js?v=84';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -665,13 +665,11 @@ function paginaPessoa(p, sub, base) {
     corpo = [resumo, vitrine, h('p', { class: 'intro' }, 'Escolha uma parte da ficha, aqui ou na lateral.'), cartoes];
   }
 
-  // A foto de perfil, grande e desfocada, vira o pano de fundo do topo; a cor dela tinge a ficha
-  // (brilho do retrato, chips, orbe). Sem foto, fica o dourado de sempre.
+  // A cor da foto de perfil tinge a ficha (brilho do retrato, chips, orbe). Sem foto, fica o dourado de sempre.
+  // (A foto grande e desfocada atrás do topo saiu, a pedido do usuário.)
   const capa = fotosDe(p)[0];
-  const fundo = capa && h('div', { class: 'ficha-fundo', 'aria-hidden': 'true' },
-    h('img', { src: capa.url, alt: '', decoding: 'async', onload: e => e.currentTarget.classList.add('pronta') }));
   const layout = h('div', { class: `ficha-layout${capa ? ' com-fundo' : ''}` },
-    h('div', { class: 'ficha-cabeca' }, fundo, voltar, topo),
+    h('div', { class: 'ficha-cabeca' }, voltar, topo),
     trilho(secoes, atual, base),
     h('div', { class: 'ficha-corpo' }, corpo));
   // A cor da foto também tinge a névoa do fundo (fundo.js, evento "cor-fundo") enquanto a ficha está aberta.
@@ -1275,8 +1273,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=83' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=83' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=84' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=84' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
