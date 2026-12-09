@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=73';
-import { montarCalendario, MESES } from './calendario.js?v=73';
-import { painelFichaJogo } from './fichajogo.js?v=73';
-import * as musica from './musica.js?v=73';
-import { ICONES } from './icones.js?v=73';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=73';
-import { painelMapa } from './mapa.js?v=73';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=74';
+import { montarCalendario, MESES } from './calendario.js?v=74';
+import { painelFichaJogo } from './fichajogo.js?v=74';
+import * as musica from './musica.js?v=74';
+import { ICONES } from './icones.js?v=74';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=74';
+import { painelMapa } from './mapa.js?v=74';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1264,8 +1264,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=73' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=73' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=74' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=74' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1882,14 +1882,10 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
       aoMudarVinculos: fn => { estado.aoMudarVinculos = fn; },
     })
     : painelMecanica(d);
-  // Crédito pedido pela licença dos ícones, e o da textura da lua do fundo.
-  const rodape = h('footer', { class: 'rodape' },
-    'Ícones de ', h('a', { href: 'https://game-icons.net', target: '_blank', rel: 'noopener' }, 'game-icons.net'),
-    ' (Lorc, Delapouite e colaboradores, ', h('a', { href: 'https://creativecommons.org/licenses/by/3.0/', target: '_blank', rel: 'noopener' }, 'CC BY 3.0'),
-    ') · Lua: NASA, Lunar Reconnaissance Orbiter');
+  // Créditos (ícones de game-icons.net, CC BY 3.0; lua da NASA) ficam em icones.js e fundo.js, não na tela: pedido do usuário.
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
     nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
-    painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d), rodape));
+    painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {
     window.addEventListener('hashchange', trocarRota);
