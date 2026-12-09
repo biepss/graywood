@@ -1,10 +1,10 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=67';
-import { montarCalendario, MESES } from './calendario.js?v=67';
-import { painelFichaJogo } from './fichajogo.js?v=67';
-import * as musica from './musica.js?v=67';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=68';
+import { montarCalendario, MESES } from './calendario.js?v=68';
+import { painelFichaJogo } from './fichajogo.js?v=68';
+import * as musica from './musica.js?v=68';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -611,7 +611,7 @@ function paginaPessoa(p, sub, base) {
   const atual = secoes.find(s => s.chave === sub);
 
   const nivel = nivelNoNucleo(p);
-  const chips = [nivel && `Núcleo · ${NOMES_CIRCULO[nivel].toLowerCase()}`, p.situacao, ...linhas.map(l => l.destaque)].filter(Boolean);
+  const chips = [nivel && `Núcleo · ${NOMES_CIRCULO[nivel].toLowerCase()}`, situacaoVisivel(p.situacao), ...linhas.map(l => l.destaque)].filter(Boolean);
   const topo = h('header', { class: 'ficha-topo' },
     retrato(p, 'retrato', `${base}/fotos`),
     h('div', { class: 'ficha-titulo' },
@@ -704,7 +704,7 @@ function painelPessoas() {
     retrato(p, 'mini'),
     h('div', null,
       h('strong', null, p.nome),
-      p.situacao && h('span', { class: `situacao ${p.situacao.toLowerCase()}` }, p.situacao),
+      situacaoVisivel(p.situacao) && h('span', { class: `situacao ${/^mort[oa]\b/i.test(p.situacao) ? 'morto' : ''}` }, situacaoVisivel(p.situacao)),
       p.papel && h('span', { class: 'papel' }, p.papel)))));
   for (const [grupo, pessoas] of ordenados) {
     grupos.push(h('h3', { class: 'grupo' }, grupo));
@@ -1129,6 +1129,13 @@ const ANEIS_NUCLEO = [
 ];
 // Cada círculo é um nível: o primeiro no centro, o terceiro mais para fora.
 const NOMES_CIRCULO = { 1: 'Primeiro nível', 2: 'Segundo nível', 3: 'Terceiro nível' };
+
+// Ao lado do nome, "Vivo"/"Viva" não aparece (é o normal); só quem morreu ou outra situação.
+// Se depois do "Vivo;" vier mais alguma coisa, mostra só essa parte. (O banco guarda tudo como está.)
+function situacaoVisivel(situacao) {
+  const resto = String(situacao || '').replace(/^\s*viv[oa]\b[\s;,.:-]*/i, '').trim();
+  return resto ? resto[0].toUpperCase() + resto.slice(1) : null;
+}
 // O nível de uma pessoa no Núcleo (o mais de dentro, se ela aparecer mais de uma vez no desenho).
 const nivelNoNucleo = p => {
   const niveis = estado.d.nucleo.filter(n => Number(n.pessoa_id) === p.id).map(n => n.circulo);
@@ -1227,8 +1234,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=67' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=67' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=68' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=68' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
