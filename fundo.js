@@ -27,7 +27,7 @@ ceuFoto.className = 'fundo-ceu-foto';
 {
   const img = new Image();
   img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
-  img.src = 'fundo/ceu-estrelas.webp?v=78';
+  img.src = 'fundo/ceu-estrelas.webp?v=79';
 }
 const telaLua = criarTela('fundo-lua');
 const telaNevoa = criarTela('fundo-nevoa-gl');
@@ -162,7 +162,7 @@ let folhasFoto = null;           // [{ frente, verso }] em telinhas separadas
       return { frente: corta(0), verso: corta(1) };
     });
   };
-  img.src = 'fundo/folhas.webp?v=78';
+  img.src = 'fundo/folhas.webp?v=79';
 }
 
 const ESTACOES = {
@@ -367,7 +367,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=78';
+  img.src = 'lua.jpg?v=79';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -468,9 +468,9 @@ function desenharEstrelas() {
 //   Longe: morros com pinheiros na névoa.  Meio: pinheiros em camadas de névoa.  Perto: silhuetas nítidas.
 // As fotos cobrem a largura sem repetir; a de longe e a do meio cortam o alto (só névoa), a de perto corta o chão.
 const CAMADAS = [
-  { foto: 'fundo/arvores-longe.webp', arvore: [44, 40, 64], nevoa: 0.62, nevoaMax: 0.55, amin: 0.34, amax: 0.46, corta: 'alto', mouse: 8, rola: 0.010, max: 16 },
-  { foto: 'fundo/arvores-meio.webp', arvore: [19, 18, 30], nevoa: 0.52, nevoaMax: 0.62, amin: 0.40, amax: 0.52, corta: 'alto', mouse: 18, rola: 0.026, max: 38 },
-  { foto: 'fundo/arvores-perto.webp', arvore: [7, 7, 10], nevoa: 0, nevoaMax: 0, amin: 0.30, amax: 0.44, corta: 'chao', mouse: 32, rola: 0.05, max: 72 },
+  { foto: 'fundo/arvores-longe.webp', arvore: [44, 40, 64], nevoa: 0.62, nevoaMax: 0.55, amin: 0.34, amax: 0.46, amaxLargo: 0.60, corta: 'alto', mouse: 8, rola: 0.006, max: 10 },
+  { foto: 'fundo/arvores-meio.webp', arvore: [19, 18, 30], nevoa: 0.52, nevoaMax: 0.62, amin: 0.40, amax: 0.52, amaxLargo: 0.66, corta: 'alto', mouse: 18, rola: 0.014, max: 22 },
+  { foto: 'fundo/arvores-perto.webp', arvore: [7, 7, 10], nevoa: 0, nevoaMax: 0, amin: 0.30, amax: 0.44, amaxLargo: 0.55, corta: 'chao', mouse: 32, rola: 0.025, max: 36 },
 ];
 const SOBRA = 48;           // pixels a mais de cada lado, para o deslocamento com o mouse
 const tinta = document.createElement('canvas');      // tela de rascunho para pintar a máscara
@@ -480,7 +480,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=78`;
+  img.src = `${c.foto}?v=79`;
   return img;
 });
 
@@ -493,7 +493,9 @@ function desenharFloresta() {
     const L = largura + SOBRA * 2;
     const k = Math.max(L / img.naturalWidth, (altura * c.amin) / img.naturalHeight);
     const w = img.naturalWidth * k, h = img.naturalHeight * k;
-    const A = Math.round(Math.min(h, altura * c.amax));
+    // Em tela larga (computador) a foto é esticada pela largura e cortada; ali as camadas sobem mais,
+    // senão a da frente tampa a do meio e quase não se vê floresta.
+    const A = Math.round(Math.min(h, altura * (largura / altura > 1.2 ? c.amaxLargo : c.amax)));
     t.style.width = `${L}px`; t.style.height = `${A}px`; t.style.left = `${-SOBRA}px`;
     t.width = Math.round(L * escala); t.height = Math.round(A * escala);
     const g = t.getContext('2d');
