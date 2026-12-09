@@ -1,10 +1,10 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=64';
-import { montarCalendario, MESES } from './calendario.js?v=64';
-import { painelFichaJogo } from './fichajogo.js?v=64';
-import * as musica from './musica.js?v=64';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=65';
+import { montarCalendario, MESES } from './calendario.js?v=65';
+import { painelFichaJogo } from './fichajogo.js?v=65';
+import * as musica from './musica.js?v=65';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1191,7 +1191,8 @@ function painelNucleo(d) {
       grupo.map(n => nome(n, membros.indexOf(n))));
   });
 
-  const desenho = s('svg', { class: 'nucleo-svg', viewBox: '140 10 1640 1060', role: 'group', 'aria-label': 'O Núcleo, em três níveis' },
+  // O desenho plano (o original) fica de reserva: aparece se o 3D não puder abrir.
+  const desenho2d = () => s('svg', { class: 'nucleo-svg', viewBox: '140 10 1640 1060', role: 'group', 'aria-label': 'O Núcleo, em três níveis' },
     s('defs', null,
       s('linearGradient', { id: 'nucleo-fio', x1: '0', y1: '0', x2: '1', y2: '1' },
         s('stop', { offset: '0', 'stop-color': '#c9a46a' }),
@@ -1222,8 +1223,37 @@ function painelNucleo(d) {
       })));
   }));
 
-  return painel('nucleo', 'Núcleo', 'A nova família de Vesper. Clique num nome para abrir a ficha.',
-    h('div', { class: 'nucleo-palco' }, desenho), lista);
+  // O Núcleo em 3D (nucleo3d.js), montado na primeira vez que a aba abre.
+  const palco = h('div', { class: 'nucleo-palco nucleo-3d' }, h('p', { class: 'nucleo-aviso' }, 'Abrindo o Núcleo…'));
+  const secao = painel('nucleo', 'Núcleo', 'A nova família de Vesper. Arraste para girar e clique num nome para abrir a ficha.', palco, lista);
+  let cena = null, pedido = false;
+  const usarDesenho = erro => {
+    console.warn('Núcleo em 3D indisponível, voltando ao desenho:', erro);
+    palco.className = 'nucleo-palco';
+    palco.replaceChildren(desenho2d());
+  };
+  secao.ativar = () => {
+    if (cena) { cena.ativar(); return; }
+    if (pedido) return;
+    pedido = true;
+    const prot = protagonista();
+    const dados = {
+      centro: { nome: prot?.nome.split(' ')[0] || 'Vesper', foto: prot ? fotosDe(prot)[0]?.url || null : null, href: '#visao' },
+      membros: membros.map(n => ({ rotulo: n.rotulo, circulo: n.circulo, laco: n.laco || null, pessoaId: Number(n.pessoa.id),
+        foto: fotoDoMembro(n), href: `#pessoa/${Number(n.pessoa.id)}` })),
+      aoAbrir: (alvo, x, y) => {
+        tocarSonho(alvo.circulo);
+        window.dispatchEvent(new CustomEvent('sonho', { detail: { x, y } }));
+        location.hash = alvo.href;
+      },
+    };
+    import('./nucleo3d.js?v=65')
+      .then(m => m.montar(palco, dados))
+      .then(c => { cena = c; if (!secao.hidden) cena.ativar(); })
+      .catch(usarDesenho);
+  };
+  secao.desativar = () => cena?.desativar();
+  return secao;
 }
 
 // ---------- Objetivos ----------
@@ -1825,6 +1855,9 @@ function mostrarRota(rolar) {
   }
 
   for (const p of document.querySelectorAll('.painel')) p.hidden = p.id !== `painel-${painelAtivo}`;
+  // O Núcleo em 3D só anima com a aba aberta (fechada, não gasta bateria).
+  const nucleo3d = document.getElementById('painel-nucleo');
+  if (painelAtivo === 'nucleo') nucleo3d?.ativar?.(); else nucleo3d?.desativar?.();
   for (const a of document.querySelectorAll('.abas a')) {
     if (a.dataset.aba === abaMarcada) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
