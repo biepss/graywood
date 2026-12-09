@@ -602,7 +602,23 @@ button.som:hover, button.musica:hover { opacity: 1; }
 .nome-nucleo.circulo-1 text { font-size: 40px; }
 .nome-nucleo.circulo-3 text { fill: #cfc7d8; }
 .nome-nucleo:hover text, .nome-nucleo:focus-visible text { fill: var(--ouro); filter: url(#nucleo-brilho); }
-.nucleo-svg:has(.nome-nucleo:hover) .nome-nucleo:not(:hover) text { opacity: .45; }
+.nucleo-svg:has(.nome-nucleo:hover) .nome-nucleo:not(:hover) text,
+.nucleo-svg:has(.nome-nucleo:hover) .nome-nucleo:not(:hover) .nucleo-foto { opacity: .45; }
+/* Foto de perfil em cima de cada nome. */
+.nucleo-foto { transition: opacity .5s; }
+.nucleo-foto-fundo { fill: #1d1b22; }
+.nucleo-foto-aro { fill: none; stroke: rgba(201, 164, 106, .55); stroke-width: 2.5; transition: stroke .5s, stroke-width .5s; }
+.nome-nucleo.circulo-1 .nucleo-foto-aro { stroke: rgba(201, 164, 106, .8); }
+.nome-nucleo:hover .nucleo-foto-aro, .nome-nucleo:focus-visible .nucleo-foto-aro { stroke: var(--ouro); stroke-width: 4; filter: url(#nucleo-brilho); }
+.nucleo-svg .nome-nucleo text.nucleo-iniciais { font-size: 24px; fill: var(--ouro); stroke: none; letter-spacing: .02em; }
+/* Na lista abaixo do desenho, uma fotinho antes de cada nome. */
+.chip-com-foto { display: inline-flex; align-items: center; gap: 7px; }
+.chips li:has(.chip-com-foto) { padding-left: 4px; }
+.chip-foto {
+  width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: top; flex: none;
+  border: 1px solid rgba(201, 164, 106, .45);
+}
+.chip-foto.vazio { display: inline-flex; align-items: center; justify-content: center; font-size: .62rem; color: var(--ouro); background: #1d1b22; }
 @keyframes flutuar {
   0%, 100% { transform: translate(0, 0); }
   25% { transform: translate(var(--fx), calc(var(--fy) * -1)); }
@@ -615,6 +631,10 @@ button.som:hover, button.musica:hover { opacity: 1; }
 @media (max-width: 700px) {
   .nome-nucleo text { font-size: 50px; stroke-width: 9px; }
   .nome-nucleo.circulo-1 text { font-size: 54px; }
+  /* Em tela estreita o desenho fica pequeno: as fotos nele virariam pontinhos e encostariam nos
+     nomes, que crescem. Ali as fotos ficam só na lista logo abaixo, maiores. */
+  .nucleo-foto { display: none; }
+  .nucleo-lista .chip-foto { width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nucleo-svg *, .nucleo-svg .anel, .nome-nucleo text { animation: none !important; }

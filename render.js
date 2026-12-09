@@ -1,10 +1,10 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=63';
-import { montarCalendario, MESES } from './calendario.js?v=63';
-import { painelFichaJogo } from './fichajogo.js?v=63';
-import * as musica from './musica.js?v=63';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=64';
+import { montarCalendario, MESES } from './calendario.js?v=64';
+import { painelFichaJogo } from './fichajogo.js?v=64';
+import * as musica from './musica.js?v=64';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1135,6 +1135,16 @@ const nivelNoNucleo = p => {
   return niveis.length ? Math.min(...niveis) : null;
 };
 
+// Foto no Núcleo: círculo de raio 30 com o centro 58 acima do nome (medidas do desenho, 1920 x 1080).
+const FOTO_NUCLEO = { raio: 30, acima: 58 };
+// Para quem tem vários nomes (Penélope / Calypso / Kali), vale a primeira foto marcada com aquele nome;
+// se não houver, a foto de perfil da ficha.
+function fotoDoMembro(n) {
+  const todas = fotosDe(n.pessoa);
+  const daParte = partesDe(n.pessoa).length ? todas.find(f => f.quem === chaveDe(n.rotulo)) : null;
+  return (daParte || todas[0])?.url || null;
+}
+
 // Número pseudoaleatório fixo por índice, para cada nome ter um ritmo próprio sem mudar a cada visita.
 const acaso = i => { const x = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return x - Math.floor(x); };
 
@@ -1144,6 +1154,20 @@ function painelNucleo(d) {
     .filter(n => n.pessoa);
   if (!membros.length) return painel('nucleo', 'Núcleo', 'O Núcleo ainda está vazio.');
 
+  // A foto de perfil fica em cima do nome, num círculo; sem foto, as iniciais.
+  const foto = (n, i) => {
+    const cx = n.x, cy = n.y - FOTO_NUCLEO.acima, r = FOTO_NUCLEO.raio;
+    const url = fotoDoMembro(n);
+    return s('g', { class: 'nucleo-foto' },
+      s('circle', { class: 'nucleo-foto-fundo', cx, cy, r }),
+      url
+        ? [s('clipPath', { id: `nucleo-recorte-${i}` }, s('circle', { cx, cy, r })),
+          s('image', { href: url, x: cx - r, y: cy - r, width: r * 2, height: r * 2,
+            preserveAspectRatio: 'xMidYMin slice', 'clip-path': `url(#nucleo-recorte-${i})` })]
+        : s('text', { class: 'nucleo-iniciais', x: cx, y: cy, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, iniciais(n.rotulo)),
+      s('circle', { class: 'nucleo-foto-aro', cx, cy, r }));
+  };
+
   const nome = (n, i) => {
     const estilo = `--fx:${(6 + acaso(i) * 10).toFixed(1)}px;--fy:${(8 + acaso(i + 40) * 12).toFixed(1)}px;` +
       `--d:${(7 + acaso(i + 80) * 6).toFixed(1)}s;--a:-${(acaso(i + 120) * 9).toFixed(1)}s;--i:${i}`;
@@ -1151,16 +1175,19 @@ function painelNucleo(d) {
       'aria-label': `${n.rotulo}, ${NOMES_CIRCULO[n.circulo].toLowerCase()}`,
       onclick: e => entrarNoSonho(e, n.circulo) },
       s('g', { class: 'flutua', style: estilo },
+        foto(n, i),
         s('text', { x: n.x, y: n.y, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, n.rotulo)));
   };
 
-  // Ovais pequenos que juntam pessoas (no desenho: Evelyn e Nerval). Eles flutuam junto com os nomes.
+  // Ovais pequenos que juntam pessoas (no desenho: Evelyn e Nerval). Eles flutuam junto com os nomes
+  // e vão do alto da foto de cima até o nome de baixo.
   const lacos = [...agrupar(membros.filter(n => n.laco), 'laco')].map(([, grupo]) => {
     const xs = grupo.map(n => n.x), ys = grupo.map(n => n.y);
     const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
-    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const topo = Math.min(...ys) - FOTO_NUCLEO.acima - FOTO_NUCLEO.raio - 16;
+    const base = Math.max(...ys) + 36;
     return s('g', { class: 'laco' },
-      s('ellipse', { class: 'laco-oval', cx, cy, rx: 88, ry: (Math.max(...ys) - Math.min(...ys)) / 2 + 44 }),
+      s('ellipse', { class: 'laco-oval', cx, cy: (topo + base) / 2, rx: 96, ry: (base - topo) / 2 }),
       grupo.map(n => nome(n, membros.indexOf(n))));
   });
 
@@ -1187,7 +1214,12 @@ function painelNucleo(d) {
     const deste = membros.filter(n => n.circulo === c);
     return deste.length > 0 && h('div', null,
       h('h3', { class: 'grupo' }, NOMES_CIRCULO[c]),
-      h('ul', { class: 'chips' }, deste.map(n => h('li', null, h('a', { href: `#pessoa/${Number(n.pessoa.id)}` }, n.rotulo)))));
+      h('ul', { class: 'chips' }, deste.map(n => {
+        const url = fotoDoMembro(n);
+        return h('li', null, h('a', { href: `#pessoa/${Number(n.pessoa.id)}`, class: 'chip-com-foto' },
+          url ? h('img', { class: 'chip-foto', src: url, alt: '', loading: 'lazy' }) : h('span', { class: 'chip-foto vazio', 'aria-hidden': 'true' }, iniciais(n.rotulo)),
+          n.rotulo));
+      })));
   }));
 
   return painel('nucleo', 'Núcleo', 'A nova família de Vesper. Clique num nome para abrir a ficha.',
