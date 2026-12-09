@@ -5,11 +5,12 @@
 
 const BASE = 'https://cdn.jsdelivr.net/npm/three@0.170.0';
 
-// Cada nível: raio da órbita, cor, inclinação (em radianos) e velocidade do giro.
+// Cada nível: raio da órbita, cor e tamanho do cartão (quanto mais perto do centro, maior).
+// As três órbitas ficam no mesmo plano, como anéis um dentro do outro, para não se cruzarem.
 const ANEIS = {
-  1: { raio: 3.7, cor: 0xc9a46a, incl: [0.20, 0, 0.12], vel: 0.05, tam: 1.75 },
-  2: { raio: 6.0, cor: 0x9d86e0, incl: [-0.14, 0, -0.24], vel: -0.032, tam: 1.6 },
-  3: { raio: 8.3, cor: 0xcfc7d8, incl: [0.10, 0, 0.32], vel: 0.022, tam: 1.5 },
+  1: { raio: 3.6, cor: 0xc9a46a, tam: 1.6 },
+  2: { raio: 6.4, cor: 0x9d86e0, tam: 1.35 },
+  3: { raio: 9.1, cor: 0xcfc7d8, tam: 1.2 },
 };
 const NOMES_NIVEL = { 1: 'Primeiro nível', 2: 'Segundo nível', 3: 'Terceiro nível' };
 const FONTE = 'Georgia, "Times New Roman", serif';
@@ -34,7 +35,16 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
   const dica = Object.assign(document.createElement('p'), { className: 'nucleo-dica', textContent: 'Arraste para girar · role ou use dois dedos para aproximar · toque num nome para abrir' });
   const etiqueta = Object.assign(document.createElement('div'), { className: 'nucleo-etiqueta' });
   etiqueta.hidden = true;
-  caixa.replaceChildren(tela, etiqueta, dica);
+  // Legenda fixa no canto: que cor é cada nível.
+  const legenda = Object.assign(document.createElement('ul'), { className: 'nucleo-legenda' });
+  legenda.setAttribute('aria-hidden', 'true');
+  for (const [nivel, a] of Object.entries(ANEIS)) {
+    const item = document.createElement('li');
+    item.style.setProperty('--cor', '#' + a.cor.toString(16).padStart(6, '0'));
+    item.textContent = NOMES_NIVEL[nivel];
+    legenda.append(item);
+  }
+  caixa.replaceChildren(tela, legenda, etiqueta, dica);
 
   const cena = new THREE.Scene();
   cena.fog = new THREE.FogExp2(0x141317, 0.018);
@@ -43,7 +53,7 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
   const controles = new OrbitControls(camera, tela);
   Object.assign(controles, {
     enableDamping: true, dampingFactor: 0.06, enablePan: false, rotateSpeed: 0.6, zoomSpeed: 0.8,
-    minDistance: 6, maxDistance: 34, minPolarAngle: 0.2, maxPolarAngle: Math.PI * 0.78,
+    minDistance: 6, maxDistance: 42, minPolarAngle: 0.15, maxPolarAngle: Math.PI * 0.42,   // não deixa olhar de lado, onde os anéis se embolam
     autoRotate: !calmo, autoRotateSpeed: 0.35,
   });
 
@@ -106,7 +116,7 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
   }
 
   // ---------- Estrelas ao fundo ----------
-  const nEstrelas = 1400;
+  const nEstrelas = 700;
   const posEstrelas = new Float32Array(nEstrelas * 3), corEstrelas = new Float32Array(nEstrelas * 3);
   const paleta = [new THREE.Color(0xc9a46a), new THREE.Color(0x9d86e0), new THREE.Color(0xece5d8)];
   for (let i = 0; i < nEstrelas; i++) {
@@ -119,7 +129,7 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
   geoEstrelas.setAttribute('position', new THREE.BufferAttribute(posEstrelas, 3));
   geoEstrelas.setAttribute('color', new THREE.BufferAttribute(corEstrelas, 3));
   const estrelas = new THREE.Points(geoEstrelas, new THREE.PointsMaterial({
-    size: 0.35, map: ponto, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    size: 0.3, map: ponto, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   }));
   cena.add(estrelas);
 
@@ -127,7 +137,7 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
   const nucleo = new THREE.Group();
   cena.add(nucleo);
   const auraGrande = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, color: 0x9d86e0, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
-  auraGrande.scale.setScalar(9);
+  auraGrande.scale.setScalar(6);
   const auraOuro = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, color: 0xc9a46a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   auraOuro.scale.setScalar(4.2);
   const fotoCentro = new THREE.Sprite(new THREE.SpriteMaterial({ map: cartao(centro.nome, 0xc9a46a, centro.foto), transparent: true, depthWrite: false }));
@@ -137,76 +147,77 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
 
   // ---------- As órbitas e as pessoas ----------
   // No celular (tela em pé) os cartões ficam maiores, para as fotos darem para reconhecer.
-  const escalaCartao = (caixa.clientWidth || 1) < (caixa.clientHeight || 1) ? 1.4 : 1;
+  const escalaCartao = (caixa.clientWidth || 1) < (caixa.clientHeight || 1) ? 1.4 : 1.2;
   const clicaveis = [fotoCentro];
   const pessoas = [];
-  const giros = [];
+
+  // Cada pessoa fica no ângulo que tinha no desenho antigo; se duas ficam perto demais,
+  // elas se afastam o mínimo para os cartões não se cobrirem (sem trocar a ordem).
+  function espalhar(angulos, folga) {
+    const n = angulos.length;
+    if (n < 2) return angulos.slice();
+    const ordem = angulos.map((a, i) => ({ a, i })).sort((p, q) => p.a - q.a);
+    const gap = Math.min(folga, (Math.PI * 2) / n * 0.98);
+    for (let volta = 0; volta < 200; volta++) {
+      let mexeu = false;
+      for (let k = 0; k < n; k++) {
+        const p = ordem[k], q = ordem[(k + 1) % n];
+        let d = q.a - p.a;
+        if (k === n - 1) d += Math.PI * 2;
+        if (d < gap) { const f = (gap - d) / 2 + 1e-4; p.a -= f; q.a += f; mexeu = true; }
+      }
+      if (!mexeu) break;
+    }
+    const saida = [];
+    for (const { a, i } of ordem) saida[i] = a;
+    return saida;
+  }
+
+  // Quem aparece com mais de um nome (a mesma pessoa): a etiqueta conta, em vez de um fio.
+  const nomesDaPessoa = new Map();
+  for (const m of membros) nomesDaPessoa.set(m.pessoaId, [...(nomesDaPessoa.get(m.pessoaId) || []), m.rotulo]);
+
   for (const [nivel, a] of Object.entries(ANEIS)) {
     const deste = membros.filter(m => m.circulo === Number(nivel));
-    const plano = new THREE.Group();
-    plano.rotation.set(...a.incl);
-    cena.add(plano);
-    const giro = new THREE.Group();
-    plano.add(giro);
-    giros.push({ giro, vel: a.vel });
+    const tam = a.tam * escalaCartao;
 
-    // O fio da órbita (fino e nítido) e um halo largo e fraco por cima.
-    const fio = new THREE.Mesh(new THREE.TorusGeometry(a.raio, 0.02, 8, 240),
-      new THREE.MeshBasicMaterial({ color: a.cor, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
+    // O fio da órbita (fino e nítido) e um halo largo e bem fraco.
+    const fio = new THREE.Mesh(new THREE.TorusGeometry(a.raio, 0.022, 8, 240),
+      new THREE.MeshBasicMaterial({ color: a.cor, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
     fio.rotation.x = Math.PI / 2;
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(a.raio, 0.14, 8, 240),
-      new THREE.MeshBasicMaterial({ color: a.cor, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(a.raio, 0.16, 8, 240),
+      new THREE.MeshBasicMaterial({ color: a.cor, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending }));
     halo.rotation.x = Math.PI / 2;
-    plano.add(fio, halo);
+    cena.add(fio, halo);
 
-    // Poeira que gira junto com a órbita.
-    const n = 260, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const th = Math.random() * Math.PI * 2, r = a.raio + (Math.random() - 0.5) * 0.6;
-      pos.set([Math.cos(th) * r, (Math.random() - 0.5) * 0.18, Math.sin(th) * r], i * 3);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    giro.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.12, map: ponto, color: a.cor, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })));
-
-    // As pessoas, espalhadas por igual na órbita.
+    const angulos = espalhar(deste.map((m, i) => Number.isFinite(m.angulo) ? m.angulo : (i / deste.length) * Math.PI * 2),
+      (tam * 1.12) / a.raio);
     deste.forEach((m, i) => {
-      const angulo = (i / deste.length) * Math.PI * 2 + Number(nivel) * 0.9;
       const grupo = new THREE.Group();
-      grupo.position.set(Math.cos(angulo) * a.raio, 0, Math.sin(angulo) * a.raio);
-      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, color: a.cor, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }));
-      aura.scale.setScalar(a.tam * escalaCartao * 1.9);
+      grupo.position.set(Math.cos(angulos[i]) * a.raio, 0, Math.sin(angulos[i]) * a.raio);
+      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, color: a.cor, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+      aura.scale.setScalar(tam * 1.7);
       aura.position.y = 0.18;
       const foto = new THREE.Sprite(new THREE.SpriteMaterial({ map: cartao(m.rotulo, a.cor, m.foto), transparent: true, depthWrite: false }));
-      const tam = a.tam * escalaCartao;
       foto.scale.set(tam, tam * 1.2, 1);
-      foto.userData = { nome: m.rotulo, nivel: NOMES_NIVEL[nivel], href: m.href, circulo: Number(nivel), baseEscala: [tam, tam * 1.2], aura };
+      const outros = nomesDaPessoa.get(m.pessoaId).filter(nome => nome !== m.rotulo);
+      foto.userData = { nome: m.rotulo, nivel: NOMES_NIVEL[nivel], extra: outros.length ? 'Também é ' + outros.join(' e ') : '',
+        href: m.href, circulo: Number(nivel), baseEscala: [tam, tam * 1.2], aura };
       grupo.add(aura, foto);
-      giro.add(grupo);
+      cena.add(grupo);
       clicaveis.push(foto);
       pessoas.push({ m, grupo, foto, aura, fase: Math.random() * Math.PI * 2, ritmo: 0.6 + Math.random() * 0.5 });
     });
   }
 
-  // ---------- Fios entre pessoas ligadas ----------
-  // Laços do desenho (Evelyn e Nerval) e as várias faces de uma mesma pessoa (Penélope, Calypso, Kali).
+  // ---------- Laços do desenho (Evelyn e Nerval): um fio dourado curto entre os dois ----------
   const pares = [];
-  const porChave = new Map();
-  for (const p of pessoas) {
-    for (const chave of [p.m.laco && 'laco:' + p.m.laco, 'pessoa:' + p.m.pessoaId]) {
-      if (!chave) continue;
-      if (!porChave.has(chave)) porChave.set(chave, []);
-      porChave.get(chave).push(p);
-    }
-  }
-  for (const [chave, grupo] of porChave) {
-    if (grupo.length < 2) continue;
+  const porLaco = new Map();
+  for (const p of pessoas) if (p.m.laco) porLaco.set(p.m.laco, [...(porLaco.get(p.m.laco) || []), p]);
+  for (const grupo of porLaco.values()) {
     for (let i = 0; i < grupo.length - 1; i++) {
-      const geo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 32 }, () => new THREE.Vector3()));
-      const linha = new THREE.Line(geo, new THREE.LineBasicMaterial({
-        color: chave.startsWith('laco') ? 0xc9a46a : 0x9d86e0, transparent: true, opacity: chave.startsWith('laco') ? 0.7 : 0.45,
-        depthWrite: false, blending: THREE.AdditiveBlending,
-      }));
+      const geo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, () => new THREE.Vector3()));
+      const linha = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xc9a46a, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
       cena.add(linha);
       pares.push({ a: grupo[i], b: grupo[i + 1], linha });
     }
@@ -215,11 +226,11 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
   const curva = new THREE.QuadraticBezierCurve3(pa, meio, pb);
   const atualizarFios = () => {
     for (const { a, b, linha } of pares) {
-      a.foto.getWorldPosition(pa); b.foto.getWorldPosition(pb);
+      a.grupo.getWorldPosition(pa); b.grupo.getWorldPosition(pb);
+      pa.y -= 0.5; pb.y -= 0.5;                    // passa por baixo dos cartões, sem cobrir os rostos
       meio.copy(pa).add(pb).multiplyScalar(0.5);
-      meio.y += 0.8 + pa.distanceTo(pb) * 0.12;     // um arco suave por cima
-      const pts = curva.getPoints(31);
-      linha.geometry.setFromPoints(pts);
+      meio.y -= 0.4;
+      linha.geometry.setFromPoints(curva.getPoints(23));
     }
   };
 
@@ -228,20 +239,35 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
   // mais alta (as órbitas viram quase círculos) e cabe até a do meio; a de fora passa pelas bordas.
   let largura = 1, altura = 1;
   const emPe = () => camera.aspect < 1;
-  const distanciaIdeal = () => {
-    const precisa = emPe() ? 6.6 : 10.2;
-    return Math.min(30, Math.max(13, precisa / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
+  // Afasta a câmera até a órbita escolhida (com os cartões) caber inteira na tela, em cima e dos lados.
+  const distanciaIdeal = (altitude) => {
+    const raio = emPe() ? ANEIS[2].raio + 1.0 : ANEIS[3].raio + 0.3;
+    const teste = camera.clone(), ponto = new THREE.Vector3();
+    for (let d = 10; d < 34; d += 0.25) {
+      teste.position.set(0, d * altitude, d * Math.sqrt(1 - altitude * altitude));
+      teste.lookAt(0, 0, 0); teste.updateMatrixWorld();
+      let cabe = true;
+      for (let k = 0; k < 48 && cabe; k++) {
+        const th = (k / 48) * Math.PI * 2;
+        for (const y of [-0.1, 0.8]) {
+          ponto.set(Math.cos(th) * raio, y, Math.sin(th) * raio).project(teste);
+          if (Math.abs(ponto.x) > 0.97 || Math.abs(ponto.y) > 0.95) { cabe = false; break; }
+        }
+      }
+      if (cabe) return d;
+    }
+    return 34;
   };
   function medir() {
     largura = caixa.clientWidth || 1; altura = caixa.clientHeight || 1;
     renderer.setSize(largura, altura, false);
     camera.aspect = largura / altura;
-    camera.fov = emPe() ? 62 : 45;
+    camera.fov = emPe() ? 62 : 50;
     camera.updateProjectionMatrix();
   }
   medir();
-  const ideal = distanciaIdeal();
-  const altitude = emPe() ? 0.66 : 0.42;
+  const altitude = emPe() ? 0.9 : 0.7;   // de cima, os anéis se separam bem e ninguém fica atrás de ninguém
+  const ideal = distanciaIdeal(altitude);
   // Entrada: a câmera vem de longe e desce até o lugar, como quem chega num sonho.
   const destino = new THREE.Vector3(0, ideal * altitude, ideal * Math.sqrt(1 - altitude * altitude));
   const partida = destino.clone().setLength(Math.min(controles.maxDistance, ideal * 1.9)).setY(destino.y * 1.9);
@@ -270,7 +296,10 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
     sobre = obj;
     tela.style.cursor = obj ? 'pointer' : '';
     etiqueta.hidden = !obj;
-    if (obj) etiqueta.replaceChildren(Object.assign(document.createElement('strong'), { textContent: obj.userData.nome }), document.createTextNode(obj.userData.nivel));
+    if (obj) etiqueta.replaceChildren(
+      Object.assign(document.createElement('strong'), { textContent: obj.userData.nome }),
+      Object.assign(document.createElement('span'), { textContent: obj.userData.nivel }),
+      ...(obj.userData.extra ? [Object.assign(document.createElement('em'), { textContent: obj.userData.extra })] : []));
   }
   const esconderDica = () => dica.classList.add('sumiu');
   tela.addEventListener('pointermove', e => {
@@ -313,7 +342,6 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
       camera.position.lerpVectors(partida, destino, 1 - Math.pow(1 - entrada, 3));
     }
     if (!calmo) {
-      for (const { giro, vel } of giros) giro.rotation.y += vel * dt;
       estrelas.rotation.y += 0.004 * dt;
       const pulso = 1 + Math.sin(t * 1.3) * 0.06;
       auraOuro.scale.setScalar(4.2 * pulso);
@@ -326,7 +354,7 @@ export async function montar(caixa, { centro, membros, aoAbrir }) {
       const [bx, by] = p.foto.userData.baseEscala;
       p.foto.scale.set(suave(p.foto.scale.x, bx * destaque, 0.15), suave(p.foto.scale.y, by * destaque, 0.15), 1);
       p.foto.material.opacity = suave(p.foto.material.opacity, apagar, 0.12);
-      p.aura.material.opacity = suave(p.aura.material.opacity, sobre === p.foto ? 0.75 : 0.32 * apagar, 0.12);
+      p.aura.material.opacity = suave(p.aura.material.opacity, sobre === p.foto ? 0.6 : 0.16 * apagar, 0.12);
     }
     {
       const destaque = sobre === fotoCentro ? 1.18 : 1;

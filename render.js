@@ -1,10 +1,10 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=65';
-import { montarCalendario, MESES } from './calendario.js?v=65';
-import { painelFichaJogo } from './fichajogo.js?v=65';
-import * as musica from './musica.js?v=65';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=66';
+import { montarCalendario, MESES } from './calendario.js?v=66';
+import { painelFichaJogo } from './fichajogo.js?v=66';
+import * as musica from './musica.js?v=66';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1239,7 +1239,9 @@ function painelNucleo(d) {
     const prot = protagonista();
     const dados = {
       centro: { nome: prot?.nome.split(' ')[0] || 'Vesper', foto: prot ? fotosDe(prot)[0]?.url || null : null, href: '#visao' },
+      // x e y: o lugar de cada um no desenho antigo (centro 978, 540), para o 3D manter o mesmo arranjo.
       membros: membros.map(n => ({ rotulo: n.rotulo, circulo: n.circulo, laco: n.laco || null, pessoaId: Number(n.pessoa.id),
+        angulo: Math.atan2((Number(n.y) - 540) / 306, (Number(n.x) - 978) / 442),
         foto: fotoDoMembro(n), href: `#pessoa/${Number(n.pessoa.id)}` })),
       aoAbrir: (alvo, x, y) => {
         tocarSonho(alvo.circulo);
@@ -1247,7 +1249,7 @@ function painelNucleo(d) {
         location.hash = alvo.href;
       },
     };
-    import('./nucleo3d.js?v=65')
+    import('./nucleo3d.js?v=66')
       .then(m => m.montar(palco, dados))
       .then(c => { cena = c; if (!secao.hidden) cena.ativar(); })
       .catch(usarDesenho);
