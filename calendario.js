@@ -38,6 +38,16 @@ const dataDe = l => ({ ano: Number(l.ano), mes: Number(l.mes), dia: Number(l.dia
 const nomeCurto = d => `${d.dia} de ${MESES[d.mes - 1][0]}`;
 const nomeLongo = d => `${semanaDe(d)[0]}, ${nomeCurto(d)} de ${d.ano}`;
 
+// O fundo do site (fundo.js) acompanha o dia de hoje da história: a estação muda o que cai do
+// céu e a lua aparece na fase do dia. Fica guardado neste navegador para a tela de entrada também.
+const CHAVE_CLIMA = 'graywood-clima';
+function anunciarClima(d) {
+  if (!d) return;
+  const clima = { estacao: MESES[d.mes - 1][1], fase: faseDe(d.dia)[2], dia: d.dia };
+  try { localStorage.setItem(CHAVE_CLIMA, JSON.stringify(clima)); } catch { /* sem espaço: tudo bem */ }
+  window.dispatchEvent(new CustomEvent('clima', { detail: clima }));
+}
+
 function h(tag, atributos, ...filhos) {
   const el = document.createElement(tag);
   for (const [nome, valor] of Object.entries(atributos || {})) {
@@ -59,6 +69,7 @@ function h(tag, atributos, ...filhos) {
 // e aparecem no detalhe do dia, com link para o evento na Linha do tempo.
 export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, api }) {
   let hoje = linha ? dataDe(linha) : null;
+  anunciarClima(hoje);
   let lembretes = lista || [];
   const eventos = (listaEventos || []).filter(e => e.ano != null && e.mes != null && e.dia != null);
   let escolhido = hoje || { ano: ANO_INICIAL, mes: 1, dia: 1 };
@@ -128,6 +139,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
   const marcarHoje = d => executar('Salvando…', async () => {
     await api.marcarHoje(d);
     hoje = { ...d };
+    anunciarClima(hoje);
   }, `Hoje agora é ${nomeLongo(d)}.`);
 
   function grade() {

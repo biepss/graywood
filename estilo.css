@@ -500,6 +500,19 @@ button.som:hover, button.musica:hover { opacity: 1; }
 .nevoa-1 { top: -28vmax; left: -22vmax; background: radial-gradient(circle, rgba(110, 80, 170, .26), transparent 62%); animation: deriva-1 80s ease-in-out infinite alternate; }
 .nevoa-2 { bottom: -32vmax; right: -26vmax; background: radial-gradient(circle, rgba(150, 45, 62, .2), transparent 62%); animation: deriva-2 100s ease-in-out infinite alternate; }
 .nevoa-3 { top: 28%; left: 30%; width: 52vmax; height: 52vmax; background: radial-gradient(circle, rgba(201, 164, 106, .07), transparent 60%); animation: deriva-3 130s ease-in-out infinite alternate; }
+/* O fundo acompanha o dia de hoje da história (fundo.js põe a estação e a lua no <body>). */
+.fundo-sonho canvas.fundo-lua { position: absolute; inset: auto; top: 3vh; right: 4vw; width: clamp(130px, 16vmin, 220px); height: clamp(130px, 16vmin, 220px); opacity: .8; }
+body[data-estacao="inverno"] .nevoa-1 { background: radial-gradient(circle, rgba(90, 120, 190, .24), transparent 62%); }
+body[data-estacao="inverno"] .nevoa-2 { background: radial-gradient(circle, rgba(110, 80, 160, .18), transparent 62%); }
+body[data-estacao="inverno"] .nevoa-3 { background: radial-gradient(circle, rgba(200, 215, 240, .06), transparent 60%); }
+body[data-estacao="primavera"] .nevoa-1 { background: radial-gradient(circle, rgba(170, 90, 160, .24), transparent 62%); }
+body[data-estacao="primavera"] .nevoa-3 { background: radial-gradient(circle, rgba(240, 190, 215, .07), transparent 60%); }
+body[data-estacao="verao"] .nevoa-2 { background: radial-gradient(circle, rgba(170, 90, 40, .2), transparent 62%); }
+body[data-estacao="verao"] .nevoa-3 { background: radial-gradient(circle, rgba(230, 200, 110, .09), transparent 60%); }
+body[data-estacao="outono"] .nevoa-1 { background: radial-gradient(circle, rgba(130, 70, 60, .24), transparent 62%); }
+body[data-estacao="outono"] .nevoa-2 { background: radial-gradient(circle, rgba(170, 90, 40, .2), transparent 62%); }
+/* Lua cheia: um véu prateado a mais vindo de cima. */
+body[data-lua="lua-cheia"] .fundo-sonho { background: radial-gradient(ellipse at 88% 0%, rgba(200, 210, 240, .07), transparent 55%); }
 @keyframes deriva-1 { to { transform: translate(18vw, 22vh) scale(1.18); } }
 @keyframes deriva-2 { to { transform: translate(-22vw, -16vh) scale(1.12); } }
 @keyframes deriva-3 { 50% { transform: translate(-14vw, 10vh) scale(1.25); } to { transform: translate(10vw, -12vh) scale(.9); } }
