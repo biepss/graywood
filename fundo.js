@@ -290,7 +290,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=72';
+  img.src = 'lua.jpg?v=73';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {

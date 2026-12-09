@@ -1,12 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=72';
-import { montarCalendario, MESES } from './calendario.js?v=72';
-import { painelFichaJogo } from './fichajogo.js?v=72';
-import * as musica from './musica.js?v=72';
-import { ICONES } from './icones.js?v=72';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=72';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=73';
+import { montarCalendario, MESES } from './calendario.js?v=73';
+import { painelFichaJogo } from './fichajogo.js?v=73';
+import * as musica from './musica.js?v=73';
+import { ICONES } from './icones.js?v=73';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=73';
+import { painelMapa } from './mapa.js?v=73';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -84,6 +85,8 @@ function painel(id, titulo, introducao, ...conteudo) {
 
 const protagonista = () => estado.d.pessoas.find(p => p.grupo === 'Protagonista') || estado.d.pessoas[0];
 const ehProtagonista = p => p && p.id === protagonista()?.id;
+// Zona do mapa ligada a um lugar (mapa_zonas.lugar_id), para o atalho "Ver no mapa".
+const zonaDoLugar = l => estado.d.mapa_zonas.find(z => z.lugar_id != null && Number(z.lugar_id) === Number(l.id));
 const linkPessoa = p => (ehProtagonista(p) ? '#visao' : `#pessoa/${p.id}`);
 const iniciais = nome => String(nome).replace(/\(.*?\)/g, '').trim().split(/[\s/]+/).filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase();
 // Nomes pelos quais a pessoa aparece nos textos: o primeiro nome (sem títulos como "Mestre")
@@ -866,6 +869,7 @@ function painelLugares(d) {
     h('div', { class: 'lugar-topo' }, h('h3', null, l.nome), l.marca && h('span', { class: 'lugar-marca' }, l.marca)),
     l.tipo && h('p', { class: 'papel' }, l.tipo),
     l.descricao && h('p', null, l.descricao),
+    zonaDoLugar(l) && h('a', { class: 'lugar-no-mapa', href: `#mapa/${zonaDoLugar(l).numero}` }, 'Ver no mapa →'),
     filhos(l).length > 0 && h('div', { class: 'lugar-dentro' },
       h('p', { class: 'lugar-dentro-titulo' }, `Em ${l.nome}`),
       filhos(l).map(f => h('div', { class: 'lugar-filho' },
@@ -1260,8 +1264,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=72' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=72' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=73' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=73' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1824,7 +1828,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [],
-    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], ...dados,
+    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
@@ -1839,7 +1843,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['playlist', 'Playlist'],
+    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -1884,7 +1888,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     ' (Lorc, Delapouite e colaboradores, ', h('a', { href: 'https://creativecommons.org/licenses/by/3.0/', target: '_blank', rel: 'noopener' }, 'CC BY 3.0'),
     ') · Lua: NASA, Lunar Reconnaissance Orbiter');
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelPlaylist(d),
+    nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d), rodape));
 
   if (!ouvindo) {
@@ -1970,6 +1974,21 @@ function mostrarRota(rolar) {
   }
   moverPilula(rolar);
   if (painelAtivo === 'arquivo') document.getElementById('painel-arquivo')?.carregarTextos?.();
+  // O mapa só é aberto (baixado e decifrado) na primeira vez que a aba abre. #mapa/27 já mostra a zona 27.
+  if (painelAtivo === 'mapa') {
+    const pm = document.getElementById('painel-mapa');
+    pm?.carregar?.()?.then(() => { if (alvo) pm.focar(alvo, rolar); });
+  }
+  // #lugares/12: vem do mapa; leva até o cartão do lugar.
+  if (painelAtivo === 'lugares' && alvo) {
+    const el = document.getElementById(`lugar-${Number(alvo)}`);
+    if (el) {
+      for (const outro of document.querySelectorAll('.lugar.em-foco')) outro.classList.remove('em-foco');
+      el.classList.add('em-foco');
+      el.scrollIntoView({ block: 'center' });
+      return;
+    }
+  }
   if (painelAtivo === 'arquivo' && alvo) {
     const el = document.getElementById(`f${Number(alvo)}`);
     if (el) {

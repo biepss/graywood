@@ -1,4 +1,4 @@
-import { desenharTudo } from './render.js?v=72';
+import { desenharTudo } from './render.js?v=73';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -15,7 +15,7 @@ const TABELAS = {
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
   calendario_estado: 'id', lembretes: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
-  ficha_jogo: 'id', musicas: 'ordem',
+  ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -53,6 +53,7 @@ const vinculos = editavel('vinculos');
 const objetivos = editavel('objetivos');
 const lembretes = editavel('lembretes');
 const musicas = editavel('musicas');
+const mapaZonas = editavel('mapa_zonas');   // o banco só deixa mudar (nome, tipo, anotações)
 
 // Calendário: a tabela calendario_estado tem uma linha só (id 1) com o dia atual da história.
 const calendario = {
@@ -192,7 +193,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);
