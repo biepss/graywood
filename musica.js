@@ -7,6 +7,10 @@
 // música já passou (um anel em volta do ♪ mostra isso mesmo fechado). Quando uma música acaba,
 // vem a seguinte da lista; depois da última, a lista recomeça.
 // Antes do login o banco não deixa ler a lista, então vale a última lista vista neste navegador.
+//
+// Algumas fichas têm um tema (pedirTema): com a ficha aberta por uns segundos, a playlist some devagar e
+// entra a música da pessoa (ou o silêncio); ao sair, a playlist volta do ponto em que estava. Pular de
+// música, ou escolher uma na Playlist, dispensa o tema até a pessoa sair daquela ficha.
 
 const CHAVE = 'graywood-musica';
 const CHAVE_VOLUME = 'graywood-musica-volume';
@@ -32,6 +36,8 @@ if (!lista.some(m => m.video_id === atual)) atual = lista[0].video_id;
 
 let player = null, pronto = false, querTocar = false, apiPedida = false, carregada = null;
 let pausada = false, tocandoAgora = false;
+let tema = null;                         // { video_id, titulo, artista }, { silencio: true } ou null
+let voltarEm = 0;                        // segundo em que a playlist parou quando o tema entrou
 let direcao = 1, errosSeguidos = 0;     // para onde pular quando um vídeo não toca
 const ouvintes = new Set();
 const avisar = () => ouvintes.forEach(fn => { try { fn(); } catch (erro) { console.warn(erro); } });
@@ -59,6 +65,7 @@ export function definirLista(nova) {
 
 export function tocarMusica(videoId) {
   if (!lista.some(m => m.video_id === videoId)) return;
+  largarTema();
   trocar(videoId);
   if (!ligada) ligar(true);
   else tocar();
@@ -72,8 +79,9 @@ export function alternarRepetir() {
 }
 
 // Próxima e anterior: dão a volta na lista e sempre tocam (mesmo se estava pausada).
-function pular(passo) {
+function pular(passo, sozinha) {
   direcao = passo;
+  if (!sozinha) largarTema();
   const i = Math.max(0, lista.findIndex(m => m.video_id === atual));
   trocar(lista[(i + passo + lista.length) % lista.length].video_id);
   pausada = false;
@@ -84,16 +92,82 @@ export const musicaAnterior = () => pular(-1);
 
 // Pausar e continuar: vale só para agora. O ♪ é que guarda "sem música" para as próximas visitas.
 export function pausarOuTocar() {
+  if (tema?.silencio && ligada && !pausada) largarTema();      // tocar durante o silêncio: a playlist volta
   if (!ligada) { pausada = false; ligar(true); return; }
   if (tocandoAgora) { pausada = true; querTocar = false; if (pronto) player.pauseVideo(); }
   else { pausada = false; tocar(); }
   marcar();
 }
 
+// ---------- O tema da ficha aberta ----------
+
+const ESPERA_ENTRAR = 3000, ESPERA_SAIR = 1500;   // passar depressa por várias fichas não troca nada
+const chaveDoTema = t => (t ? t.video_id || 'silencio' : '');
+let temaPedido = '', temaRecusado = '', relogioTema = 0, vezDoTema = 0;
+
+export function pedirTema(novo) {
+  const chave = chaveDoTema(novo);
+  if (chave !== temaRecusado) temaRecusado = '';
+  else if (chave) return;
+  if (chave === temaPedido) return;
+  temaPedido = chave;
+  clearTimeout(relogioTema);
+  if (chave === chaveDoTema(tema)) return;
+  relogioTema = setTimeout(() => aplicarTema(novo || null), chave ? ESPERA_ENTRAR : ESPERA_SAIR);
+}
+
+async function aplicarTema(novo) {
+  const vez = ++vezDoTema;
+  const soando = pronto && estaTocando();
+  if (!tema && pronto && carregada === atual) voltarEm = player.getCurrentTime?.() || 0;
+  tema = novo;
+  marcar();
+  avisar();
+  if (!pronto) return;                                  // o player ainda vai chegar: ele já começa na faixa certa
+  if (soando) await esvanecer(0, 1300);
+  if (vez !== vezDoTema) return;
+  if (!ligada || pausada || !querTocar) { fator = 1; aplicarVolume(); return; }
+  if (tema?.silencio) { player.pauseVideo(); return; }
+  fator = 0; aplicarVolume();
+  tocar();
+  esvanecer(1, 2200);
+}
+
+// A pessoa escolheu outra música no meio do tema: ele sai de cena (e não volta enquanto a ficha for a mesma).
+function largarTema() {
+  clearTimeout(relogioTema);
+  if (!tema) { if (temaPedido) temaRecusado = temaPedido; return; }
+  temaRecusado = chaveDoTema(tema);
+  tema = null;
+  vezDoTema++;
+  clearInterval(relogioVolume);
+  fator = 1;
+  if (pronto) aplicarVolume();
+}
+
+// O volume da barra vezes o "fator" (de 0 a 1), que é por onde a música some e volta devagar.
+let fator = 1, relogioVolume = 0, fimDoVolume = null;
+const aplicarVolume = () => player?.setVolume?.(Math.round(volume * fator));
+function esvanecer(alvo, ms) {
+  clearInterval(relogioVolume);
+  fimDoVolume?.();
+  return new Promise(ok => {
+    fimDoVolume = ok;
+    const de = fator, inicio = performance.now();
+    relogioVolume = setInterval(() => {
+      const k = Math.min(1, (performance.now() - inicio) / ms);
+      fator = de + (alvo - de) * k;
+      aplicarVolume();
+      if (k >= 1) { clearInterval(relogioVolume); fimDoVolume = null; ok(); }
+    }, 60);
+  });
+}
+
 // ---------- Player ----------
 
 function trocar(videoId) {
   if (videoId !== atual) { progresso.value = '0'; mostrarTempo(0, 0); }   // música nova começa do zero
+  voltarEm = 0;
   atual = videoId;
   localStorage.setItem(CHAVE_FAIXA, atual);
   marcar();
@@ -104,9 +178,13 @@ function tocar() {
   if (!ligada || pausada) return;
   querTocar = true;
   carregarApi();
-  if (!pronto) return;
-  if (carregada !== atual) { carregada = atual; player.loadVideoById(atual); }
-  else player.playVideo();
+  if (!pronto || tema?.silencio) return;
+  const faixa = tema?.video_id || atual;
+  if (carregada !== faixa) {
+    carregada = faixa;
+    player.loadVideoById({ videoId: faixa, startSeconds: faixa === atual && !tema ? voltarEm : 0 });
+  } else player.playVideo();
+  if (!tema) voltarEm = 0;
 }
 
 // O player do YouTube é pesado: só é buscado depois que o site abriu, para não atrasar a entrada.
@@ -121,7 +199,7 @@ function carregarApi() {
       events: {
         onReady: () => {
           pronto = true;
-          player.setVolume(volume);
+          aplicarVolume();
           if (querTocar && ligada) tocar();
         },
         onStateChange: e => {
@@ -130,14 +208,19 @@ function carregarApi() {
           if (agora !== tocandoAgora) { tocandoAgora = agora; marcar(); avisar(); }
           if (e.data === YT.PlayerState.PLAYING) errosSeguidos = 0;
           if (e.data !== YT.PlayerState.ENDED || !ligada) return;
-          if (repetir) { player.seekTo(0); player.playVideo(); }
-          else proximaMusica();
+          if (repetir || tema) { player.seekTo(0); player.playVideo(); }
+          else pular(1, true);
         },
         // Vídeo removido ou que não deixa ser embutido: pula para a seguinte, no sentido
         // em que se estava andando (voltar continua voltando). Se nenhuma tocar, desiste.
         onError: e => {
+          if (tema && carregada === tema.video_id) {          // o tema não toca aqui: fica a playlist
+            console.warn('Tema indisponível (YouTube, erro ' + e.data + '): ' + carregada);
+            largarTema(); marcar(); tocar();
+            return;
+          }
           console.warn('Música indisponível (YouTube, erro ' + e.data + '): ' + atual);
-          if (++errosSeguidos < lista.length && ligada && !pausada) setTimeout(() => pular(direcao), 1500);
+          if (++errosSeguidos < lista.length && ligada && !pausada) setTimeout(() => pular(direcao, true), 1500);
         },
       },
     });
@@ -259,13 +342,13 @@ function marcar() {
   botaoRepetir.setAttribute('aria-label', textoRepetir);
   botaoRepetir.title = textoRepetir;
   controle.classList.toggle('repetindo', repetir);
-  const mostraPausar = ligada && !pausada && (tocandoAgora || querTocar);
+  const mostraPausar = ligada && !pausada && !tema?.silencio && (tocandoAgora || querTocar);
   botaoPausar.innerHTML = mostraPausar ? ICONE_PAUSAR : ICONE_TOCAR;
   const textoPausar = mostraPausar ? 'Pausar' : 'Tocar';
   botaoPausar.setAttribute('aria-label', textoPausar);
   botaoPausar.title = textoPausar;
-  const m = musicaAtual();
-  titulo.textContent = m ? `${m.titulo || 'Sem título'}${m.artista ? ' · ' + m.artista : ''}` : '';
+  const m = tema && !tema.silencio ? tema : musicaAtual();
+  titulo.textContent = tema?.silencio ? 'Silêncio' : m ? `${m.titulo || 'Sem título'}${m.artista ? ' · ' + m.artista : ''}` : '';
   if (m && capa.dataset.video !== m.video_id) {
     capa.dataset.video = m.video_id;
     capa.src = capaDe(m.video_id);
@@ -286,7 +369,7 @@ barra.addEventListener('input', () => {
   volume = Number(barra.value);
   localStorage.setItem(CHAVE_VOLUME, String(volume));
   marcar();
-  if (pronto) player.setVolume(volume);
+  if (pronto) aplicarVolume();
   // Subir o volume com a música desligada liga de novo.
   if (volume > 0 && !ligada) ligar(true);
 });

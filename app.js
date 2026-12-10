@@ -1,4 +1,5 @@
-import { desenharTudo } from './render.js?v=86';
+import { desenharTudo } from './render.js?v=87';
+import { pedirTema } from './musica.js?v=87';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -15,7 +16,7 @@ const TABELAS = {
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
   calendario_estado: 'id', lembretes: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
-  ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem',
+  ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -53,6 +54,7 @@ const vinculos = editavel('vinculos');
 const objetivos = editavel('objetivos');
 const lembretes = editavel('lembretes');
 const musicas = editavel('musicas');
+const temas = editavel('temas');            // a música e o fundo animado de cada pessoa do Núcleo
 const mapaZonas = editavel('mapa_zonas');   // o banco só deixa mudar (nome, tipo, anotações)
 
 // Calendário: a tabela calendario_estado tem uma linha só (id 1) com o dia atual da história.
@@ -177,6 +179,9 @@ async function mostrar(sessao) {
   $('app').replaceChildren();
   document.body.classList.toggle('na-entrada', !sessao);
   if (!sessao) {
+    // Ao sair, a cena e a música da ficha que estava aberta também saem.
+    window.dispatchEvent(new CustomEvent('tema-fundo', { detail: { tema: null } }));
+    pedirTema(null);
     // Tela de login: o nome GRAYWOOD se forma com a poeira do fundo (fundo.js) e o formulário aparece depois.
     window.dispatchEvent(new CustomEvent('entrada', { detail: { alvo: $('titulo-entrada') } }));
     setTimeout(() => document.body.classList.add('entrada-feita'), 4500);   // garantia, se o fundo não animar
@@ -193,7 +198,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);

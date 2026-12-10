@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=86';
-import { montarCalendario, MESES } from './calendario.js?v=86';
-import { painelFichaJogo } from './fichajogo.js?v=86';
-import * as musica from './musica.js?v=86';
-import { ICONES } from './icones.js?v=86';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=86';
-import { painelMapa } from './mapa.js?v=86';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=87';
+import { montarCalendario, MESES } from './calendario.js?v=87';
+import { painelFichaJogo } from './fichajogo.js?v=87';
+import * as musica from './musica.js?v=87';
+import { ICONES } from './icones.js?v=87';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=87';
+import { painelMapa } from './mapa.js?v=87';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -626,6 +626,70 @@ function secaoFotos(p) {
   ];
 }
 
+// ---------- Tema da ficha (só o Núcleo) ----------
+// A tabela "temas" diz a música (YouTube) e a cena do fundo de cada um; com a ficha aberta, as duas entram
+// (musica.js e temas.js). O botão na ficha mostra a música, troca por outra e liga ou desliga os temas.
+const CHAVE_TEMAS = 'graywood-temas';
+const temasLigados = () => localStorage.getItem(CHAVE_TEMAS) !== 'nao';
+const temaDe = p => estado.d.temas.find(t => Number(t.pessoa_id) === p.id);
+
+function entrarNoTema(p) {
+  const t = p && temasLigados() ? temaDe(p) : null;
+  window.dispatchEvent(new CustomEvent('tema-fundo', { detail: { tema: t?.fundo || null } }));
+  musica.pedirTema(!t ? null : t.silencio ? { silencio: true } : t.video_id ? { video_id: t.video_id, titulo: t.titulo, artista: t.artista } : null);
+}
+
+function temaDaFicha(p) {
+  const api = estado.temas;
+  const caixa = h('div', { class: 'ficha-tema' });
+  const status = h('p', { class: 'contador', role: 'status' });
+  let aberta = false;
+
+  const gravar = async (campos, feito) => {
+    status.textContent = 'Salvando…';
+    try {
+      const linha = temaDe(p);
+      await (linha ? api.mudar(linha.id, campos) : api.adicionar({ pessoa_id: p.id, ...campos }));
+      estado.d.temas = await api.carregar();
+      if (estado.fichaAberta === p.id) entrarNoTema(p);
+      status.textContent = feito;
+    } catch (erro) { status.textContent = 'Não deu certo: ' + erro.message; }
+    desenhar();
+  };
+
+  function desenhar() {
+    const t = temaDe(p), ligados = temasLigados();
+    const nome = !ligados ? 'Temas desligados' : t?.silencio ? 'Silêncio' : t?.video_id ? [t.titulo || 'Sem título', t.artista].filter(Boolean).join(' · ') : 'Escolher uma música';
+    const campo = h('input', { type: 'url', placeholder: 'Cole o link de uma música do YouTube', 'aria-label': 'Link do YouTube para o tema' });
+    caixa.classList.toggle('apagado', !ligados || !(t?.silencio || t?.video_id));
+    caixa.replaceChildren(
+      h('button', { type: 'button', class: 'tema-botao', 'aria-expanded': String(aberta), title: 'Tema desta ficha', onclick: () => { aberta = !aberta; status.textContent = ''; desenhar(); } },
+        h('span', { class: 'tema-nota', 'aria-hidden': 'true' }, '♪'), h('span', null, nome)),
+      ...(aberta ? [h('div', { class: 'tema-caixa' },
+        api && h('form', { class: 'objetivo-novo', onsubmit: async e => {
+          e.preventDefault();
+          const id = idDoYoutube(campo.value);
+          if (!id) { status.textContent = 'Não reconheci esse link. Pode ser youtu.be/… ou youtube.com/watch?v=…'; return; }
+          status.textContent = 'Buscando o nome da música…';
+          const info = await dadosDoVideo(id);
+          gravar({ video_id: id, ...info, silencio: false }, 'Tema trocado.');
+        } }, campo, h('button', { class: 'botao' }, 'Usar')),
+        h('div', { class: 'tema-acoes' },
+          h('button', { type: 'button', class: 'chip', 'aria-pressed': String(ligados), onclick: () => {
+            localStorage.setItem(CHAVE_TEMAS, ligados ? 'nao' : 'sim');
+            entrarNoTema(p);
+            status.textContent = ligados ? 'Nenhuma ficha muda a música nem o fundo.' : '';
+            desenhar();
+          } }, ligados ? 'Temas ligados' : 'Temas desligados'),
+          api && !t?.silencio && h('button', { type: 'button', class: 'chip', onclick: () => gravar({ silencio: true }, 'A música vai se calar nesta ficha.') }, 'Deixar em silêncio'),
+          api && t?.silencio && t?.video_id && h('button', { type: 'button', class: 'chip', onclick: () => gravar({ silencio: false }, 'A música voltou.') }, 'Voltar a música'),
+          api && (t?.silencio || t?.video_id) && h('button', { type: 'button', class: 'chip', onclick: () => gravar({ silencio: false, video_id: null, titulo: null, artista: null }, 'Sem música própria: fica a playlist.') }, 'Tirar a música')),
+        status)] : []));
+  }
+  desenhar();
+  return caixa;
+}
+
 function paginaPessoa(p, sub, base) {
   const d = estado.d;
   const linhas = d.perfil.filter(l => Number(l.pessoa_id ?? protagonista().id) === p.id);
@@ -642,7 +706,8 @@ function paginaPessoa(p, sub, base) {
       h('h1', null, seloVilao(p), p.nome),
       p.papel && !ehProtagonista(p) && h('p', { class: 'ficha-papel' }, p.papel),
       epigrafe && h('blockquote', null, epigrafe.valor),
-      chips.length > 0 && h('ul', { class: 'chips' }, chips.map(t => h('li', null, t)))));
+      chips.length > 0 && h('ul', { class: 'chips' }, chips.map(t => h('li', null, t))),
+      (nivel || ehProtagonista(p)) && temaDaFicha(p)));
 
   const voltar = !ehProtagonista(p) && h('a', { class: 'voltar', href: '#pessoas' }, '← Pessoas');
 
@@ -1280,8 +1345,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=86' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=86' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=87' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=87' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1844,7 +1909,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [],
-    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], ...dados,
+    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
@@ -1856,6 +1921,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.mapaFotos = opcoes.mapaFotos || new Map();
   estado.textosFragmentos = opcoes.textosFragmentos || null;
   estado.musicas = opcoes.musicas || null;
+  estado.temas = opcoes.temas || null;
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
@@ -2022,10 +2088,12 @@ function mostrarRota(rolar) {
   let painelAtivo = abas.some(([id]) => id === aba) ? aba : 'visao';
   let abaMarcada = painelAtivo;
   let mesmaFicha = false;
+  let pessoaAberta = null;
 
   if (aba === 'pessoa' || painelAtivo === 'visao') {
     const pessoa = aba === 'pessoa' ? estado.d.pessoas.find(p => p.id === Number(alvo)) : protagonista();
     const ficha = document.getElementById('painel-ficha');
+    pessoaAberta = pessoa || null;
     if (pessoa) {
       const base = ehProtagonista(pessoa) ? '#visao' : `#pessoa/${pessoa.id}`;
       mesmaFicha = estado.fichaAberta === pessoa.id && !ficha.hidden;
@@ -2040,6 +2108,7 @@ function mostrarRota(rolar) {
 
   for (const p of document.querySelectorAll('.painel')) p.hidden = p.id !== `painel-${painelAtivo}`;
   if (painelAtivo !== 'ficha') window.dispatchEvent(new CustomEvent('cor-fundo', { detail: { cor: null } }));
+  entrarNoTema(painelAtivo === 'ficha' ? pessoaAberta : null);
   // O Núcleo em 3D só anima com a aba aberta (fechada, não gasta bateria).
   const nucleo3d = document.getElementById('painel-nucleo');
   if (painelAtivo === 'nucleo') nucleo3d?.ativar?.(); else nucleo3d?.desativar?.();

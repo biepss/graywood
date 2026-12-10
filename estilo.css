@@ -1646,7 +1646,7 @@ body::after {
   background:
     radial-gradient(ellipse 90% 38% at 50% 100%, color-mix(in srgb, var(--ceu-5) 70%, transparent), transparent 70%),
     linear-gradient(to bottom, var(--ceu-1) 0%, var(--ceu-2) 34%, var(--ceu-3) 60%, var(--ceu-4) 80%, var(--ceu-5) 100%);
-  transition: --ceu-1 4s, --ceu-2 4s, --ceu-3 4s, --ceu-4 4s, --ceu-5 4s;
+  transition: --ceu-1 2.4s, --ceu-2 2.4s, --ceu-3 2.4s, --ceu-4 2.4s, --ceu-5 2.4s;
 }
 body[data-estacao="inverno"] { --ceu-1: #080b16; --ceu-2: #0f1530; --ceu-3: #1c2240; --ceu-4: #343350; --ceu-5: #4c4762; }
 body[data-estacao="primavera"] { --ceu-1: #0a0a16; --ceu-2: #151429; --ceu-3: #2a1d3c; --ceu-4: #53304a; --ceu-5: #7a4a52; }
@@ -1764,3 +1764,35 @@ html.troca-sobe::view-transition-old(ficha-corpo) { animation-name: sonho-sai-ba
 ::view-transition-old(calendario), ::view-transition-old(calendario-abrir) { display: none; }
 ::view-transition-new(calendario), ::view-transition-new(calendario-abrir),
 ::view-transition-group(calendario), ::view-transition-group(calendario-abrir) { animation: none; z-index: 5; }
+
+/* ---------- v87: tema de cada ficha (temas.js e musica.js) ---------- */
+/* As telas do tema esmaecem na troca; a neve/folha da estação recua para não brigar com a cena. */
+.fundo-sonho canvas.fundo-tema { opacity: 0; transition: opacity 1.6s ease; }
+.fundo-sonho canvas.fundo-tema.acesa { opacity: 1; }
+.fundo-sonho canvas.fundo-tema-frente { z-index: 2; }
+.fundo-sonho canvas.fundo-poeira, .fundo-sonho canvas.fundo-poeira-atras { transition: opacity 2s ease; }
+body[data-tema] .fundo-sonho canvas.fundo-poeira, body[data-tema] .fundo-sonho canvas.fundo-poeira-atras { opacity: .28; }
+.fundo-sonho canvas.fundo-lua, .fundo-sonho canvas.fundo-nuvens { transition: transform 2.6s cubic-bezier(.3, .7, .2, 1); }
+body[data-tema="corvos"] .fundo-sonho canvas.fundo-lua, body[data-tema="corvos"] .fundo-sonho canvas.fundo-nuvens { transform: scale(1.75); }
+/* Na chuva não há estrelas nem neve. */
+body[data-tema="chuva"] .fundo-sonho :is(.fundo-ceu-foto, canvas.fundo-estrelas) { opacity: .1; }
+body[data-tema="chuva"] .fundo-sonho :is(canvas.fundo-poeira, canvas.fundo-poeira-atras) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .fundo-sonho canvas.fundo-tema { transition: none; } }
+
+/* O botão do tema na ficha: a música da pessoa; abre para trocar, calar ou desligar os temas. */
+.ficha-tema { margin-top: 12px; max-width: 560px; }
+button.tema-botao {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 14px 5px 10px; border-radius: 999px;
+  border: 1px solid rgba(var(--cor-pessoa, 201, 164, 106), .34); background: rgba(20, 19, 23, .5); color: var(--texto, #eee);
+  font-size: .92rem; text-align: left; transition: border-color .3s, background .3s;
+}
+button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color: var(--ouro); background: rgba(201, 164, 106, .12); }
+.tema-nota { color: var(--ouro); font-size: 1.05rem; line-height: 1; }
+.ficha-tema.apagado .tema-botao { color: var(--suave); border-style: dashed; }
+.tema-caixa { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 14px; background: rgba(20, 19, 23, .86); animation: tema-abre .35s cubic-bezier(.2, .7, .2, 1) both; }
+.tema-caixa .objetivo-novo input { min-width: 0; }
+.tema-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tema-caixa .contador { margin: 8px 0 0; }
+.tema-caixa .contador:empty { display: none; }
+@keyframes tema-abre { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .tema-caixa { animation: none; } }

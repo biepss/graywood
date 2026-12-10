@@ -11,6 +11,9 @@
 // A névoa é desenhada pela placa de vídeo (WebGL); sem ela, voltam as manchas de névoa em CSS.
 // Quem pede ao sistema menos movimento recebe o fundo parado.
 // Ao clicar numa subaba, um sopro de poeira sai do botão (evento "sonho" com as coordenadas do clique).
+// Certas fichas têm uma cena própria (evento "tema-fundo"; os desenhos ficam em temas.js).
+
+import { criarTemas } from './temas.js?v=87';
 
 const parado = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -27,7 +30,7 @@ ceuFoto.className = 'fundo-ceu-foto';
 {
   const img = new Image();
   img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
-  img.src = 'fundo/ceu-estrelas.webp?v=86';
+  img.src = 'fundo/ceu-estrelas.webp?v=87';
 }
 const telaLua = criarTela('fundo-lua');
 const telaNuvens = criarTela('fundo-nuvens');     // nuvens passando pela lua (e o anel de gelo)
@@ -40,6 +43,7 @@ const telaAtras = criarTela('fundo-poeira-atras');     // o que cai longe passa 
 camada.append(ceuFoto, estrelasA, estrelasB, telaLua, telaNuvens, telaNevoa, ...nevoasCss,
   florestas[0], faixas[0], florestas[1], faixas[1], telaAtras, florestas[2], tela);
 document.body.prepend(camada);
+const temas = criarTemas(camada, { ceu: florestas[0], meio: florestas[2] });
 
 const pincel = tela.getContext('2d');
 const pincelAtras = telaAtras.getContext('2d');
@@ -163,7 +167,7 @@ let folhasFoto = null;           // [{ frente, verso }] em telinhas separadas
       return { frente: corta(0), verso: corta(1) };
     });
   };
-  img.src = 'fundo/folhas.webp?v=86';
+  img.src = 'fundo/folhas.webp?v=87';
 }
 
 const ESTACOES = {
@@ -369,7 +373,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=86';
+  img.src = 'lua.jpg?v=87';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -612,7 +616,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=86`;
+  img.src = `${c.foto}?v=87`;
   return img;
 });
 
@@ -692,9 +696,10 @@ let corPessoa = null;                       // [r,g,b] da foto da ficha aberta
 let corNevoaAtual = [140, 128, 168], corNevoa2Atual = [118, 96, 140];
 function corNevoaAlvo() {
   const [a, b] = COR_NEVOA[clima?.sangue ? 'sangue' : clima?.estacao] || COR_NEVOA.nada;
-  if (!corPessoa) return [a, b];
-  const mistura = (c, k) => c.map((v, i) => v * (1 - k) + corPessoa[i] * k);
-  return [mistura(a, 0.55), mistura(b, 0.4)];
+  const doTema = temas.nevoa(), cor = doTema || corPessoa;      // o tema da ficha manda mais que a foto
+  if (!cor) return [a, b];
+  const mistura = (c, k) => c.map((v, i) => v * (1 - k) + cor[i] * k);
+  return doTema ? [mistura(a, 0.8), mistura(b, 0.65)] : [mistura(a, 0.55), mistura(b, 0.4)];
 }
 
 // Aparelho fraco (pouca memória) fica com a névoa em CSS desde o começo.
@@ -850,6 +855,7 @@ function medir() {
   desenharFloresta();
   nevoaGL?.medir();
   if (parado.matches) nevoaGL?.desenhar(40);
+  temas.medir(largura, altura, escala, parado.matches);
 }
 
 function desenharGrao(x, y, r, alfa, cor) {
@@ -886,6 +892,7 @@ function quadro(agora) {
     desenharGrao(x, g.y, g.r, g.brilho * pisca, g.cor);
   }
   if (clima) for (const p of caindo) desenharPedaco(p, t, dt);
+  temas.quadro(dt);
 
   sopros = sopros.filter(s => (s.vida -= dt) > 0);
   for (const s of sopros) {
@@ -1027,6 +1034,11 @@ addEventListener('sonho', e => {
 });
 
 addEventListener('entrada', e => formarNome(e.detail?.alvo));
+// A cena da ficha aberta entra e sai (temas.js); a névoa vai junto para a cor dela.
+addEventListener('tema-fundo', e => {
+  if (!temas.mudar(e.detail?.tema || null, parado.matches || !rodando)) return;
+  if (parado.matches || !rodando) { [corNevoaAtual, corNevoa2Atual] = corNevoaAlvo().map(c => [...c]); andarCorNevoa(1); desenharFloresta(); nevoaGL?.desenhar(40); }
+});
 addEventListener('cor-fundo', e => {
   const cor = e.detail?.cor;
   const antes = String(corPessoa);
