@@ -1765,20 +1765,29 @@ html.troca-sobe::view-transition-old(ficha-corpo) { animation-name: sonho-sai-ba
 ::view-transition-new(calendario), ::view-transition-new(calendario-abrir),
 ::view-transition-group(calendario), ::view-transition-group(calendario-abrir) { animation: none; z-index: 5; }
 
-/* ---------- v87: tema de cada ficha (temas.js e musica.js) ---------- */
-/* As telas do tema esmaecem na troca; a neve/folha da estação recua para não brigar com a cena. */
-.fundo-sonho canvas.fundo-tema { opacity: 0; transition: opacity 1.6s ease; }
-.fundo-sonho canvas.fundo-tema.acesa { opacity: 1; }
-.fundo-sonho canvas.fundo-tema-frente { z-index: 2; }
-.fundo-sonho canvas.fundo-poeira, .fundo-sonho canvas.fundo-poeira-atras { transition: opacity 2s ease; }
-body[data-tema] .fundo-sonho canvas.fundo-poeira, body[data-tema] .fundo-sonho canvas.fundo-poeira-atras { opacity: .28; }
-.fundo-sonho canvas.fundo-lua, .fundo-sonho canvas.fundo-nuvens { transition: transform 2.6s cubic-bezier(.3, .7, .2, 1); }
-body[data-tema="corvos"] .fundo-sonho canvas.fundo-lua, body[data-tema="corvos"] .fundo-sonho canvas.fundo-nuvens { transform: scale(1.75); }
-/* Na chuva não há estrelas nem neve. */
-body[data-tema="chuva"] .fundo-sonho :is(.fundo-ceu-foto, canvas.fundo-estrelas) { opacity: .1; }
-body[data-tema="chuva"] .fundo-sonho :is(canvas.fundo-poeira, canvas.fundo-poeira-atras) { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .fundo-sonho canvas.fundo-tema { transition: none; } }
-
+/* ---------- v87 e v88: tema de cada ficha (temas.js e musica.js) ---------- */
+/* Com o tema aberto, o fundo vira um vídeo (v88): o céu, a lua, a névoa e o que cai se apagam por baixo dele. */
+.fundo-cena { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 1.6s ease; }
+.fundo-cena.acesa { opacity: 1; }
+.fundo-cena-meio { position: absolute; inset: 0 -14px; background: var(--foco, center) / cover no-repeat; animation: cena-chega 6s cubic-bezier(.16, .7, .2, 1) both; }
+.fundo-cena-meio video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--foco, center); }
+/* O véu: escurece o vídeo na medida de cada um, mais do lado e no alto, onde fica o texto. */
+.fundo-cena::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(9, 8, 13, .34), transparent 26%, transparent 70%, rgba(9, 8, 13, .4)),
+    linear-gradient(to right, rgba(9, 8, 13, calc(var(--veu) + .26)), rgba(9, 8, 13, var(--veu)) 62%);
+}
+@keyframes cena-chega { from { scale: 1.1; } }
+.fundo-sonho :is(.fundo-ceu-foto, canvas.fundo-estrelas, canvas.fundo-lua, canvas.fundo-nuvens, canvas.fundo-nevoa-gl, .nevoa, canvas.fundo-poeira, canvas.fundo-poeira-atras, .nevoa-baixa) { transition: opacity 1.6s ease; }
+body[data-tema] .fundo-sonho :is(.fundo-ceu-foto, canvas.fundo-estrelas, canvas.fundo-lua, canvas.fundo-nuvens, canvas.fundo-nevoa-gl, .nevoa, canvas.fundo-poeira, canvas.fundo-poeira-atras),
+body[data-tema]:not([data-tema-floresta]) .fundo-sonho :is(canvas.fundo-arvores, .nevoa-baixa) {
+  opacity: 0; visibility: hidden; transition: opacity 1.6s ease, visibility 0s 1.6s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fundo-cena { transition: none; }
+  .fundo-cena-meio { animation: none; }
+}
 /* O botão do tema na ficha: a música da pessoa; abre para trocar, calar ou desligar os temas. */
 .ficha-tema { margin-top: 12px; max-width: 560px; }
 button.tema-botao {

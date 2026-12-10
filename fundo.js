@@ -11,9 +11,9 @@
 // A névoa é desenhada pela placa de vídeo (WebGL); sem ela, voltam as manchas de névoa em CSS.
 // Quem pede ao sistema menos movimento recebe o fundo parado.
 // Ao clicar numa subaba, um sopro de poeira sai do botão (evento "sonho" com as coordenadas do clique).
-// Certas fichas têm uma cena própria (evento "tema-fundo"; os desenhos ficam em temas.js).
+// Certas fichas têm uma cena própria, em vídeo (evento "tema-fundo"; os vídeos ficam em temas.js).
 
-import { criarTemas } from './temas.js?v=87';
+import { criarTemas } from './temas.js?v=88';
 
 const parado = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -30,7 +30,7 @@ ceuFoto.className = 'fundo-ceu-foto';
 {
   const img = new Image();
   img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
-  img.src = 'fundo/ceu-estrelas.webp?v=87';
+  img.src = 'fundo/ceu-estrelas.webp?v=88';
 }
 const telaLua = criarTela('fundo-lua');
 const telaNuvens = criarTela('fundo-nuvens');     // nuvens passando pela lua (e o anel de gelo)
@@ -43,7 +43,7 @@ const telaAtras = criarTela('fundo-poeira-atras');     // o que cai longe passa 
 camada.append(ceuFoto, estrelasA, estrelasB, telaLua, telaNuvens, telaNevoa, ...nevoasCss,
   florestas[0], faixas[0], florestas[1], faixas[1], telaAtras, florestas[2], tela);
 document.body.prepend(camada);
-const temas = criarTemas(camada, { ceu: florestas[0], meio: florestas[2] });
+const temas = criarTemas(camada, florestas[0]);
 
 const pincel = tela.getContext('2d');
 const pincelAtras = telaAtras.getContext('2d');
@@ -167,7 +167,7 @@ let folhasFoto = null;           // [{ frente, verso }] em telinhas separadas
       return { frente: corta(0), verso: corta(1) };
     });
   };
-  img.src = 'fundo/folhas.webp?v=87';
+  img.src = 'fundo/folhas.webp?v=88';
 }
 
 const ESTACOES = {
@@ -373,7 +373,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=87';
+  img.src = 'lua.jpg?v=88';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -616,7 +616,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=87`;
+  img.src = `${c.foto}?v=88`;
   return img;
 });
 
@@ -832,6 +832,7 @@ function andarProfundidade(dt) {
   });
   faixas[0].style.transform = `translate3d(0, ${Math.min(par.y * 0.018, 27).toFixed(1)}px, 0)`;
   faixas[1].style.transform = `translate3d(0, ${Math.min(par.y * 0.038, 55).toFixed(1)}px, 0)`;
+  temas.mover(-par.x * 20);
 }
 
 // ---------- Tamanho e quadro a quadro ----------
@@ -855,7 +856,6 @@ function medir() {
   desenharFloresta();
   nevoaGL?.medir();
   if (parado.matches) nevoaGL?.desenhar(40);
-  temas.medir(largura, altura, escala, parado.matches);
 }
 
 function desenharGrao(x, y, r, alfa, cor) {
@@ -876,6 +876,13 @@ function quadro(agora) {
   const t = agora / 1000;
   pincel.clearRect(0, 0, largura, altura);
   pincelAtras.clearRect(0, 0, largura, altura);
+  // Com o vídeo de uma ficha cobrindo o céu, só as árvores (se ficaram na frente) e o mouse se mexem.
+  if (temas.cobre()) {
+    if (andarCorNevoa(dt) && temas.floresta() && !(quadroN++ % 4)) desenharFloresta();
+    andarProfundidade(dt);
+    sopros = [];
+    return;
+  }
   if (andarCorNevoa(dt) && !(quadroN++ % 4)) desenharFloresta();
   nevoaGL?.desenhar(t);
   vigiarDesempenho(dt);
@@ -892,7 +899,6 @@ function quadro(agora) {
     desenharGrao(x, g.y, g.r, g.brilho * pisca, g.cor);
   }
   if (clima) for (const p of caindo) desenharPedaco(p, t, dt);
-  temas.quadro(dt);
 
   sopros = sopros.filter(s => (s.vida -= dt) > 0);
   for (const s of sopros) {
