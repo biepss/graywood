@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=88';
-import { pedirTema } from './musica.js?v=88';
+import { desenharTudo } from './render.js?v=89';
+import { pedirTema } from './musica.js?v=89';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -17,6 +17,7 @@ const TABELAS = {
   calendario_estado: 'id', lembretes: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
+  mural_fios: 'id', mural_fotos: 'id',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -52,6 +53,9 @@ const editavel = tabela => ({
 
 const vinculos = editavel('vinculos');
 const objetivos = editavel('objetivos');
+const muralFios = editavel('mural_fios');    // o fio vermelho do mural: objetivo com objetivo, ou com pessoa
+const muralFotos = editavel('mural_fotos');  // onde cada foto foi pregada
+const eventos = editavel('eventos');         // o banco só deixa ler e criar (botão "Pôr na Linha do tempo")
 const lembretes = editavel('lembretes');
 const musicas = editavel('musicas');
 const temas = editavel('temas');            // a música e o fundo animado de cada pessoa do Núcleo
@@ -198,7 +202,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);

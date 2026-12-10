@@ -13,7 +13,7 @@
 // Ao clicar numa subaba, um sopro de poeira sai do botão (evento "sonho" com as coordenadas do clique).
 // Certas fichas têm uma cena própria, em vídeo (evento "tema-fundo"; os vídeos ficam em temas.js).
 
-import { criarTemas } from './temas.js?v=88';
+import { criarTemas } from './temas.js?v=89';
 
 const parado = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -30,7 +30,7 @@ ceuFoto.className = 'fundo-ceu-foto';
 {
   const img = new Image();
   img.onload = () => { ceuFoto.style.backgroundImage = `url(${img.src})`; ceuFoto.classList.add('pronta'); };
-  img.src = 'fundo/ceu-estrelas.webp?v=88';
+  img.src = 'fundo/ceu-estrelas.webp?v=89';
 }
 const telaLua = criarTela('fundo-lua');
 const telaNuvens = criarTela('fundo-nuvens');     // nuvens passando pela lua (e o anel de gelo)
@@ -167,7 +167,7 @@ let folhasFoto = null;           // [{ frente, verso }] em telinhas separadas
       return { frente: corta(0), verso: corta(1) };
     });
   };
-  img.src = 'fundo/folhas.webp?v=88';
+  img.src = 'fundo/folhas.webp?v=89';
 }
 
 const ESTACOES = {
@@ -373,7 +373,7 @@ function carregarTexturaLua() {
       desenharLua();
     } catch (erro) { console.warn('Lua: sem textura', erro); }
   };
-  img.src = 'lua.jpg?v=88';
+  img.src = 'lua.jpg?v=89';
 }
 
 function desenharLuaReal(g, c, R, p, dpr) {
@@ -616,7 +616,7 @@ const fotos = CAMADAS.map((c, i) => {
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => { desenharFloresta(); florestas[i].classList.add('pronta'); };
-  img.src = `${c.foto}?v=88`;
+  img.src = `${c.foto}?v=89`;
   return img;
 });
 

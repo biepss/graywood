@@ -1,13 +1,14 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=88';
-import { montarCalendario, MESES } from './calendario.js?v=88';
-import { painelFichaJogo } from './fichajogo.js?v=88';
-import * as musica from './musica.js?v=88';
-import { ICONES } from './icones.js?v=88';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=88';
-import { painelMapa } from './mapa.js?v=88';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=89';
+import { montarCalendario, MESES } from './calendario.js?v=89';
+import { painelFichaJogo } from './fichajogo.js?v=89';
+import * as musica from './musica.js?v=89';
+import { ICONES } from './icones.js?v=89';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=89';
+import { painelMapa } from './mapa.js?v=89';
+import { criarMural } from './mural.js?v=89';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1345,8 +1346,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=88' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=88' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=89' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=89' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1423,12 +1424,28 @@ const CORES_OBJETIVO = [
   ['cinza', 'Cinza', ''],
 ];
 
-// Mapa de objetivos (tabela objetivos, pai_id): Vesper no centro e os objetivos como galhos
-// para os dois lados (em tela estreita, só para a direita). Galhos com sub-objetivos abrem e
-// fecham no botãozinho redondo. Clicar num objetivo abre o cartão abaixo do mapa, onde o dono
-// escreve: feito, título, anotações, cor, ordem, sub-objetivos e apagar.
+// Nome curto, para caber embaixo da foto do mural.
+const nomeNaFoto = p => {
+  const nome = String(p.nome).split('/')[0].replace(/\(.*?\)/g, '').trim();
+  const primeiro = nome.split(' ')[0];
+  return nome.length > 14 && primeiro.length > 2 ? primeiro : nome;
+};
+// Situações que viram carimbo vermelho na foto do mural.
+const CARIMBOS = /^(mort[oa]|vil[ãa]o?|paradeiro|desaparecid[oa]|pres[oa]|procurad[oa])\b/i;
+
+// Objetivos em duas vistas, trocadas por um botão (a escolha fica neste navegador):
+//   - Mural: o quadro do investigador (mural.js), com papéis pregados, fotos e o fio vermelho
+//     (tabelas mural_fios e mural_fotos). O cartão do objetivo abre numa janela por cima;
+//   - Galhos: o mapa (tabela objetivos, pai_id), com Vesper no centro e os objetivos como galhos
+//     para os dois lados (em tela estreita, só para a direita). Galhos com sub-objetivos abrem e
+//     fecham no botãozinho redondo. O cartão abre abaixo do mapa.
+// No cartão o dono escreve: feito, título, anotações, cor, ordem, sub-objetivos e apagar.
+const LIMITE_ANDAMENTO = 3;
 function painelObjetivos(d) {
   const api = estado.objetivos;
+  const apiMural = api && estado.mural;
+  const CHAVE_VISTA = 'graywood-objetivos-vista';
+  let vista = localStorage.getItem(CHAVE_VISTA) === 'galhos' ? 'galhos' : 'mural';
   const caixa = h('div', { class: 'objetivos' });
   const status = h('p', { class: 'contador objetivos-status', role: 'status' });
   const estreito = matchMedia('(max-width: 760px)');
@@ -1454,7 +1471,7 @@ function painelObjetivos(d) {
 
   const executar = async (texto, acao, feito, manterAberto = aberto) => {
     status.textContent = texto;
-    for (const el of caixa.querySelectorAll('input, textarea, button')) el.disabled = true;
+    for (const el of caixa.querySelectorAll('input, textarea, button, select')) el.disabled = true;
     try {
       await acao();
       d.objetivos = await api.carregar();
@@ -1473,6 +1490,7 @@ function painelObjetivos(d) {
     if (filhos(id).length) abertos.add(id);
     desenhar();
     const cartao = caixa.querySelector('.objetivo-cartao');
+    if (caixa.querySelector('.mural-janela')) return;   // no mural o cartão abre por cima de tudo
     cartao?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     cartao?.focus({ preventScroll: true });
   };
@@ -1567,7 +1585,183 @@ function painelObjetivos(d) {
     }, 'Ordem salva.');
   };
 
-  // Cartão do objetivo escolhido, embaixo do mapa.
+  // ---------- Feito, em andamento e fio vermelho (o que só o mural mostra) ----------
+
+  const pessoaDe = id => d.pessoas.find(p => Number(p.id) === Number(id));
+  const raizDe = o => ancestrais(o)[0] || o;
+  // O dia de hoje da história (calendário), guardado como "ano-mês-dia".
+  const hojeNaHistoria = () => { const c = d.calendario_estado[0]; return c ? `${c.ano}-${c.mes}-${c.dia}` : null; };
+  const diaDe = texto => {
+    const m = /^(\d+)-(\d+)-(\d+)$/.exec(texto || '');
+    return m && MESES[m[2] - 1] ? { ano: Number(m[1]), mes: Number(m[2]), dia: Number(m[3]), quando: `${Number(m[3])} de ${MESES[m[2] - 1][0]}` } : null;
+  };
+  let carimbar = null;            // o objetivo que acabou de ser concluído: o selo de cera bate no papel dele
+
+  const marcarFeito = (o, feito) => {
+    const raiz = paiDe(o) == null;
+    const noMural = vista === 'mural' && raiz && feito;
+    if (noMural) carimbar = idDe(o);
+    const campos = { concluido: feito };
+    if (apiMural) campos.concluido_em = feito ? hojeNaHistoria() : null;
+    if (apiMural && feito && o.foco) campos.foco = false;
+    // No mural, concluir um objetivo principal fecha a janela, para o selo ser visto.
+    executar('Salvando…', () => api.mudar(o.id, campos), feito ? 'Marcado como feito.' : 'Desmarcado.', noMural ? null : aberto);
+  };
+
+  const marcarAndamento = (o, ligado) => {
+    const outros = filhos(null).filter(x => x.foco && !x.concluido && x !== o).length;
+    if (ligado && outros >= LIMITE_ANDAMENTO) { desenhar(`Já há ${LIMITE_ANDAMENTO} objetivos em andamento. Tire um deles primeiro.`); return; }
+    executar('Salvando…', () => api.mudar(o.id, { foco: ligado }), ligado ? 'Em andamento.' : 'Saiu dos que estão em andamento.');
+  };
+
+  // Um objetivo concluído pode virar um evento da Linha do tempo.
+  const eventoDe = o => d.eventos.find(e => e.titulo === o.titulo);
+  const porNoTempo = id => {
+    const o = achar(id);
+    if (!o || eventoDe(o)) return;
+    const { ano = null, mes = null, dia = null, quando = null } = diaDe(o.concluido_em) || {};
+    executar('Pondo na Linha do tempo…', async () => {
+      await estado.eventos.adicionar({ titulo: o.titulo, descricao: o.notas || null, ano, mes, dia, quando,
+        ordem: Math.max(0, ...d.eventos.map(e => Number(e.ordem) || 0)) + 1 });
+      d.eventos = await estado.eventos.carregar();
+      document.getElementById('painel-tempo')?.replaceWith(painelTempo(d));
+    }, `"${o.titulo}" entrou na Linha do tempo.`);
+  };
+
+  const mudarFios = (texto, acao, feito) => executar(texto, async () => {
+    await acao();
+    d.mural_fios = await apiMural.fios.carregar();
+  }, feito);
+  // No cartão: a que este objetivo está ligado, com "×" para soltar e uma lista para ligar.
+  const campoFios = o => {
+    const id = idDe(o);
+    const ligados = new Set([`o${id}`]);
+    const itens = [];
+    for (const f of d.mural_fios) {
+      const de = Number(f.objetivo_id), para = f.outro_id == null ? null : Number(f.outro_id);
+      if (de !== id && para !== id) continue;
+      const outro = f.pessoa_id != null ? pessoaDe(f.pessoa_id) : achar(de === id ? para : de);
+      if (!outro) continue;
+      const nome = outro.nome || outro.titulo;
+      ligados.add(f.pessoa_id != null ? `p${Number(f.pessoa_id)}` : `o${idDe(outro)}`);
+      itens.push(h('li', null, nome, h('button', { type: 'button', class: 'fio-soltar', title: 'Soltar este fio', 'aria-label': `Soltar o fio até ${nome}`,
+        onclick: () => mudarFios('Soltando o fio…', () => apiMural.fios.remover(f.id), 'Fio solto.') }, '×')));
+    }
+    const opcao = (chave, nome) => !ligados.has(chave) && h('option', { value: chave }, nome);
+    const escolha = h('select', { 'aria-label': 'Ligar com o fio vermelho a', onchange: () => {
+      const para = Number(escolha.value.slice(1));
+      if (!para) return;
+      mudarFios('Ligando…', () => apiMural.fios.adicionar({ objetivo_id: id, ...(escolha.value[0] === 'p' ? { pessoa_id: para } : { outro_id: para }) }), 'Fio preso.');
+    } },
+      h('option', { value: '' }, 'Ligar a…'),
+      h('optgroup', { label: 'Objetivos' }, filhos(null).map(x => opcao(`o${idDe(x)}`, x.titulo))),
+      h('optgroup', { label: 'Pessoas' }, d.pessoas.filter(p => !GRUPOS_OCULTOS.has(p.grupo))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(p => opcao(`p${Number(p.id)}`, p.nome))));
+    return h('div', { class: 'cartao-fios' }, h('span', { class: 'cartao-rotulo' }, 'Fio vermelho'),
+      itens.length > 0 && h('ul', null, itens), escolha);
+  };
+
+  // Onde cada papel e cada foto foram pregados. Grava em silêncio, um pedido por vez.
+  let fila = Promise.resolve();
+  const guardarLugar = acao => {
+    botaoArrumar.hidden = false;
+    fila = fila.then(acao).catch(erro => { status.textContent = 'Não deu para guardar o lugar: ' + erro.message; });
+  };
+  const botaoArrumar = h('button', { type: 'button', class: 'discreto', hidden: true, title: 'Devolver tudo ao lugar automático',
+    onclick: () => {
+      if (!confirm('Devolver todos os papéis e fotos ao lugar automático?')) return;
+      executar('Arrumando…', async () => {
+        await fila;
+        await Promise.all([
+          ...d.objetivos.filter(o => o.mural_x != null).map(o => api.mudar(o.id, { mural_x: null, mural_y: null })),
+          ...d.mural_fotos.filter(f => f.id != null).map(f => apiMural.fotos.remover(f.id)),
+        ]);
+        d.mural_fotos = await apiMural.fotos.carregar();
+      }, 'Mural arrumado.', null);
+    } }, 'Arrumar o mural');
+
+  const mural = criarMural({ h, acoes: {
+    abrir: id => escolher(id),
+    marcar: api && ((id, feito) => marcarFeito(achar(id), feito)),
+    tempo: porNoTempo,
+    lugares: apiMural && (lista => {
+      const papeis = lista.filter(l => l.tipo === 'papel' && achar(l.id)), fotos = lista.filter(l => l.tipo === 'foto');
+      for (const { id, x, y } of papeis) Object.assign(achar(id), { mural_x: x, mural_y: y });
+      const linhas = fotos.map(({ id, x, y }) => {
+        let linha = d.mural_fotos.find(f => Number(f.pessoa_id) === id);
+        if (!linha) d.mural_fotos.push(linha = { id: null, pessoa_id: id });
+        return Object.assign(linha, { x, y });
+      });
+      guardarLugar(async () => {
+        const novas = linhas.filter(l => l.id == null);
+        await Promise.all([
+          ...papeis.map(({ id, x, y }) => api.mudar(id, { mural_x: x, mural_y: y })),
+          ...linhas.filter(l => l.id != null).map(l => apiMural.fotos.mudar(l.id, { x: l.x, y: l.y })),
+        ]);
+        if (!novas.length) return;
+        await apiMural.fotos.adicionar(novas.map(({ pessoa_id, x, y }) => ({ pessoa_id, x, y })));
+        for (const f of await apiMural.fotos.carregar()) {
+          const linha = d.mural_fotos.find(l => Number(l.pessoa_id) === Number(f.pessoa_id));
+          if (linha) linha.id = f.id; else d.mural_fotos.push(f);
+        }
+      });
+    }),
+  } });
+
+  const dadosDoMural = () => {
+    const sub = id => filhos(id).map(f => ({ id: idDe(f), titulo: f.titulo, feito: !!f.concluido, sub: sub(idDe(f)) }));
+    const papeis = filhos(null).map(o => {
+      const id = idDe(o), dia = diaDe(o.concluido_em), evento = o.concluido && eventoDe(o);
+      return { id, titulo: o.titulo, notas: o.notas, cor: o.cor, foco: !!o.foco && !o.concluido, feito: !!o.concluido,
+        quando: dia && `${dia.quando} de ${dia.ano}`, carimbar: carimbar === id,
+        tempo: evento ? `#tempo/${Number(evento.id)}` : apiMural && estado.eventos ? 'pôr' : null,
+        sub: sub(id), x: o.mural_x, y: o.mural_y };
+    });
+    const pessoas = new Map(), fios = new Map();
+    for (const f of d.mural_fios) {
+      const de = achar(Number(f.objetivo_id));
+      if (!de) continue;
+      const a = `o${idDe(raizDe(de))}`;
+      let b = null;
+      if (f.pessoa_id != null) {
+        const p = pessoaDe(f.pessoa_id);
+        if (p) { pessoas.set(Number(p.id), p); b = `p${Number(p.id)}`; }
+      } else {
+        const para = achar(Number(f.outro_id));
+        if (para) b = `o${idDe(raizDe(para))}`;
+      }
+      if (b && a !== b) fios.set([a, b].sort().join(' '), [a, b]);
+    }
+    const fotos = [...pessoas].map(([id, p]) => {
+      const lugar = d.mural_fotos.find(f => Number(f.pessoa_id) === id);
+      const situacao = String(p.situacao || '');
+      return { id, nome: nomeNaFoto(p), iniciais: iniciais(p.nome), url: fotosDe(p)[0]?.url || null, href: linkPessoa(p),
+        carimbo: situacao.length <= 24 && CARIMBOS.test(situacao) ? situacao : null, x: lugar?.x ?? null, y: lugar?.y ?? null };
+    });
+    return { papeis, fotos, fios: [...fios.values()] };
+  };
+
+  // No mural, o cartão abre numa janela por cima da página. Clicar fora ou apertar Esc fecha,
+  // menos quando há algo escrito que ainda não foi salvo.
+  const janela = (secao, nova) => {
+    let baixou = false;
+    const tentarFechar = () => {
+      if (secao.mudou?.()) { status.textContent = 'Há mudanças sem salvar. Salve ou clique em Fechar.'; return; }
+      fechar();
+    };
+    const dlg = h('dialog', { class: `mural-janela${nova ? ' nova' : ''}`,
+      oncancel: e => { e.preventDefault(); tentarFechar(); },
+      onclose: () => { if (aberto != null && dlg.isConnected) fechar(); },
+      onpointerdown: e => { baixou = e.target === dlg; },
+      onclick: e => { if (baixou && e.target === dlg) tentarFechar(); } }, secao, status);
+    secao.setAttribute('autofocus', '');
+    return dlg;
+  };
+  window.addEventListener('hashchange', () => {
+    if (caixa.isConnected && caixa.querySelector('.mural-janela')) fechar();
+  });
+
+  // Cartão do objetivo escolhido: embaixo do mapa, ou na janela do mural.
   const cartao = o => {
     const id = idDe(o);
     const sub = filhos(id);
@@ -1604,13 +1798,17 @@ function painelObjetivos(d) {
     const quantos = descendentes(id).length;
     const irmaos = filhos(paiDe(o));
     const posicao = irmaos.findIndex(x => x.id === o.id);
-    return h('section', { class: `objetivo-cartao objetivo-editor${o.cor ? ' cor-' + o.cor : ''}`, tabindex: '-1', 'aria-label': `Editar: ${o.titulo}` },
+    const principal = apiMural && paiDe(o) == null;
+    const secao = h('section', { class: `objetivo-cartao objetivo-editor${o.cor ? ' cor-' + o.cor : ''}`, tabindex: '-1', 'aria-label': `Editar: ${o.titulo}` },
       caminho,
-      h('label', { class: 'cartao-feito' },
-        h('input', { type: 'checkbox', checked: !!o.concluido,
-          onchange: e => executar('Salvando…', () => api.mudar(id, { concluido: e.target.checked }),
-            e.target.checked ? 'Marcado como feito.' : 'Desmarcado.') }),
-        'Feito'),
+      h('div', { class: 'cartao-marcas' },
+        h('label', { class: 'cartao-feito' },
+          h('input', { type: 'checkbox', checked: !!o.concluido, onchange: e => marcarFeito(o, e.target.checked) }), 'Feito'),
+        principal && !o.concluido && h('label', { class: 'cartao-feito', title: `Fica grande no meio do mural (até ${LIMITE_ANDAMENTO})` },
+          h('input', { type: 'checkbox', checked: !!o.foco, onchange: e => marcarAndamento(o, e.target.checked) }), 'Em andamento'),
+        principal && o.concluido && estado.eventos && (eventoDe(o)
+          ? h('a', { href: `#tempo/${Number(eventoDe(o).id)}` }, 'Na Linha do tempo')
+          : h('button', { type: 'button', class: 'discreto', onclick: () => porNoTempo(id) }, 'Pôr na Linha do tempo'))),
       h('label', null, h('span', null, 'Objetivo'), titulo),
       h('label', null, h('span', null, 'Anotações'), notas),
       h('div', { class: 'cores-campo' }, h('span', null, 'Cor'), amostras),
@@ -1626,7 +1824,10 @@ function painelObjetivos(d) {
           if (confirm(aviso)) executar('Apagando…', () => api.remover(o.id), 'Apagado.', null);
         } }, 'Apagar')),
       listaSub,
-      campoNovo(id, 'Novo sub-objetivo'));
+      campoNovo(id, 'Novo sub-objetivo'),
+      principal && campoFios(o));
+    secao.mudou = () => titulo.value.trim() !== o.titulo || notas.value.trim() !== (o.notas || '').trim() || cor !== (o.cor || null);
+    return secao;
   };
 
   // Os fios são desenhados depois que o mapa está na tela, medindo onde cada objetivo ficou.
@@ -1747,20 +1948,49 @@ function painelObjetivos(d) {
     const escolhido = aberto != null ? achar(aberto) : null;
     if (novoEm && !achar(novoEm)) novoEm = undefined;
     if (movendo != null && !achar(movendo)) movendo = null;
-    const rolagem = h('div', { class: 'mapa-rolagem' }, montarMapa());
+    // Mudar de galho só faz sentido no mapa: enquanto escolhe, os galhos aparecem.
+    const noMural = vista === 'mural' && movendo == null;
+    if (noMural) { novoEm = undefined; observador?.disconnect(); }
+    const rolagem = noMural ? null : h('div', { class: 'mapa-rolagem' }, montarMapa());
+    const janelaAntiga = caixa.querySelector('.mural-janela');
+    const rolagemJanela = janelaAntiga?.scrollTop || 0;
+    const secaoAberta = escolhido && movendo == null ? cartao(escolhido) : null;
+    const janelaNova = noMural && secaoAberta ? janela(secaoAberta, !janelaAntiga) : null;
+    botaoArrumar.disabled = false;
+    botaoArrumar.hidden = !apiMural || !(d.mural_fotos.length || d.objetivos.some(o => o.mural_x != null));
     caixa.replaceChildren(...[
-      h('ul', { class: 'cores-legenda', 'aria-label': 'O que as cores querem dizer' }, legenda.map(([valor, nome, sentido]) =>
-        h('li', null, h('span', { class: `cor-ponto cor-${valor}`, 'aria-hidden': 'true' }), `${nome}: ${sentido}`))),
+      h('div', { class: 'objetivos-barra' },
+        h('ul', { class: 'cores-legenda', 'aria-label': 'O que as cores querem dizer' }, legenda.map(([valor, nome, sentido]) =>
+          h('li', null, h('span', { class: `cor-ponto cor-${valor}`, 'aria-hidden': 'true' }), `${nome}: ${sentido}`))),
+        noMural && botaoArrumar,
+        h('div', { class: 'objetivos-vistas', role: 'group', 'aria-label': 'Jeito de ver os objetivos' },
+          [['mural', 'Mural'], ['galhos', 'Galhos']].map(([chave, nome]) => h('button', { type: 'button', 'aria-pressed': String(vista === chave),
+            onclick: () => {
+              if (vista === chave && movendo == null) return;
+              vista = chave; aberto = null; movendo = null;
+              localStorage.setItem(CHAVE_VISTA, chave);
+              desenhar();
+            } }, nome)))),
       movendo != null && achar(movendo) && h('div', { class: 'mover-aviso', role: 'status' },
         h('span', null, 'Mudando ', h('strong', null, `"${achar(movendo).titulo}"`),
           ' de galho. Clique no objetivo que vai recebê-lo, ou no Vesper para virar objetivo principal.'),
         h('button', { type: 'button', class: 'discreto', onclick: cancelarMover }, 'Cancelar')),
-      rolagem,
-      escolhido && movendo == null && cartao(escolhido),
-      api && !escolhido && movendo == null && campoNovo(null, 'Novo objetivo'),
-      api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'),
+      noMural ? mural.el : rolagem,
+      janelaNova || secaoAberta,
+      api && (noMural || !escolhido) && movendo == null && campoNovo(null, 'Novo objetivo'),
+      // Com a janela aberta, o aviso ("Salvo.") fica dentro dela.
+      janelaNova ? null : api ? status : h('p', { class: 'contador' }, 'Para escrever aqui, entre no site com o seu usuário.'),
     ].filter(Boolean));
-    rolagem.scrollLeft = rolagemX;
+    if (rolagem) rolagem.scrollLeft = rolagemX;
+    if (noMural) {
+      mural.desenhar(dadosDoMural());
+      if (carimbar != null) {
+        const papel = mural.papel(carimbar);
+        carimbar = null;
+        if (papel?.offsetWidth) papel.scrollIntoView({ block: 'center', behavior: poucoMovimento.matches ? 'auto' : 'smooth' });
+      }
+    }
+    if (janelaNova) { janelaNova.showModal(); janelaNova.scrollTop = rolagemJanela; }
     const campo = caixa.querySelector('.no-novo');
     if (campo) { campo.focus({ preventScroll: true }); campo.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   };
@@ -1909,7 +2139,8 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [],
-    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [], ...dados,
+    ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
+    mural_fios: [], mural_fotos: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
@@ -1922,6 +2153,8 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.textosFragmentos = opcoes.textosFragmentos || null;
   estado.musicas = opcoes.musicas || null;
   estado.temas = opcoes.temas || null;
+  estado.mural = opcoes.muralFios && opcoes.muralFotos ? { fios: opcoes.muralFios, fotos: opcoes.muralFotos } : null;
+  estado.eventos = opcoes.eventos || null;
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
@@ -1948,7 +2181,11 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     hoje: d.calendario_estado[0] || null,
     lembretes: d.lembretes,
     eventos: d.eventos,
-    api: opcoes.calendario && opcoes.lembretes ? { marcarHoje: opcoes.calendario.marcarHoje, lembretes: opcoes.lembretes } : null,
+    // O dia de hoje também serve ao mural dos objetivos (o dia em que um foi concluído).
+    api: opcoes.calendario && opcoes.lembretes ? { lembretes: opcoes.lembretes, marcarHoje: async dia => {
+      await opcoes.calendario.marcarHoje(dia);
+      d.calendario_estado = [{ ...d.calendario_estado[0], ...dia }];
+    } } : null,
   });
   // Aba Ficha: a ficha editável (tabela ficha_jogo). Sem ela, a cópia só de leitura (tabelas ficha_*).
   const fichaJogo = d.ficha_jogo[0]
