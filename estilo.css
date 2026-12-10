@@ -282,6 +282,13 @@ details.cartao[open] { border-color: #4b4553; background: var(--cartao-2); }
 .papel { color: var(--suave); font-size: .88rem; width: 100%; }
 .situacao { font-size: .72rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--borda); color: var(--suave); }
 .situacao.morto, .situacao.morta { border-color: #5a3836; color: #d39a96; }
+/* Vilões da campanha: selo vermelho na frente do nome (lista de pessoas e topo da ficha). */
+.selo-vilao {
+  display: inline-block; margin-right: 9px; padding: 2px 9px; border-radius: 999px; vertical-align: middle;
+  font-size: .7rem; font-weight: 600; line-height: 1.5; letter-spacing: .08em; text-transform: uppercase;
+  color: #ffd9d4; background: #6b1f22; border: 1px solid #b0484a; -webkit-text-fill-color: #ffd9d4; text-shadow: none;
+}
+.ficha-titulo h1 .selo-vilao { font-size: .85rem; margin-right: 14px; padding: 3px 12px; }
 .para-ele { border-left: 2px solid var(--vermelho); padding-left: 10px; }
 .relacoes { list-style: none; padding: 0; margin: 10px 0 0; font-size: .92rem; }
 .relacoes li { padding: 6px 0; border-top: 1px solid var(--borda); }

@@ -1,13 +1,13 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=85';
-import { montarCalendario, MESES } from './calendario.js?v=85';
-import { painelFichaJogo } from './fichajogo.js?v=85';
-import * as musica from './musica.js?v=85';
-import { ICONES } from './icones.js?v=85';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=85';
-import { painelMapa } from './mapa.js?v=85';
+import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=86';
+import { montarCalendario, MESES } from './calendario.js?v=86';
+import { painelFichaJogo } from './fichajogo.js?v=86';
+import * as musica from './musica.js?v=86';
+import { ICONES } from './icones.js?v=86';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=86';
+import { painelMapa } from './mapa.js?v=86';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -639,7 +639,7 @@ function paginaPessoa(p, sub, base) {
   const topo = h('header', { class: 'ficha-topo' },
     retrato(p, 'retrato', `${base}/fotos`),
     h('div', { class: 'ficha-titulo' },
-      h('h1', null, p.nome),
+      h('h1', null, seloVilao(p), p.nome),
       p.papel && !ehProtagonista(p) && h('p', { class: 'ficha-papel' }, p.papel),
       epigrafe && h('blockquote', null, epigrafe.valor),
       chips.length > 0 && h('ul', { class: 'chips' }, chips.map(t => h('li', null, t)))));
@@ -737,7 +737,7 @@ function painelPessoas() {
   const cartoes = pessoas => h('div', { class: 'grade' }, pessoas.map((p, i) => h('a', { class: 'cartao pessoa-link carta', href: `#pessoa/${p.id}`, style: `--i:${Math.min(i, 14)}` },
     retrato(p, 'mini'),
     h('div', null,
-      h('strong', null, p.nome),
+      h('strong', null, seloVilao(p), p.nome),
       situacaoVisivel(p.situacao) && h('span', { class: `situacao ${/^mort[oa]\b/i.test(p.situacao) ? 'morto' : ''}` }, situacaoVisivel(p.situacao)),
       p.papel && h('span', { class: 'papel' }, p.papel)))));
   for (const [grupo, pessoas] of ordenados) {
@@ -1173,8 +1173,14 @@ const NOMES_CIRCULO = { 1: 'Primeiro nível', 2: 'Segundo nível', 3: 'Terceiro 
 // Ao lado do nome, "Vivo"/"Viva" não aparece (é o normal); só quem morreu ou outra situação.
 // Se depois do "Vivo;" vier mais alguma coisa, mostra só essa parte. (O banco guarda tudo como está.)
 function situacaoVisivel(situacao) {
-  const resto = String(situacao || '').replace(/^\s*viv[oa]\b[\s;,.:-]*/i, '').trim();
+  const resto = String(situacao || '').replace(VILAO, '').replace(/^\s*viv[oa]\b[\s;,.:-]*/i, '').trim();
   return resto ? resto[0].toUpperCase() + resto.slice(1) : null;
+}
+// Vilões da campanha: a situação começa com "Vilão" ou "Vilã" (ex.: "Vilã; morta"). O selo vai na frente do nome.
+const VILAO = /^\s*(vil(?:ão|ã))(?![a-zà-ú])[\s;,.:-]*/i;
+function seloVilao(p) {
+  const tipo = String(p.situacao || '').match(VILAO)?.[1];
+  return tipo && h('span', { class: 'selo-vilao' }, tipo[0].toUpperCase() + tipo.slice(1).toLowerCase());
 }
 // O nível de uma pessoa no Núcleo (o mais de dentro, se ela aparecer mais de uma vez no desenho).
 const nivelNoNucleo = p => {
@@ -1274,8 +1280,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=85' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=85' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=86' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=86' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
