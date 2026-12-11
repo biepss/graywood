@@ -5,7 +5,7 @@
 // em cinza; a cor, o choque e o redemoinho são feitos na placa de vídeo. Sem placa de vídeo (ou para quem
 // pede menos movimento), a passagem vira um simples escurecer e clarear.
 
-const VERSAO = 'v=90';
+const VERSAO = 'v=91';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- Os dois vídeos, baixados antes da hora ----------
