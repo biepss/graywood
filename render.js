@@ -1,16 +1,16 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=93';
-import { montarCalendario, MESES } from './calendario.js?v=93';
-import { painelFichaJogo } from './fichajogo.js?v=93';
-import * as musica from './musica.js?v=93';
-import { ICONES } from './icones.js?v=93';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=93';
-import { painelMapa } from './mapa.js?v=93';
-import { criarMural } from './mural.js?v=93';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=93';
-import { criarSonhar } from './sonhar.js?v=93';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=94';
+import { montarCalendario, MESES } from './calendario.js?v=94';
+import { painelFichaJogo } from './fichajogo.js?v=94';
+import * as musica from './musica.js?v=94';
+import { ICONES } from './icones.js?v=94';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=94';
+import { painelMapa } from './mapa.js?v=94';
+import { criarMural } from './mural.js?v=94';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=94';
+import { criarSonhar } from './sonhar.js?v=94';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1348,8 +1348,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=93' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=93' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=94' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=94' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';

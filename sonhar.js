@@ -1,14 +1,15 @@
-// A parte escondida do site: um céu sem abas e sem cartões. Os lugares são olhos que giram devagar em volta do
-// nome e se abrem para um vídeo de tela cheia; os ecos (frases) atravessam o céu. Um par de olhos, um vermelho e um
+// A parte escondida do site: um céu sem abas e sem cartões. Os lugares são rasgos na névoa que giram devagar em
+// volta do nome e se abrem para um vídeo de tela cheia; os ecos (frases) atravessam o céu. Um par de olhos, um vermelho e um
 // verde, leva às criaturas: uma tela partida em duas, com os pesadelos de um lado e os sonhos do outro.
 //
 // Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
-// Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A moldura dos olhos é tinta de verdade (mancha.webp).
-import { TEMAS } from './temas.js?v=93';
-import { tocarSonho } from './sonho.js?v=93';
-import { emPassagem } from './nevoa.js?v=93';
+// Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
+// a moldura dos olhos das criaturas é tinta de verdade (mancha.webp).
+import { TEMAS } from './temas.js?v=94';
+import { tocarSonho } from './sonho.js?v=94';
+import { emPassagem } from './nevoa.js?v=94';
 
-const VERSAO = 'v=93';
+const VERSAO = 'v=94';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -83,17 +84,19 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     ceu.append(...[imagem(p.foto, p.foco), ceuVideo = filme(p, 'sonhar-filme', false), falha].filter(Boolean));
   }
 
-  // ---------- A chegada: o céu falha ----------
-  // Recém-chegado, o céu ainda não assentou: faixas dele pulam para o lado com as cores trocadas, blocos saem do
-  // lugar, o céu inteiro troca de cor num piscar, e aos poucos tudo se acalma.
+  // ---------- O fundo falha ----------
+  // Recém-chegado, o fundo ainda não assentou: um surto, um respiro, outro surto junto com o nome. E enquanto se está
+  // lá ele continua falhando de tempos em tempos, em surtos curtos: faixas pulam para o lado com as cores trocadas,
+  // blocos saem do lugar, o fundo inteiro troca de cor num piscar. Nos lugares e nas criaturas também, com o fundo
+  // que estiver à vista (nas criaturas, o pesadelo vaza no sonho e o sonho no pesadelo).
   const falha = h('canvas', { class: 'sonhar-falha', 'aria-hidden': 'true' });
   const CORES = ['hue-rotate(90deg) saturate(5) brightness(1.3)', 'sepia(1) hue-rotate(250deg) saturate(9) brightness(1.2)', 'hue-rotate(220deg) saturate(5) contrast(1.5)',
     'saturate(6) brightness(1.6)', 'hue-rotate(300deg) saturate(6)', 'sepia(1) hue-rotate(60deg) saturate(9)', 'hue-rotate(140deg) saturate(8) contrast(1.8)'];
   const sorte = a => a[Math.floor(Math.random() * a.length)];
   // Quanto falha em cada momento da chegada (de 0 a 1): um surto, um respiro, outro surto junto com o nome, e a calma.
   const surtos = u => (u < 0.22 ? 0.9 : u < 0.32 ? 0.12 : u < 0.56 ? 0.8 : u < 0.72 ? 0.35 : u < 0.86 ? 0.14 : 0.05);
-  let relogioFalha = 0;
-  function falhar(inicio, dura) {
+  let relogioFalha = 0, proximaFalha = 0;
+  function falhar(inicio, dura, curva) {
     cancelAnimationFrame(relogioFalha);
     const ctx = falha.getContext('2d');
     if (!ctx || !movimento()) return;
@@ -101,42 +104,77 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     let ultimo = -1;
     const passo = agora => {
       const t = (agora - t0) / 1000;
-      if (!aberto || t > dura) { ctx.clearRect(0, 0, falha.width, falha.height); return; }
+      if (!aberto || t > dura) { ctx.clearRect(0, 0, falha.width, falha.height); raiz.classList.remove('tremendo'); if (aberto) agendarFalha(); return; }
       relogioFalha = requestAnimationFrame(passo);
       const tique = Math.floor(t * 14);
       if (t < 0 || tique === ultimo) return;
       ultimo = tique;
-      riscar(ctx, surtos(t / dura));
+      riscar(ctx, curva(t / dura));
     };
     relogioFalha = requestAnimationFrame(passo);
+  }
+  // O próximo surto vem em meio segundo a dois e meio; um em cada três é forte (e, no céu, o nome treme junto).
+  function agendarFalha() {
+    clearTimeout(proximaFalha);
+    proximaFalha = setTimeout(() => {
+      if (!aberto) return;
+      if (document.hidden || forma) { agendarFalha(); return; }
+      const forte = Math.random() < 0.33, forca = (cena ? 0.7 : 1) * (forte ? 0.95 : 0.7);
+      if (forte && !cena && !raiz.classList.contains('chegando')) { raiz.classList.remove('tremendo'); void raiz.offsetWidth; raiz.classList.add('tremendo'); }
+      falhar(0, forte ? 0.5 + Math.random() * 0.7 : 0.18 + Math.random() * 0.35, () => forca);
+    }, 500 + Math.random() * 2000);
+  }
+  function pararFalha() {
+    clearTimeout(proximaFalha); cancelAnimationFrame(relogioFalha);
+    falha.getContext('2d')?.clearRect(0, 0, falha.width, falha.height);
+    raiz.classList.remove('tremendo');
+  }
+  // A falha fica logo acima do fundo que está à vista, embaixo do resto.
+  function porFalha() {
+    const veu = cena?.el.querySelector(':scope > .sonhar-cena-veu');
+    if (veu) veu.before(falha); else if (falha.parentNode !== ceu && ceu.childElementCount) ceu.append(falha);
+  }
+  // De onde a falha tira os pedaços: o fundo à vista (o vídeo, ou a foto enquanto o vídeo não chega).
+  function fontesDaFalha() {
+    const caixas = cena ? cena.el.querySelectorAll('.sonhar-cena-fundo, .sonhar-metade-dentro') : [ceu];
+    return [...caixas].map(cx => [...cx.children].find(e => e.tagName === 'VIDEO' && e.readyState >= 2)
+      || [...cx.children].find(e => e.tagName === 'IMG' && e.complete && e.naturalWidth)).filter(Boolean);
+  }
+  // Onde o vídeo aparece na tela: cobrindo tudo, com o mesmo foco que ele tem lá.
+  function enquadrar(f, W, H) {
+    const fw = f.videoWidth || f.naturalWidth, fh = f.videoHeight || f.naturalHeight, k = Math.max(W / fw, H / fh);
+    const [px, py] = getComputedStyle(f).objectPosition.split(' ').map(x => (x.endsWith('%') ? parseFloat(x) / 100 : 0.5));
+    return { f, fw, fh, k, dw: fw * k, dh: fh * k, ox: (W - fw * k) * (px ?? 0.5), oy: (H - fh * k) * (py ?? 0.5) };
   }
   function riscar(ctx, forca) {
     const W = falha.clientWidth, H = falha.clientHeight;
     if (falha.width !== W || falha.height !== H) { falha.width = W; falha.height = H; }
     ctx.clearRect(0, 0, W, H);
-    const fonte = vista(), fw = fonte?.videoWidth || fonte?.naturalWidth, fh = fonte?.videoHeight || fonte?.naturalHeight;
-    if (!fw || !W || Math.random() > forca) return;
-    // O céu como o vídeo o mostra: cobrindo a tela, com o foco um pouco à esquerda.
-    const k = Math.max(W / fw, H / fh), dw = fw * k, dh = fh * k, ox = (W - dw) * 0.3, oy = (H - dh) * 0.5;
+    const fontes = fontesDaFalha();
+    if (!fontes.length || !W || Math.random() > forca) return;
+    const vistas = fontes.map(f => enquadrar(f, W, H));
     if (Math.random() < forca * 0.3) {
-      ctx.globalAlpha = 0.55; ctx.filter = sorte(CORES); ctx.drawImage(fonte, ox, oy, dw, dh); ctx.globalAlpha = 1;
+      const { f, ox, oy, dw, dh } = sorte(vistas);
+      ctx.globalAlpha = 0.55; ctx.filter = sorte(CORES); ctx.drawImage(f, ox, oy, dw, dh); ctx.globalAlpha = 1;
     }
     for (let i = 0, n = 2 + Math.floor(Math.random() * 8 * forca); i < n; i++) {
+      const { f, ox, oy, dw, dh } = sorte(vistas);
       const y = Math.random() * H, alto = H * (0.008 + Math.random() * (Math.random() < 0.3 ? 0.16 : 0.05));
       const dx = (Math.random() - 0.5) * W * 0.3 * forca;
       ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, alto); ctx.clip();
-      ctx.filter = sorte(CORES); ctx.drawImage(fonte, ox + dx, oy, dw, dh);
+      ctx.filter = sorte(CORES); ctx.drawImage(f, ox + dx, oy, dw, dh);
       // As cores se separam: a mesma faixa, um pouco deslocada, tirada dela mesma.
       if (Math.random() < 0.55) {
         ctx.filter = 'none'; ctx.globalCompositeOperation = 'difference';
-        ctx.drawImage(fonte, ox + dx + (6 + Math.random() * 18) * (Math.random() < 0.5 ? -1 : 1), oy, dw, dh);
+        ctx.drawImage(f, ox + dx + (6 + Math.random() * 18) * (Math.random() < 0.5 ? -1 : 1), oy, dw, dh);
       }
       ctx.restore();
     }
     for (let i = 0, m = Math.floor(Math.random() * 6 * forca); i < m; i++) {
+      const { f, fw, fh, k } = sorte(vistas);
       const bw = W * (0.04 + Math.random() * 0.16), bh = H * (0.03 + Math.random() * 0.12);
       ctx.filter = sorte(CORES);
-      ctx.drawImage(fonte, Math.random() * fw * 0.8, Math.random() * fh * 0.8, bw / k, bh / k, Math.random() * (W - bw), Math.random() * (H - bh), bw, bh);
+      ctx.drawImage(f, Math.random() * fw * 0.8, Math.random() * fh * 0.8, bw / k, bh / k, Math.random() * (W - bw), Math.random() * (H - bh), bw, bh);
     }
     ctx.filter = 'none';
     if (Math.random() < 0.5) {
@@ -156,7 +194,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const p = paisagem(x.fundo) || paisagem('nuvens');
     const olho = h('span', { class: 'sonhar-olho' }, imagem(capaDe(x), fotoDe(x) ? null : p.foco));
     olho.style.setProperty('--pisca', `${-(i * 3.7) % 13}s`);
-    const a = h('a', { class: 'sonhar-portal', href: `#sonhar/${x.id}` }, h('span', { class: 'sonhar-aro' }, olho), h('span', { class: 'sonhar-nome' }, x.nome));
+    const rasgo = (i % 3) + 1;
+    const a = h('a', { class: `sonhar-portal rasgo-${rasgo}`, href: `#sonhar/${x.id}` }, h('span', { class: 'sonhar-aro' }, olho), h('span', { class: 'sonhar-nome' }, x.nome));
     // Com o mouse por cima, o olho ganha vida (o vídeo só é baixado nessa hora).
     let video = null;
     const olhar = () => {
@@ -169,7 +208,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     a.addEventListener('pointerenter', olhar); a.addEventListener('pointerleave', deixar);
     a.addEventListener('focus', () => a.matches(':focus-visible') && olhar()); a.addEventListener('blur', deixar);
     a.style.setProperty('--i', i);
-    return { el: a, id: x.id, x: 0, y: 0 };
+    return { el: a, id: x.id, x: 0, y: 0, rasgo };
   }
 
   // A entrada das criaturas: dois olhos de verdade que piscam e seguem o mouse.
@@ -297,8 +336,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
 
   // ---------- Entrar num lugar (ou chegar perto de uma criatura) ----------
   const daMascara = CSS.supports('mask-size', '10px') || CSS.supports('-webkit-mask-size', '10px');
-  // O olho abre: a moldura de tinta cresce de onde estava até engolir a tela (ou o contrário, ao fechar).
-  function olho(el, de, fechar) {
+  // A névoa se rasga: o rasgo cresce de onde estava até engolir a tela (ou o contrário, ao fechar).
+  function rasgar(el, de, fechar) {
     if (!movimento() || !daMascara) return el.animate([{ opacity: fechar ? 1 : 0 }, { opacity: fechar ? 0 : 1 }], { duration: 500, fill: 'forwards' }).finished;
     const W = innerWidth, H = innerHeight, R = Math.hypot(W, H), razao = 415 / 720;
     const passo = (cx, cy, w, alt) => {
@@ -306,18 +345,18 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       return { maskSize: tam, maskPosition: pos, webkitMaskSize: tam, webkitMaskPosition: pos };
     };
     const w0 = de.w || 240;
-    const quadros = [passo(de.x, de.y, w0, 0.5), passo((de.x + W / 2) / 2, (de.y + H / 2) / 2, R * 0.55, 1), passo(W / 2, H / 2, R * 3.1, 1)];
+    const quadros = [passo(de.x, de.y, w0, 1), passo((de.x + W / 2) / 2, (de.y + H / 2) / 2, R * 0.55, 1), passo(W / 2, H / 2, R * 3.1, 1)];
     quadros[1].offset = 0.42;
     if (fechar) { quadros.reverse(); quadros[1].offset = 0.58; }
-    el.classList.add('com-olho');
+    el.classList.add('com-rasgo', `rasgo-${de.rasgo || 1}`);
     const anim = el.animate(quadros, { duration: fechar ? 900 : 1500, easing: fechar ? 'cubic-bezier(.5, 0, .4, 1)' : 'cubic-bezier(.45, 0, .25, 1)', fill: fechar ? 'forwards' : 'none' });
-    return anim.finished.then(() => { if (!fechar) el.classList.remove('com-olho'); });
+    return anim.finished.then(() => { if (!fechar) el.classList.remove('com-rasgo'); });
   }
   const origemDe = id => {
     const p = portais.find(x => x.id === id) || vagantes.find(v => v.el.getAttribute('href') === `#sonhar/${id}`);
     const bolha = !p && cena?.el.querySelector(`.sonhar-ser[href="#sonhar/${id}"] .sonhar-bolha`)?.getBoundingClientRect();
     if (bolha?.width) return { x: bolha.left + bolha.width / 2, y: bolha.top + bolha.height / 2, w: bolha.width };
-    return p && p.el.isConnected ? { x: p.x, y: p.y, w: portais.includes(p) ? largura : 110 } : { x: innerWidth / 2, y: innerHeight / 2, w: 200 };
+    return p && p.el.isConnected ? { x: p.x, y: p.y, w: portais.includes(p) ? largura : 110, rasgo: p.rasgo } : { x: innerWidth / 2, y: innerHeight / 2, w: 200 };
   };
   function soltarCena(velha, quando) {
     const el = velha.el;
@@ -398,8 +437,9 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const recua = !jaEsta && velha && por(velha.id)?.tipo === 'criatura' && velha.volta.href === `#sonhar/${nova.id}`;
     const de = origemDe(nova.id);
     cena = nova;
-    // Voltando de uma criatura, o lugar já está atrás dela: é o olho dela que se fecha.
+    // Voltando de uma criatura, o lugar já está atrás dela: é o rasgo dela que se fecha.
     if (recua) palco.insertBefore(nova.el, velha.el); else palco.append(nova.el);
+    porFalha();
     posicionar();
     raiz.classList.add('em-cena');
     pausa = false;
@@ -407,19 +447,20 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     voltar.textContent = nova.volta.nome;
     voltar.setAttribute('href', nova.volta.href);
     mudar.hidden = !api || nova.id === SERES;
-    const abriu = jaEsta || recua ? Promise.resolve() : olho(nova.el, de, false);
-    if (velha) soltarCena(velha, recua ? olho(velha.el, origemDe(velha.id), true) : abriu);
+    const abriu = jaEsta || recua ? Promise.resolve() : rasgar(nova.el, de, false);
+    if (velha) soltarCena(velha, recua ? rasgar(velha.el, origemDe(velha.id), true) : abriu);
     abriu.then(() => { if (cena === nova) { alto.classList.add('longe'); pararCeu(); } }).catch(() => {});
   }
   function fecharCena(depressa) {
     if (!cena) return;
     const velha = cena;
     cena = null;
+    porFalha();
     alto.classList.remove('longe');
     raiz.classList.remove('em-cena');
     voltar.hidden = mudar.hidden = true;
     if (aberto) tocarCeu();
-    soltarCena(velha, depressa ? null : olho(velha.el, origemDe(velha.id), true));
+    soltarCena(velha, depressa ? null : rasgar(velha.el, origemDe(velha.id), true));
   }
 
   // ---------- Dar forma a um sonho (criar e mudar) ----------
@@ -566,7 +607,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       raiz.classList.remove('chegando'); void raiz.offsetWidth; raiz.classList.add('chegando');
       clearTimeout(relogioChegada);
       relogioChegada = setTimeout(() => raiz.classList.remove('chegando'), emPassagem() ? 10500 : 8000);
-      falhar(emPassagem() ? 2.1 : 0.25, emPassagem() ? 4.2 : 3.2);
+      falhar(emPassagem() ? 2.1 : 0.25, emPassagem() ? 4.2 : 3.2, surtos);
       document.documentElement.classList.add('no-sonhar');
       dispatchEvent(new CustomEvent('sonhar', { detail: { aberto: true } }));
       desenharCeu();
@@ -589,6 +630,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     if (!aberto) return;
     aberto = false;
     fecharForma(); fecharCena(true);
+    pararFalha();
     clearTimeout(relogioEco);
     ecos.replaceChildren();
     pararCeu();
