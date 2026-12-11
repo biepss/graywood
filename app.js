@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=89';
-import { pedirTema } from './musica.js?v=89';
+import { desenharTudo } from './render.js?v=90';
+import { pedirTema } from './musica.js?v=90';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -17,7 +17,7 @@ const TABELAS = {
   calendario_estado: 'id', lembretes: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
-  mural_fios: 'id', mural_fotos: 'id',
+  mural_fios: 'id', mural_fotos: 'id', sonhar: 'ordem',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -167,6 +167,24 @@ const fotos = {
   },
 };
 
+// A parte escondida (clique no nome do site): lugares, criaturas e ecos. As fotos ficam na pasta "sonhar".
+const sonhar = {
+  ...editavel('sonhar'),
+  async enviarFoto(arquivo, nome) {
+    const blob = await reduzir(arquivo);
+    const caminho = `sonhar/${Date.now()}-${limparNome(nome) || 'foto'}.${extensao(blob.type)}`;
+    const { error } = await banco.storage.from(BALDE).upload(caminho, blob, { contentType: blob.type, upsert: false });
+    if (error) throw error;
+    return caminho;
+  },
+  apagarFoto: caminho => fotos.apagar(caminho),
+  async enderecos(caminhos) {
+    const { data, error } = await banco.storage.from(BALDE).createSignedUrls(caminhos, 60 * 60 * 12);
+    if (error) throw error;
+    return new Map(data.filter(s => s.signedUrl).map(s => [s.path, s.signedUrl]));
+  },
+};
+
 async function buscarTudo() {
   const pares = await Promise.all(Object.entries(TABELAS).map(async ([tabela, coluna]) => {
     const { data, error } = await banco.from(tabela).select(COLUNAS[tabela] || '*').order(coluna);
@@ -202,7 +220,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);

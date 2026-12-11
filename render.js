@@ -1,14 +1,16 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=89';
-import { montarCalendario, MESES } from './calendario.js?v=89';
-import { painelFichaJogo } from './fichajogo.js?v=89';
-import * as musica from './musica.js?v=89';
-import { ICONES } from './icones.js?v=89';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=89';
-import { painelMapa } from './mapa.js?v=89';
-import { criarMural } from './mural.js?v=89';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=90';
+import { montarCalendario, MESES } from './calendario.js?v=90';
+import { painelFichaJogo } from './fichajogo.js?v=90';
+import * as musica from './musica.js?v=90';
+import { ICONES } from './icones.js?v=90';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=90';
+import { painelMapa } from './mapa.js?v=90';
+import { criarMural } from './mural.js?v=90';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=90';
+import { criarSonhar } from './sonhar.js?v=90';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1346,8 +1348,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=89' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=89' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=90' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=90' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2140,7 +2142,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
-    mural_fios: [], mural_fotos: [], ...dados,
+    mural_fios: [], mural_fotos: [], sonhar: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
@@ -2155,6 +2157,13 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.temas = opcoes.temas || null;
   estado.mural = opcoes.muralFios && opcoes.muralFotos ? { fios: opcoes.muralFios, fotos: opcoes.muralFotos } : null;
   estado.eventos = opcoes.eventos || null;
+  // A parte escondida do site (sonhar.js). É montada uma vez por entrada no site.
+  estado.sonhar?.fechar();
+  document.querySelector('.sonhar')?.remove();
+  estado.sonhar = opcoes.sonhar ? criarSonhar({
+    h, api: opcoes.sonhar, lista: d.sonhar, acordar,
+    titulo: d.lugares.find(l => /sonhar$/i.test(l.nome))?.nome || 'Sonhar',
+  }) : null;
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
@@ -2208,12 +2217,46 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 
   if (!ouvindo) {
     window.addEventListener('hashchange', trocarRota);
+    ligarSegredo();
     document.fonts?.ready.then(() => moverPilula(false));
     aoMudarSom(ligado => marcarSom(document.querySelector('button.som'), ligado));
     ouvindo = true;
   }
   estado.fichaAberta = null;
   mostrarRota(false);
+}
+
+// ---------- O segredo no nome do site ----------
+// Clicar em "Graywood", lá em cima, abre a passagem: as duas névoas, e do outro lado o mundo dos sonhos.
+const noSonhar = hash => /^#sonhar(\/|$)/.test(hash);
+let antesDoSonho = '#visao', alturaAntes = 0;      // para onde voltar ao acordar
+
+function ligarSegredo() {
+  const marca = document.querySelector('.topo .marca');
+  if (!marca) return;
+  const podeEntrar = () => estado.sonhar && !document.body.classList.contains('na-entrada');
+  // Os vídeos da névoa (1 MB) começam a baixar quando o mouse chega perto, ou no primeiro momento de folga.
+  for (const ev of ['pointerenter', 'focus', 'touchstart']) marca.addEventListener(ev, () => podeEntrar() && aquecer(), { passive: true });
+  if (!navigator.connection?.saveData) setTimeout(() => podeEntrar() && aquecer(), 6000);
+  marca.addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !podeEntrar()) return;
+    e.preventDefault();
+    if (emPassagem() || noSonhar(location.hash)) return;
+    estado.sonhar.preparar();
+    const calar = tocarPassagem();
+    atravessar(() => { location.hash = '#sonhar'; }, calar);
+  });
+}
+
+function acordar() {
+  if (emPassagem()) return;
+  tocarDespertar();
+  const volta = antesDoSonho, altura = alturaAntes;
+  regressar(() => {
+    location.hash = volta;
+    // A página volta para onde estava (o "hashchange" só acontece depois daqui).
+    setTimeout(() => window.scrollTo({ top: altura, behavior: 'instant' }), 60);
+  });
 }
 
 function icone(desenho) {
@@ -2287,6 +2330,9 @@ function trocarRota() {
   rotaAnterior = para;
   const clicada = cliqueVoo;
   cliqueVoo = null;
+  if (noSonhar(para) && !noSonhar(de)) { antesDoSonho = de || '#visao'; alturaAntes = window.scrollY; }
+  // Entrar e sair dos sonhos tem a própria passagem (nevoa.js).
+  if (noSonhar(de) || noSonhar(para)) { mostrarRota(true); return; }
   if (!document.startViewTransition || poucoMovimento.matches || document.hidden) { mostrarRota(true); return; }
 
   const idDe = /^#pessoa\/(\d+)/.exec(de)?.[1];
@@ -2322,6 +2368,12 @@ function trocarRota() {
 
 function mostrarRota(rolar) {
   const [aba, alvo, sub] = decodeURIComponent(location.hash.slice(1)).split('/');
+  if (aba === 'sonhar' && estado.sonhar && !document.body.classList.contains('na-entrada')) {
+    document.getElementById('painel-nucleo')?.desativar?.();
+    estado.sonhar.abrir(alvo);
+    return;
+  }
+  estado.sonhar?.fechar();
   let painelAtivo = abas.some(([id]) => id === aba) ? aba : 'visao';
   let abaMarcada = painelAtivo;
   let mesmaFicha = false;

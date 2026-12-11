@@ -1,0 +1,227 @@
+/* A passagem (nevoa.js) e o outro lado (sonhar.js). Nada aqui segue o resto do site de propósito:
+   sem abas, sem cartões, sem dourado. Só o céu, a tinta e as letras soltas. */
+
+/* ---------- O segredo no nome do site ---------- */
+/* Passando o mouse, o nome se parte em vermelho e azul. */
+.marca { transition: text-shadow .9s, color .9s, letter-spacing .9s; }
+body:not(.na-entrada) .marca:hover, body:not(.na-entrada) .marca:focus-visible {
+  color: #efe9f6; letter-spacing: .36em;
+  text-shadow: -5px 0 10px rgba(226, 28, 48, .85), 5px 0 10px rgba(46, 92, 255, .9);
+}
+
+/* ---------- A névoa ---------- */
+.passagem { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 80; cursor: pointer; touch-action: none; }
+.passagem-simples { background: #040208; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.passagem-simples.acesa { opacity: 1; }
+
+/* ---------- O outro lado ---------- */
+html.no-sonhar { overflow: hidden; }
+/* O site comum some por baixo (e não gasta nada). */
+html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-sonho { visibility: hidden; }
+
+.sonhar {
+  --letra: #f1e8ff;
+  position: fixed; inset: 0; z-index: 60; overflow: hidden; outline: none;
+  background: #04020a; color: var(--letra);
+  font-family: 'Cormorant Garamond Variable', Georgia, serif; font-style: italic; font-weight: 500;
+  -webkit-user-select: none; user-select: none;
+}
+.sonhar h1, .sonhar h2, .sonhar-nome, .sonhar-link, .sonhar-mais {
+  font-family: 'Italiana', 'Cormorant Garamond Variable', Georgia, serif; font-style: normal; font-weight: 400;
+}
+.sonhar img { -webkit-user-drag: none; }
+
+.sonhar-alto { position: absolute; inset: 0; transition: transform 1.5s cubic-bezier(.45, 0, .25, 1), opacity 1.2s, visibility 0s; }
+.em-cena .sonhar-alto { transform: scale(1.18); opacity: 0; }
+.sonhar-alto.longe { visibility: hidden; }
+
+.sonhar-ceu { position: absolute; inset: -2%; will-change: transform; }
+.sonhar-ceu img, .sonhar-ceu video, .sonhar-cena-fundo img, .sonhar-cena-fundo video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.sonhar-filme { opacity: 0; transition: opacity 1.4s; }
+.sonhar-filme.tocando { opacity: 1; }
+/* As bordas escurecem, e o meio guarda um breu para o nome. */
+.sonhar-ceu::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 34% 30% at 50% 50%, rgba(4, 2, 10, .6), transparent 100%), radial-gradient(ellipse 90% 80% at 50% 50%, transparent 45%, rgba(4, 2, 10, .75) 100%);
+}
+
+/* O nome, solto no escuro. */
+.sonhar-titulo {
+  position: absolute; left: 50%; top: 49%; margin: 0; white-space: nowrap; pointer-events: none; z-index: 2;
+  font-size: clamp(3.4rem, 8.4vw, 8rem); letter-spacing: .12em; line-height: 1; transform: translate(-50%, -50%);
+  text-shadow: 0 0 34px rgba(190, 130, 255, .55), -10px 0 40px rgba(225, 40, 70, .35), 10px 0 40px rgba(60, 110, 255, .4);
+}
+.sonhar-titulo span { display: inline-block; animation: sonhar-letra 9s calc(var(--i) * -1.3s) ease-in-out infinite; }
+.sonhar-titulo span:last-child { margin-right: -.12em; }
+@keyframes sonhar-letra { 0%, 100% { transform: translateY(-.035em); } 50% { transform: translateY(.05em) rotate(.6deg); } }
+.chegando .sonhar-titulo { animation: sonhar-surge 3.2s calc(var(--chegada) + .5s) cubic-bezier(.2, .6, .2, 1) backwards; }
+@keyframes sonhar-surge { from { opacity: 0; filter: blur(22px); letter-spacing: .5em; } }
+
+/* ---------- Os olhos (lugares) ---------- */
+.sonhar-portal {
+  position: absolute; left: 0; top: 0; width: var(--portal); height: calc(var(--portal) * .576);
+  color: var(--letra); text-decoration: none; outline: none; will-change: transform;
+}
+.sonhar-portal::before {
+  content: ''; position: absolute; inset: -16% -10%; pointer-events: none; opacity: .5; transition: opacity 1s, transform 1s;
+  background: radial-gradient(closest-side, rgba(170, 110, 255, .42), rgba(90, 40, 180, .16) 60%, transparent);
+}
+/* A luz que vaza pela beira da tinta. */
+.sonhar-aro { position: absolute; inset: 0; filter: drop-shadow(0 0 3px rgba(226, 196, 255, .75)) drop-shadow(0 0 16px rgba(160, 100, 255, .6)); }
+.sonhar-olho {
+  position: absolute; inset: 0; overflow: hidden; background: #0a0414; filter: brightness(1.12) saturate(1.1);
+  -webkit-mask: url(fundo/sonhar/mancha.webp?v=90) center / 100% 100% no-repeat; mask: url(fundo/sonhar/mancha.webp?v=90) center / 100% 100% no-repeat;
+  animation: sonhar-pisca 13s var(--pisca, 0s) infinite; transition: transform 1s cubic-bezier(.2, .7, .2, 1), filter 1s;
+}
+.sonhar-olho img, .sonhar-olho video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 4s cubic-bezier(.2, .6, .2, 1), opacity 1.4s; }
+/* As pálpebras: de vez em quando cada olho pisca. */
+@keyframes sonhar-pisca {
+  0%, 94.2%, 98%, 100% { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  95.6%, 96.2% { -webkit-mask-size: 100% 3%; mask-size: 100% 3%; }
+}
+.sonhar-portal:hover .sonhar-olho, .sonhar-portal:focus-visible .sonhar-olho { transform: scale(1.14); filter: brightness(1.35) saturate(1.1); -webkit-mask-size: 100% 100% !important; mask-size: 100% 100% !important; }
+.sonhar-portal:hover .sonhar-olho img, .sonhar-portal:hover .sonhar-olho video { transform: scale(1.08); }
+.sonhar-portal:hover::before, .sonhar-portal:focus-visible::before { opacity: 1; transform: scale(1.12); }
+.sonhar-nome {
+  position: absolute; left: 50%; top: 88%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-size: clamp(1.15rem, 1.7vw, 1.65rem); letter-spacing: .14em; text-indent: .14em; transition: letter-spacing 1s cubic-bezier(.2, .7, .2, 1);
+  text-shadow: 0 0 4px #04020a, 0 0 14px #04020a, 0 0 22px rgba(190, 130, 255, .8);
+}
+.sonhar-portal:hover .sonhar-nome, .sonhar-portal:focus-visible .sonhar-nome { letter-spacing: .24em; }
+.chegando .sonhar-olho { animation: sonhar-abre 1.9s calc(var(--chegada) + 1.2s + var(--i, 0) * .45s) cubic-bezier(.3, 0, .2, 1) backwards, sonhar-pisca 13s var(--pisca, 0s) infinite; }
+.chegando .sonhar-portal .sonhar-nome, .chegando .sonhar-portal::before { animation: sonhar-acende 2s calc(var(--chegada) + 2s + var(--i, 0) * .45s) ease-out backwards; }
+/* O olho abre, quase fecha e abre de vez: como quem desperta do lado de lá. */
+@keyframes sonhar-abre {
+  0% { -webkit-mask-size: 100% 0%; mask-size: 100% 0%; opacity: 0; }
+  30% { -webkit-mask-size: 100% 46%; mask-size: 100% 46%; opacity: 1; }
+  46% { -webkit-mask-size: 100% 10%; mask-size: 100% 10%; }
+  100% { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+}
+@keyframes sonhar-acende { from { opacity: 0; } }
+
+/* ---------- As criaturas, vagando ---------- */
+.sonhar-criatura {
+  position: absolute; left: 0; top: 0; z-index: 4; width: clamp(84px, 8vw, 124px); color: var(--letra); text-decoration: none; text-align: center; outline: none; will-change: transform;
+}
+.sonhar-criatura::before { content: ''; position: absolute; left: 50%; top: 0; width: 150%; aspect-ratio: 1; transform: translate(-50%, -17%); pointer-events: none; background: radial-gradient(closest-side, rgba(196, 160, 255, .38), rgba(150, 100, 255, .12) 55%, transparent); }
+.sonhar-bolha {
+  position: relative; display: block; aspect-ratio: 1; overflow: hidden; transition: transform .9s cubic-bezier(.2, .7, .2, 1), filter .9s; filter: brightness(1.2);
+  -webkit-mask: radial-gradient(closest-side, #000 48%, rgba(0, 0, 0, .5) 72%, transparent 98%); mask: radial-gradient(closest-side, #000 48%, rgba(0, 0, 0, .5) 72%, transparent 98%);
+}
+.sonhar-bolha img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sonhar-criatura-nome { position: relative; display: block; margin-top: -.5em; font-size: 1.02rem; line-height: 1.15; opacity: .8; transition: opacity .6s; text-shadow: 0 0 3px #04020a, 0 0 6px #04020a, 0 0 14px #04020a, 0 0 16px rgba(160, 120, 255, .7); }
+.sonhar-criatura:hover .sonhar-bolha, .sonhar-criatura:focus-visible .sonhar-bolha { transform: scale(1.22); filter: brightness(1.25); }
+.sonhar-criatura:hover .sonhar-criatura-nome, .sonhar-criatura:focus-visible .sonhar-criatura-nome { opacity: 1; }
+.chegando .sonhar-roda > .sonhar-criatura { animation: sonhar-acende 3s calc(var(--chegada) + 3.4s) backwards; }
+
+/* ---------- Os ecos ---------- */
+.sonhar-ecos { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.sonhar-eco { position: absolute; margin: 0; font-size: clamp(1.15rem, 1.6vw, 1.6rem); line-height: 1.3; color: #e6dcff; animation: sonhar-eco 11s linear both; }
+.sonhar-eco span { display: inline-block; white-space: pre; animation: sonhar-palavra 11s calc(var(--i) * .22s) ease-in-out both; text-shadow: 0 0 18px rgba(170, 130, 255, .7); }
+@keyframes sonhar-eco { from { transform: translate3d(0, 14px, 0); } to { transform: translate3d(10px, -26px, 0); } }
+@keyframes sonhar-palavra { 0%, 88%, 100% { opacity: 0; filter: blur(9px); } 18%, 62% { opacity: .88; filter: blur(0); } }
+
+/* ---------- Dentro de um lugar ---------- */
+.sonhar-palco { position: absolute; inset: 0; pointer-events: none; }
+.sonhar-cena { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #04020a; }
+.sonhar-cena.com-olho { -webkit-mask: url(fundo/sonhar/mancha.webp?v=90) center / 0 0 no-repeat; mask: url(fundo/sonhar/mancha.webp?v=90) center / 0 0 no-repeat; }
+.sonhar-cena-fundo { position: absolute; inset: 0; animation: sonhar-respira 26s ease-in-out infinite alternate; }
+@keyframes sonhar-respira { to { transform: scale(1.07); } }
+.sonhar-cena-veu {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(75deg, rgba(4, 2, 10, .82) 0%, rgba(4, 2, 10, .5) 30%, transparent 58%), linear-gradient(to top, rgba(4, 2, 10, .7), transparent 34%), radial-gradient(ellipse at center, transparent 55%, rgba(4, 2, 10, .6) 100%);
+}
+.sonhar-texto { position: absolute; left: clamp(24px, 7vw, 120px); bottom: clamp(96px, 14vh, 150px); max-width: min(34rem, calc(100vw - 48px)); -webkit-user-select: text; user-select: text; }
+.sonhar-texto h2 { margin: 0 0 .22em; font-size: clamp(2.6rem, 6.4vw, 6rem); line-height: 1; letter-spacing: .05em; text-shadow: 0 0 40px rgba(180, 130, 255, .5); overflow-wrap: break-word; }
+.sonhar-texto p { margin: .5em 0 0; font-size: clamp(1.22rem, 1.6vw, 1.5rem); line-height: 1.42; text-wrap: pretty; text-shadow: 0 1px 14px rgba(4, 2, 10, .9); }
+.sonhar-casa { display: inline-block; margin-bottom: .5em; color: var(--letra); opacity: .75; font-size: 1.15rem; text-decoration: none; border-bottom: 1px solid rgba(241, 232, 255, .3); }
+.sonhar-casa:hover { opacity: 1; }
+.sonhar-texto > * { animation: sonhar-nasce 1.8s .9s cubic-bezier(.2, .7, .2, 1) both; }
+.sonhar-texto > :nth-child(2) { animation-delay: 1.2s; }
+.sonhar-texto > :nth-child(n+3) { animation-delay: 1.5s; }
+@keyframes sonhar-nasce { from { opacity: 0; filter: blur(14px); transform: translateY(16px); } }
+.sonhar-cena > .sonhar-criatura { animation: sonhar-acende 2s 1.6s backwards; }
+.sonhar-retrato { position: absolute; right: 3vw; top: 50%; height: min(86vh, 52vw); aspect-ratio: 1; transform: translateY(-50%);
+  -webkit-mask: radial-gradient(closest-side, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 99%); mask: radial-gradient(closest-side, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 99%); }
+.sonhar-retrato img { width: 100%; height: 100%; object-fit: cover; animation: sonhar-respira 14s ease-in-out infinite alternate; }
+.com-retrato .sonhar-cena-fundo { filter: blur(6px) brightness(.6); inset: -2%; }
+
+/* ---------- As poucas palavras dos cantos ---------- */
+.sonhar-link, .sonhar-mais { background: none; border: none; color: var(--letra); cursor: pointer; text-decoration: none; opacity: .62; transition: opacity .6s, letter-spacing .8s, text-shadow .6s; text-shadow: 0 0 10px #04020a, 0 0 20px #04020a; }
+.sonhar-link { font-size: 1.12rem; letter-spacing: .22em; padding: 10px 12px; }
+.sonhar-link:hover, .sonhar-link:focus-visible { opacity: 1; letter-spacing: .32em; text-shadow: 0 0 16px rgba(190, 130, 255, .9); }
+.sonhar-acordar, .sonhar-voltar { position: absolute; top: max(20px, env(safe-area-inset-top)); z-index: 6; }
+.sonhar-acordar { right: 24px; }
+.sonhar-voltar { left: 24px; }
+.sonhar-baixo { position: absolute; left: 26px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; gap: 4px; }
+.sonhar-mais { font: 300 2.9rem/1 'Cormorant Garamond Variable', Georgia, serif; width: 46px; height: 46px; padding: 0; transition: opacity .6s, transform .9s cubic-bezier(.2, .7, .2, 1), text-shadow .6s; }
+.sonhar-mais:hover, .sonhar-mais:focus-visible { opacity: 1; transform: rotate(90deg) scale(1.15); text-shadow: 0 0 16px rgba(190, 130, 255, .9); }
+.chegando > .sonhar-link, .chegando > .sonhar-baixo { animation: sonhar-acende 2.4s calc(var(--chegada) + 3.2s) backwards; }
+/* A música continua: o controle fica num canto, apagado. */
+html.no-sonhar .musica-controle { z-index: 65; right: 18px; opacity: .4; transition: opacity .5s; }
+html.no-sonhar .musica-controle:hover, html.no-sonhar .musica-controle:focus-within { opacity: 1; }
+
+/* ---------- Dar forma a um sonho ---------- */
+.sonhar-forma { position: absolute; inset: 0; z-index: 8; overflow-y: auto; display: grid; padding: 24px 16px; background: rgba(4, 2, 10, .74); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: sonhar-acende .6s; }
+html.no-sonhar:has(.sonhar-forma) .musica-controle { display: none; }
+.sonhar-caixa { margin: auto; width: min(560px, 100%); display: grid; gap: 14px; font-size: 1.15rem; }
+.sonhar-caixa h2 { margin: 0; font-size: clamp(1.9rem, 5vw, 2.6rem); letter-spacing: .06em; text-align: center; }
+.sonhar-campo { display: grid; gap: 4px; }
+.sonhar-campo > span { opacity: .65; font-size: 1.02rem; }
+.sonhar-caixa input[type=text], .sonhar-caixa textarea, .sonhar-caixa select {
+  width: 100%; padding: 6px 2px; border: none; border-bottom: 1px solid rgba(241, 232, 255, .3); border-radius: 0; background: transparent; color: inherit; font: inherit; font-size: 1.25rem; resize: vertical; outline: none;
+}
+.sonhar-caixa input[type=text]:focus, .sonhar-caixa textarea:focus, .sonhar-caixa select:focus { border-color: #c59bff; box-shadow: 0 1px 0 #c59bff; }
+.sonhar-caixa option { background: #120a1e; color: var(--letra); }
+.sonhar-caixa button { font: inherit; color: inherit; }
+.sonhar-tipos { display: flex; justify-content: center; gap: 8px; }
+.sonhar-tipos button { background: none; border: none; border-radius: 0; padding: 6px 14px; opacity: .5; font-size: 1.25rem; border-bottom: 1px solid transparent; }
+.sonhar-tipos button[aria-checked="true"] { opacity: 1; border-color: #c59bff; text-shadow: 0 0 14px rgba(190, 130, 255, .9); }
+.sonhar-vistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); grid-auto-rows: 48px; gap: 6px; max-height: 156px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(241, 232, 255, .3) transparent; }
+.sonhar-vistas button { padding: 0; border: none; border-radius: 8px; overflow: hidden; background: #120a1e; opacity: .62; transition: opacity .3s, box-shadow .3s; }
+.sonhar-vistas button:hover { opacity: 1; }
+.sonhar-vistas button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px #c59bff; }
+.sonhar-vistas img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sonhar-foto { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.sonhar-foto img { width: 74px; height: 74px; object-fit: cover; border-radius: 50%; }
+.sonhar-escolher { cursor: pointer; border-bottom: 1px solid rgba(241, 232, 255, .4); }
+.sonhar-escolher:focus-within { border-color: #c59bff; }
+.sonhar-escolher input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sonhar-tirar { background: none; border: none; padding: 0; opacity: .6; }
+.sonhar-lista-ecos p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; }
+.sonhar-lista-ecos button { flex: none; background: none; border: none; padding: 2px 10px; opacity: .6; font-size: 1.3rem; line-height: 1; font-style: normal; }
+.sonhar-lista-ecos button:hover { opacity: 1; }
+.sonhar-caixa[data-tipo="eco"] .sem-eco, .sonhar-caixa:not([data-tipo="eco"]) .so-eco, .sonhar-caixa:not([data-tipo="criatura"]) .so-criatura { display: none; }
+.sonhar-erro { margin: 0; min-height: 0; color: #ff9fa6; }
+.sonhar-erro:empty { display: none; }
+.sonhar-botoes { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.sonhar-botoes button { background: none; border: none; padding: 8px 12px; opacity: .75; }
+.sonhar-botoes button:hover { opacity: 1; }
+.sonhar-botoes .sonhar-apagar { margin-right: auto; color: #ff9fa6; }
+.sonhar-botoes .sonhar-guardar { opacity: 1; padding: 8px 22px; border: 1px solid rgba(197, 155, 255, .6); border-radius: 999px; background: rgba(140, 90, 220, .22); }
+
+/* ---------- Celular ---------- */
+@media (max-width: 719px) {
+  .sonhar-titulo { font-size: clamp(2.6rem, 13vw, 3.8rem); letter-spacing: .06em; }
+  .sonhar-titulo span:last-child { margin-right: -.06em; }
+  .sonhar-nome { letter-spacing: .06em; text-indent: .06em; }
+  .sonhar-cena-veu { background: linear-gradient(to top, rgba(4, 2, 10, .94) 8%, rgba(4, 2, 10, .72) 34%, transparent 66%), linear-gradient(to bottom, rgba(4, 2, 10, .55), transparent 18%); }
+  .sonhar-texto { left: 24px; right: 24px; bottom: 92px; }
+  .sonhar-acordar { right: 10px; }
+  .sonhar-voltar { left: 10px; }
+  .sonhar-link { letter-spacing: .1em; }
+  .sonhar-link:hover, .sonhar-link:focus-visible { letter-spacing: .14em; }
+  .sonhar-baixo { left: 12px; }
+  .sonhar-retrato { right: 50%; top: 8vh; height: min(48vh, 96vw); transform: translateX(50%); }
+}
+/* No celular o controle da música tem vários botões: aqui só a nota fica à mostra. */
+@media (hover: none) {
+  html.no-sonhar .musica-controle, html.no-sonhar .musica-controle:hover, html.no-sonhar .musica-controle:focus-within { right: 12px; padding: 0; background: none; }
+  html.no-sonhar .musica-controle > :not(button.musica) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sonhar *, .sonhar *::before { animation: none !important; }
+  .sonhar-eco span { opacity: .7; }
+}

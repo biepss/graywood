@@ -1,0 +1,447 @@
+// A parte escondida do site: um céu sem abas e sem cartões. Os lugares são olhos que giram devagar em volta do
+// nome e se abrem para um vídeo de tela cheia; as criaturas vagam; os ecos (frases) atravessam o céu.
+//
+// Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
+// Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A moldura dos olhos é tinta de verdade (mancha.webp).
+import { TEMAS } from './temas.js?v=90';
+import { tocarSonho } from './sonho.js?v=90';
+import { emPassagem } from './nevoa.js?v=90';
+
+const VERSAO = 'v=90';
+const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
+const semMouse = matchMedia('(hover: none)');
+const economiza = () => !!navigator.connection?.saveData;
+
+// As paisagens que um lugar (ou uma criatura) pode ter: as daqui e as cenas do Núcleo. O valor é a parte do
+// vídeo que fica à vista quando a tela é estreita.
+const PAISAGENS = { livros: '42% 70%', pantano: '52% 50%', campos: '45% 60%', fumo: '40% 60%', lago: '55% 50%', nuvens: '50% 60%', cosmos: '30% 50%' };
+const LIVRES = [...Object.keys(PAISAGENS), ...Object.keys(TEMAS)];
+function paisagem(nome) {
+  const daqui = nome in PAISAGENS;
+  if (!daqui && !TEMAS[nome]) return null;
+  const pasta = `fundo/${daqui ? 'sonhar' : 'temas'}/${nome}`;
+  return { foto: `${pasta}.webp?${VERSAO}`, video: `${pasta}.mp4?${VERSAO}`, foco: daqui ? PAISAGENS[nome] : TEMAS[nome].foco };
+}
+
+// h: o criador de elementos do site. api: ler e mudar a tabela, e as fotos. volta(): para onde ir ao acordar.
+export function criarSonhar({ h, titulo, lista, api, acordar }) {
+  let itens = lista, aberto = false, cena = null, forma = null;
+  let enderecos = new Map();          // caminho da foto no armazém -> endereço
+  let portais = [], vagantes = [];
+  const por = id => itens.find(x => x.id === Number(id));
+  const dos = tipo => itens.filter(x => x.tipo === tipo).sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+
+  // ---------- Peças ----------
+  function filme(p, classe, comecar) {
+    if (!p.video || poucoMovimento.matches || economiza()) return null;
+    const v = document.createElement('video');
+    v.muted = v.defaultMuted = v.loop = v.playsInline = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+    v.disablePictureInPicture = true;
+    v.className = classe; v.preload = 'auto';
+    v.style.objectPosition = p.foco;
+    v.addEventListener('playing', () => v.classList.add('tocando'), { once: true });
+    v.src = p.video;
+    if (comecar) v.play().catch(() => {});
+    return v;
+  }
+  const imagem = (src, foco) => { const i = h('img', { src, alt: '', draggable: 'false' }); if (foco) i.style.objectPosition = foco; return i; };
+  const fotoDe = x => (x.foto ? enderecos.get(x.foto) : null);
+  const capaDe = x => fotoDe(x) || paisagem(x.fundo)?.foto || (x.tipo === 'lugar' ? paisagem('nuvens') : paisagem('fumo')).foto;
+
+  // ---------- O céu ----------
+  const ceu = h('div', { class: 'sonhar-ceu' });
+  const ecos = h('div', { class: 'sonhar-ecos', 'aria-hidden': 'true' });
+  const nome = h('h1', { class: 'sonhar-titulo', 'aria-label': titulo },
+    [...titulo].map((letra, i) => { const s = h('span', { 'aria-hidden': 'true' }, letra === ' ' ? '\u00a0' : letra); s.style.setProperty('--i', i); return s; }));
+  const roda = h('nav', { class: 'sonhar-roda', 'aria-label': titulo });
+  const alto = h('div', { class: 'sonhar-alto' }, ceu, ecos, nome, roda);
+  const palco = h('div', { class: 'sonhar-palco' });
+  const voltar = h('a', { class: 'sonhar-link sonhar-voltar', href: '#sonhar', hidden: true }, 'voltar ao céu');
+  const mudar = h('button', { type: 'button', class: 'sonhar-link sonhar-mudar', hidden: true, onclick: () => abrirForma(por(cena?.id)) }, 'mudar');
+  const mais = api && h('button', { type: 'button', class: 'sonhar-mais', title: 'Dar forma a um sonho', 'aria-label': 'Dar forma a um sonho',
+    onclick: () => abrirForma(null) }, '+');
+  const raiz = h('div', { class: 'sonhar', hidden: true, tabindex: '-1' }, alto, palco, voltar,
+    h('button', { type: 'button', class: 'sonhar-link sonhar-acordar', onclick: () => acordar() }, 'acordar'),
+    h('div', { class: 'sonhar-baixo' }, mais, mudar));
+  document.body.append(raiz);
+
+  let ceuVideo = null;
+  function preparar() {
+    if (ceu.childElementCount) return;
+    const p = paisagem('cosmos');
+    ceu.append(...[imagem(p.foto, p.foco), ceuVideo = filme(p, 'sonhar-filme', false)].filter(Boolean));
+  }
+
+  function criatura(x, i) {
+    const a = h('a', { class: 'sonhar-criatura', href: `#sonhar/${x.id}` },
+      h('span', { class: 'sonhar-bolha' }, imagem(capaDe(x), fotoDe(x) ? null : paisagem(x.fundo)?.foco)),
+      h('span', { class: 'sonhar-criatura-nome' }, x.nome));
+    return { el: a, fase: i * 2.4 + x.id * 1.7, a: 0.055 + 0.017 * ((x.id * 7) % 5) / 4, b: 0.041 + 0.02 * ((x.id * 3) % 4) / 3 };
+  }
+
+  function portal(x, i) {
+    const p = paisagem(x.fundo) || paisagem('nuvens');
+    const olho = h('span', { class: 'sonhar-olho' }, imagem(capaDe(x), fotoDe(x) ? null : p.foco));
+    olho.style.setProperty('--pisca', `${-(i * 3.7) % 13}s`);
+    const a = h('a', { class: 'sonhar-portal', href: `#sonhar/${x.id}` }, h('span', { class: 'sonhar-aro' }, olho), h('span', { class: 'sonhar-nome' }, x.nome));
+    // Com o mouse por cima, o olho ganha vida (o vídeo só é baixado nessa hora).
+    let video = null;
+    const olhar = () => {
+      pausa = true;
+      if (video || fotoDe(x) || semMouse.matches) { video?.play().catch(() => {}); return; }
+      video = filme(p, 'sonhar-filme', true);
+      if (video) olho.append(video);
+    };
+    const deixar = () => { pausa = false; video?.pause(); };
+    a.addEventListener('pointerenter', olhar); a.addEventListener('pointerleave', deixar);
+    a.addEventListener('focus', () => a.matches(':focus-visible') && olhar()); a.addEventListener('blur', deixar);
+    a.style.setProperty('--i', i);
+    return { el: a, id: x.id, x: 0, y: 0 };
+  }
+
+  function desenharCeu() {
+    pausa = false;
+    const lugares = dos('lugar'), soltas = dos('criatura').filter(c => !por(c.lugar_id));
+    portais = lugares.map(portal);
+    vagantes = soltas.map((c, i) => ({ ...criatura(c, i), onde: 'ceu' }));
+    roda.replaceChildren(...portais.map(p => p.el), ...vagantes.map(v => v.el));
+    roda.style.setProperty('--quantos', lugares.length);
+    medir();
+  }
+
+  // ---------- O movimento ----------
+  let pausa = false, giro = -0.55, vel = 1, mx = 0, my = 0, ax = 0, ay = 0, antes = 0, anda = 0, largura = 0;
+  const movimento = () => !poucoMovimento.matches;
+  function medir() {
+    const W = innerWidth, H = innerHeight, n = Math.max(1, portais.length);
+    const base = W < 720 ? W * 0.46 : Math.min(350, Math.max(230, W * 0.215));
+    largura = base * Math.min(1, Math.sqrt(5.2 / n));
+    raiz.style.setProperty('--portal', `${Math.round(largura)}px`);
+    nome.style.top = W < 720 && portais.length ? `${(15 + Math.ceil(n / 2) * (69 / n)).toFixed(1)}%` : '';
+    posicionar();
+  }
+  // Em tela em pé não cabe uma roda: os olhos ficam em zigue-zague, balançando, com o nome no meio do caminho.
+  function emZigueZague(p, i, n, W, H) {
+    const antesDoNome = Math.ceil(n / 2), vaga = i < antesDoNome ? i : i + 1;
+    const t = movimento() ? anda : 0;
+    p.x = W / 2 + (vaga % 2 ? 1 : -1) * W * 0.19 + Math.sin(t * 0.35 + i * 1.9) * W * 0.045;
+    p.y = H * (0.15 + vaga * (0.69 / Math.max(1, n))) + Math.sin(t * 0.6 + i * 2.1) * 7;
+    p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  }
+  function posicionar() {
+    const W = innerWidth, H = innerHeight, n = portais.length;
+    const emPe = W < 720;
+    const rx = W * 0.35, ry = H * 0.305, meio = 0.49;
+    portais.forEach((p, i) => {
+      if (emPe) { emZigueZague(p, i, n, W, H); return; }
+      const a = giro + (i / n) * Math.PI * 2, prof = Math.sin(a);
+      const boia = movimento() ? Math.sin(anda * 0.7 + i * 2.1) * 9 : 0;
+      p.x = W / 2 + Math.cos(a) * rx - mx * (14 + 12 * prof);
+      p.y = H * meio + prof * ry + boia - my * (10 + 8 * prof);
+      p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.94 + 0.08 * prof).toFixed(3)})`;
+      p.el.style.zIndex = prof > 0 ? 3 : 2;
+    });
+    for (const v of vagantes) {
+      const t = movimento() ? anda : 0;
+      let cx, cy, rx2, ry2;
+      if (v.onde === 'ceu') { cx = W * 0.5; cy = H * 0.5; rx2 = W * 0.4; ry2 = H * 0.36; }
+      else if (emPe) { cx = W * 0.5; cy = H * 0.3; rx2 = W * 0.32; ry2 = H * 0.12; }
+      else { cx = W * 0.7; cy = H * 0.4; rx2 = W * 0.2; ry2 = H * 0.2; }
+      v.x = cx + rx2 * Math.sin(t * v.a * 2 + v.fase) - mx * 22;
+      v.y = cy + ry2 * Math.sin(t * v.b * 2.6 + v.fase * 1.9) - my * 16 + Math.sin(t * 1.1 + v.fase) * 5;
+      v.el.style.transform = `translate3d(${v.x.toFixed(1)}px, ${v.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+    ceu.style.transform = `translate3d(${(mx * -14).toFixed(1)}px, ${(my * -10).toFixed(1)}px, 0) scale(1.06)`;
+    nome.style.transform = `translate(-50%, -50%) translate3d(${(mx * 10).toFixed(1)}px, ${(my * 7).toFixed(1)}px, 0)`;
+  }
+  function quadro(agora) {
+    if (!aberto) { antes = 0; return; }
+    const dt = Math.min(0.05, antes ? (agora - antes) / 1000 : 0);
+    antes = agora;
+    anda += dt;
+    // Com o mouse num olho, a roda para de girar aos poucos.
+    vel += ((pausa ? 0 : 1) - vel) * Math.min(1, dt * 3);
+    if (movimento()) giro += dt * vel * 0.032;
+    mx += (ax - mx) * Math.min(1, dt * 2.2); my += (ay - my) * Math.min(1, dt * 2.2);
+    posicionar();
+    requestAnimationFrame(quadro);
+  }
+  addEventListener('resize', () => { if (aberto) medir(); });
+  addEventListener('pointermove', e => {
+    if (!aberto || e.pointerType === 'touch' || !movimento()) return;
+    ax = e.clientX / innerWidth * 2 - 1; ay = e.clientY / innerHeight * 2 - 1;
+  });
+
+  // ---------- Os ecos: frases que atravessam o céu ----------
+  let relogioChegada = 0, relogioEco = 0, vezDoEco = Math.floor(Math.random() * 10);
+  function soltarEco() {
+    clearTimeout(relogioEco);
+    if (!aberto) return;
+    relogioEco = setTimeout(soltarEco, 7500 + Math.random() * 3500);
+    const frases = dos('eco');
+    if (!frases.length || cena || forma || document.hidden || emPassagem()) return;
+    const x = frases[vezDoEco++ % frases.length];
+    // De uns sorteios, fica o ponto do céu mais longe dos olhos e do nome.
+    const W = innerWidth, H = innerHeight, W2 = Math.min(W * 0.8, 340);
+    let melhor = null;
+    for (let i = 0; i < 40; i++) {
+      const px = W * 0.06 + Math.random() * Math.max(1, W * 0.88 - W2), py = H * (0.1 + Math.random() * 0.76);
+      const perto = Math.min(Math.hypot((px + W2 / 2 - W / 2) * 0.8, (py - H / 2) * 1.6),
+        ...portais.map(p => Math.hypot((px + W2 / 2 - p.x) * 0.75, (py - p.y) * 1.5)));
+      if (!melhor || perto > melhor.perto) melhor = { px, py, perto };
+    }
+    const p = h('p', { class: 'sonhar-eco' }, x.nome.split(/\s+/).map((palavra, i) => {
+      const s = h('span', null, palavra + ' '); s.style.setProperty('--i', i); return s;
+    }));
+    p.style.left = `${melhor.px}px`; p.style.top = `${melhor.py}px`; p.style.width = `${W2}px`;
+    p.addEventListener('animationend', e => { if (e.target === p) p.remove(); });
+    ecos.append(p);
+  }
+
+  // ---------- Entrar num lugar (ou chegar perto de uma criatura) ----------
+  const daMascara = CSS.supports('mask-size', '10px') || CSS.supports('-webkit-mask-size', '10px');
+  // O olho abre: a moldura de tinta cresce de onde estava até engolir a tela (ou o contrário, ao fechar).
+  function olho(el, de, fechar) {
+    if (!movimento() || !daMascara) return el.animate([{ opacity: fechar ? 1 : 0 }, { opacity: fechar ? 0 : 1 }], { duration: 500, fill: 'forwards' }).finished;
+    const W = innerWidth, H = innerHeight, R = Math.hypot(W, H), razao = 415 / 720;
+    const passo = (cx, cy, w, alt) => {
+      const mh = w * razao * alt, tam = `${w.toFixed(0)}px ${mh.toFixed(0)}px`, pos = `${(cx - w / 2).toFixed(0)}px ${(cy - mh / 2).toFixed(0)}px`;
+      return { maskSize: tam, maskPosition: pos, webkitMaskSize: tam, webkitMaskPosition: pos };
+    };
+    const w0 = de.w || 240;
+    const quadros = [passo(de.x, de.y, w0, 0.5), passo((de.x + W / 2) / 2, (de.y + H / 2) / 2, R * 0.55, 1), passo(W / 2, H / 2, R * 3.1, 1)];
+    quadros[1].offset = 0.42;
+    if (fechar) { quadros.reverse(); quadros[1].offset = 0.58; }
+    el.classList.add('com-olho');
+    const anim = el.animate(quadros, { duration: fechar ? 900 : 1500, easing: fechar ? 'cubic-bezier(.5, 0, .4, 1)' : 'cubic-bezier(.45, 0, .25, 1)', fill: fechar ? 'forwards' : 'none' });
+    return anim.finished.then(() => { if (!fechar) el.classList.remove('com-olho'); });
+  }
+  const origemDe = id => {
+    const p = portais.find(x => x.id === id) || vagantes.find(v => v.el.getAttribute('href') === `#sonhar/${id}`);
+    return p && p.el.isConnected ? { x: p.x, y: p.y, w: portais.includes(p) ? largura : 110 } : { x: innerWidth / 2, y: innerHeight / 2, w: 200 };
+  };
+  function soltarCena(velha, quando) {
+    const el = velha.el;
+    vagantes = vagantes.filter(v => v.onde !== velha);
+    Promise.resolve(quando).catch(() => {}).then(() => {
+      for (const v of el.querySelectorAll('video')) { v.pause(); v.removeAttribute('src'); v.load(); }
+      el.remove();
+    });
+  }
+
+  function abrirCena(x, jaEsta) {
+    const casa = x.tipo === 'criatura' ? por(x.lugar_id) : null;
+    const foto = fotoDe(x);
+    const p = paisagem(x.fundo) || paisagem(casa?.fundo) || (x.tipo === 'lugar' && foto ? null : paisagem(x.tipo === 'lugar' ? 'nuvens' : 'cosmos'));
+    const nova = { id: x.id, el: null };
+    const vivem = x.tipo === 'lugar' ? dos('criatura').filter(c => c.lugar_id === x.id) : [];
+    const soltos = vivem.map((c, i) => ({ ...criatura(c, i), onde: nova }));
+    nova.el = h('section', { class: `sonhar-cena${x.tipo === 'criatura' ? ' de-criatura' : ''}${x.tipo === 'criatura' && foto ? ' com-retrato' : ''}`, 'aria-label': x.nome },
+      h('div', { class: 'sonhar-cena-fundo' }, p ? [imagem(p.foto, p.foco), filme(p, 'sonhar-filme', true)] : imagem(foto)),
+      h('div', { class: 'sonhar-cena-veu' }),
+      x.tipo === 'criatura' && foto && h('div', { class: 'sonhar-retrato' }, imagem(foto)),
+      soltos.map(v => v.el),
+      h('div', { class: 'sonhar-texto' },
+        casa && h('a', { class: 'sonhar-casa', href: `#sonhar/${casa.id}` }, casa.nome),
+        h('h2', null, x.nome),
+        String(x.texto || '').split(/\n\s*\n/).filter(t => t.trim()).map(t => h('p', null, t))));
+    vagantes.push(...soltos);
+    const de = origemDe(x.id);
+    const velha = cena;
+    cena = nova;
+    palco.append(nova.el);
+    posicionar();
+    raiz.classList.add('em-cena');
+    pausa = false;
+    voltar.hidden = false;
+    voltar.textContent = casa ? casa.nome : 'voltar ao céu';
+    voltar.setAttribute('href', casa ? `#sonhar/${casa.id}` : '#sonhar');
+    mudar.hidden = !api;
+    const abriu = jaEsta ? Promise.resolve() : olho(nova.el, de, false);
+    if (velha) soltarCena(velha, abriu);
+    abriu.then(() => { if (cena === nova) { alto.classList.add('longe'); ceuVideo?.pause(); } }).catch(() => {});
+  }
+  function fecharCena(depressa) {
+    if (!cena) return;
+    const velha = cena;
+    cena = null;
+    alto.classList.remove('longe');
+    raiz.classList.remove('em-cena');
+    voltar.hidden = mudar.hidden = true;
+    if (aberto) ceuVideo?.play().catch(() => {});
+    soltarCena(velha, depressa ? null : olho(velha.el, origemDe(velha.id), true));
+  }
+
+  // ---------- Dar forma a um sonho (criar e mudar) ----------
+  const TIPOS = [['lugar', 'Lugar'], ['criatura', 'Criatura'], ['eco', 'Eco']];
+  function fecharForma() { forma?.remove(); forma = null; raiz.focus({ preventScroll: true }); }
+
+  function abrirForma(x) {
+    if (!api) return;
+    fecharForma();
+    const casaInicial = cena && por(cena.id)?.tipo === 'lugar' ? cena.id : null;
+    let tipo = x?.tipo || (casaInicial ? 'criatura' : 'lugar'), fundo = x?.fundo || null, arquivo = null, tirarFoto = false;
+    const campoNome = h('input', { type: 'text', maxlength: '160', autocomplete: 'off' });
+    campoNome.value = x?.nome || '';
+    const rotuloNome = h('span', null, 'Nome');
+    const campoTexto = h('textarea', { rows: '3', maxlength: '4000' });
+    campoTexto.value = x?.texto || '';
+    const casa = h('select', null, h('option', { value: '' }, 'Vaga pelo céu'), dos('lugar').map(l => h('option', { value: String(l.id) }, l.nome)));
+    casa.value = String((x ? x.lugar_id : casaInicial) ?? '');
+    const vistas = h('div', { class: 'sonhar-vistas' }, LIVRES.map(n => {
+      const b = h('button', { type: 'button', 'aria-label': `Paisagem ${n}`, 'aria-pressed': String(fundo === n), onclick: () => {
+        fundo = fundo === n ? null : n;
+        for (const outro of vistas.children) outro.setAttribute('aria-pressed', String(outro.dataset.vista === fundo));
+      } }, h('img', { src: paisagem(n).foto, alt: '', loading: 'lazy' }));
+      b.dataset.vista = n;
+      return b;
+    }));
+    const previa = h('img', { alt: '', hidden: true });
+    const tirar = h('button', { type: 'button', class: 'sonhar-tirar', hidden: true, onclick: () => { arquivo = null; tirarFoto = true; previa.hidden = tirar.hidden = true; } }, 'tirar a foto');
+    const mostrarPrevia = src => { previa.src = src; previa.hidden = tirar.hidden = false; };
+    if (x && fotoDe(x)) mostrarPrevia(fotoDe(x));
+    const escolher = h('input', { type: 'file', accept: 'image/*', onchange: e => {
+      const f = e.currentTarget.files[0];
+      if (f) { arquivo = f; tirarFoto = false; mostrarPrevia(URL.createObjectURL(f)); }
+    } });
+    const erro = h('p', { class: 'sonhar-erro', role: 'alert' });
+    const guardar = h('button', { class: 'sonhar-guardar' }, 'Guardar');
+    const linha = (classe, rotulo, campo) => h('label', { class: `sonhar-campo ${classe}` }, typeof rotulo === 'string' ? h('span', null, rotulo) : rotulo, campo);
+    const escolhaTipo = h('div', { class: 'sonhar-tipos', role: 'radiogroup', 'aria-label': 'O que é' }, TIPOS.map(([v, r]) =>
+      h('button', { type: 'button', role: 'radio', 'data-tipo': v, onclick: () => { tipo = v; acertar(); } }, r)));
+    // Na hora de criar um eco, a lista dos que já passam no céu, para tirar os que não quer mais.
+    const listaEcos = h('div', { class: 'sonhar-campo so-eco sonhar-lista-ecos' });
+    const desenharEcos = () => listaEcos.replaceChildren(h('span', null, 'Os que já passam no céu'), ...dos('eco').map(e =>
+      h('p', null, e.nome, h('button', { type: 'button', 'aria-label': `Tirar o eco: ${e.nome}`, title: 'Tirar', onclick: async ev => {
+        ev.currentTarget.disabled = true;
+        try { await api.remover(e.id); await recarregar(); desenharEcos(); } catch (er) { erro.textContent = 'Não consegui tirar: ' + er.message; }
+      } }, '×'))));
+    let certeza = false;
+    const apagar = x && h('button', { type: 'button', class: 'sonhar-apagar', onclick: async () => {
+      if (!certeza) { certeza = true; apagar.textContent = 'Apagar mesmo?'; return; }
+      apagar.disabled = true;
+      try {
+        await api.remover(x.id);
+        if (x.foto) await api.apagarFoto(x.foto).catch(() => {});
+        await recarregar();
+        fecharForma();
+        location.hash = '#sonhar';
+      } catch (er) { apagar.disabled = false; erro.textContent = 'Não consegui apagar: ' + er.message; }
+    } }, 'Apagar');
+
+    const caixa = h('form', { class: 'sonhar-caixa', novalidate: true, onsubmit: async e => {
+      e.preventDefault();
+      const valor = campoNome.value.trim();
+      if (!valor) { erro.textContent = tipo === 'eco' ? 'Escreva o que o eco diz.' : 'Falta o nome.'; campoNome.focus(); return; }
+      guardar.disabled = true; erro.textContent = '';
+      try {
+        const campos = { nome: valor };
+        if (tipo !== 'eco') {
+          campos.texto = campoTexto.value.trim() || null;
+          campos.fundo = fundo;
+          campos.lugar_id = tipo === 'criatura' && casa.value ? Number(casa.value) : null;
+          if (arquivo) campos.foto = await api.enviarFoto(arquivo, valor);
+          else if (tirarFoto) campos.foto = null;
+        }
+        if (x) await api.mudar(x.id, campos);
+        else await api.adicionar({ tipo, ordem: dos(tipo).reduce((m, o) => Math.max(m, o.ordem), 0) + 1, ...campos });
+        if (x?.foto && 'foto' in campos) await api.apagarFoto(x.foto).catch(() => {});
+        await recarregar();
+        if (tipo === 'eco' && !x) { campoNome.value = ''; desenharEcos(); guardar.disabled = false; campoNome.focus(); return; }
+        fecharForma();
+        tocarSonho(2);
+      } catch (er) { guardar.disabled = false; erro.textContent = 'Não consegui guardar: ' + er.message; }
+    } },
+      h('h2', null, x ? x.nome : 'Dar forma a um sonho'),
+      !x && escolhaTipo,
+      linha('', rotuloNome, campoNome),
+      linha('sem-eco', 'O que é', campoTexto),
+      linha('so-criatura', 'Onde vive', casa),
+      h('div', { class: 'sonhar-campo sem-eco' }, h('span', null, 'Paisagem'), vistas),
+      h('div', { class: 'sonhar-campo sem-eco' }, h('span', null, 'Foto'), h('div', { class: 'sonhar-foto' }, previa, h('label', { class: 'sonhar-escolher' }, 'Escolher foto', escolher), tirar)),
+      listaEcos, erro,
+      h('div', { class: 'sonhar-botoes' }, apagar, h('button', { type: 'button', class: 'sonhar-cancelar', onclick: fecharForma }, 'Fechar'), guardar));
+    function acertar() {
+      caixa.dataset.tipo = tipo;
+      rotuloNome.textContent = tipo === 'eco' ? 'O que o eco diz' : 'Nome';
+      for (const b of escolhaTipo.children) b.setAttribute('aria-checked', String(b.dataset.tipo === tipo));
+    }
+    caixa.addEventListener('input', () => { erro.textContent = ''; });
+    acertar(); desenharEcos();
+    forma = h('div', { class: 'sonhar-forma', onpointerdown: e => { if (e.target === forma) fecharForma(); } }, caixa);
+    raiz.append(forma);
+    if (!semMouse.matches) campoNome.focus();
+  }
+
+  // ---------- Dados ----------
+  async function buscarFotos() {
+    const faltam = itens.map(x => x.foto).filter(f => f && !enderecos.has(f));
+    if (!faltam.length || !api) return false;
+    try { for (const [c, url] of await api.enderecos(faltam)) enderecos.set(c, url); } catch (er) { console.warn('Fotos do sonho indisponíveis:', er); return false; }
+    return true;
+  }
+  async function recarregar() {
+    itens = await api.carregar();
+    await buscarFotos();
+    redesenhar();
+  }
+  function redesenhar() {
+    const id = cena?.id;
+    vagantes = [];
+    desenharCeu();
+    if (id == null) return;
+    const x = por(id);
+    if (x) abrirCena(x, true); else fecharCena(true);
+  }
+
+  // ---------- Abrir e fechar ----------
+  function abrir(alvo) {
+    const x = alvo ? por(alvo) : null;
+    if (!aberto) {
+      aberto = true;
+      preparar();
+      raiz.hidden = false;
+      // Chegando pela névoa, o céu espera o olho se abrir para se mostrar.
+      raiz.style.setProperty('--chegada', emPassagem() ? '2.3s' : '.3s');
+      raiz.classList.remove('chegando'); void raiz.offsetWidth; raiz.classList.add('chegando');
+      clearTimeout(relogioChegada);
+      relogioChegada = setTimeout(() => raiz.classList.remove('chegando'), emPassagem() ? 10500 : 8000);
+      document.documentElement.classList.add('no-sonhar');
+      dispatchEvent(new CustomEvent('sonhar', { detail: { aberto: true } }));
+      desenharCeu();
+      buscarFotos().then(veio => { if (veio && aberto) redesenhar(); });
+      ceuVideo?.play().catch(() => {});
+      requestAnimationFrame(quadro);
+      clearTimeout(relogioEco);
+      relogioEco = setTimeout(soltarEco, emPassagem() ? 7000 : 3500);
+      raiz.focus({ preventScroll: true });
+      if (x && x.tipo !== 'eco') abrirCena(x, true);
+      return;
+    }
+    fecharForma();
+    if (x && x.tipo !== 'eco') { if (cena?.id !== x.id) { tocarSonho(Math.max(0, dos(x.tipo).indexOf(x))); abrirCena(x, false); } }
+    else fecharCena(false);
+  }
+  function fechar() {
+    if (!aberto) return;
+    aberto = false;
+    fecharForma(); fecharCena(true);
+    clearTimeout(relogioEco);
+    ecos.replaceChildren();
+    ceuVideo?.pause();
+    raiz.hidden = true;
+    document.documentElement.classList.remove('no-sonhar');
+    dispatchEvent(new CustomEvent('sonhar', { detail: { aberto: false } }));
+  }
+  const teclado = e => {
+    if (!aberto || emPassagem() || e.key !== 'Escape') return;
+    if (forma) fecharForma();
+    else if (cena) location.hash = voltar.getAttribute('href');
+    else acordar();
+  };
+  addEventListener('keydown', teclado);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && aberto) (cena ? cena.el.querySelector('video') : ceuVideo)?.play().catch(() => {}); });
+
+  return { abrir, fechar, preparar, aberto: () => aberto };
+}
