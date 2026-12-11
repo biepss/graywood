@@ -1,14 +1,14 @@
 // A parte escondida do site: um céu sem abas e sem cartões. Os lugares são olhos que giram devagar em volta do
 // nome e se abrem para um vídeo de tela cheia; os ecos (frases) atravessam o céu. Um par de olhos, um vermelho e um
-// azul, leva às criaturas: uma tela partida em duas, com os pesadelos de um lado e os sonhos do outro.
+// verde, leva às criaturas: uma tela partida em duas, com os pesadelos de um lado e os sonhos do outro.
 //
 // Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A moldura dos olhos é tinta de verdade (mancha.webp).
-import { TEMAS } from './temas.js?v=92';
-import { tocarSonho } from './sonho.js?v=92';
-import { emPassagem } from './nevoa.js?v=92';
+import { TEMAS } from './temas.js?v=93';
+import { tocarSonho } from './sonho.js?v=93';
+import { emPassagem } from './nevoa.js?v=93';
 
-const VERSAO = 'v=92';
+const VERSAO = 'v=93';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -80,7 +80,69 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   function preparar() {
     if (ceu.childElementCount) return;
     const p = paisagem('cosmos');
-    ceu.append(...[imagem(p.foto, p.foco), ceuVideo = filme(p, 'sonhar-filme', false)].filter(Boolean));
+    ceu.append(...[imagem(p.foto, p.foco), ceuVideo = filme(p, 'sonhar-filme', false), falha].filter(Boolean));
+  }
+
+  // ---------- A chegada: o céu falha ----------
+  // Recém-chegado, o céu ainda não assentou: faixas dele pulam para o lado com as cores trocadas, blocos saem do
+  // lugar, o céu inteiro troca de cor num piscar, e aos poucos tudo se acalma.
+  const falha = h('canvas', { class: 'sonhar-falha', 'aria-hidden': 'true' });
+  const CORES = ['hue-rotate(90deg) saturate(5) brightness(1.3)', 'sepia(1) hue-rotate(250deg) saturate(9) brightness(1.2)', 'hue-rotate(220deg) saturate(5) contrast(1.5)',
+    'saturate(6) brightness(1.6)', 'hue-rotate(300deg) saturate(6)', 'sepia(1) hue-rotate(60deg) saturate(9)', 'hue-rotate(140deg) saturate(8) contrast(1.8)'];
+  const sorte = a => a[Math.floor(Math.random() * a.length)];
+  // Quanto falha em cada momento da chegada (de 0 a 1): um surto, um respiro, outro surto junto com o nome, e a calma.
+  const surtos = u => (u < 0.22 ? 0.9 : u < 0.32 ? 0.12 : u < 0.56 ? 0.8 : u < 0.72 ? 0.35 : u < 0.86 ? 0.14 : 0.05);
+  let relogioFalha = 0;
+  function falhar(inicio, dura) {
+    cancelAnimationFrame(relogioFalha);
+    const ctx = falha.getContext('2d');
+    if (!ctx || !movimento()) return;
+    const t0 = performance.now() + inicio * 1000;
+    let ultimo = -1;
+    const passo = agora => {
+      const t = (agora - t0) / 1000;
+      if (!aberto || t > dura) { ctx.clearRect(0, 0, falha.width, falha.height); return; }
+      relogioFalha = requestAnimationFrame(passo);
+      const tique = Math.floor(t * 14);
+      if (t < 0 || tique === ultimo) return;
+      ultimo = tique;
+      riscar(ctx, surtos(t / dura));
+    };
+    relogioFalha = requestAnimationFrame(passo);
+  }
+  function riscar(ctx, forca) {
+    const W = falha.clientWidth, H = falha.clientHeight;
+    if (falha.width !== W || falha.height !== H) { falha.width = W; falha.height = H; }
+    ctx.clearRect(0, 0, W, H);
+    const fonte = vista(), fw = fonte?.videoWidth || fonte?.naturalWidth, fh = fonte?.videoHeight || fonte?.naturalHeight;
+    if (!fw || !W || Math.random() > forca) return;
+    // O céu como o vídeo o mostra: cobrindo a tela, com o foco um pouco à esquerda.
+    const k = Math.max(W / fw, H / fh), dw = fw * k, dh = fh * k, ox = (W - dw) * 0.3, oy = (H - dh) * 0.5;
+    if (Math.random() < forca * 0.3) {
+      ctx.globalAlpha = 0.55; ctx.filter = sorte(CORES); ctx.drawImage(fonte, ox, oy, dw, dh); ctx.globalAlpha = 1;
+    }
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 8 * forca); i < n; i++) {
+      const y = Math.random() * H, alto = H * (0.008 + Math.random() * (Math.random() < 0.3 ? 0.16 : 0.05));
+      const dx = (Math.random() - 0.5) * W * 0.3 * forca;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, alto); ctx.clip();
+      ctx.filter = sorte(CORES); ctx.drawImage(fonte, ox + dx, oy, dw, dh);
+      // As cores se separam: a mesma faixa, um pouco deslocada, tirada dela mesma.
+      if (Math.random() < 0.55) {
+        ctx.filter = 'none'; ctx.globalCompositeOperation = 'difference';
+        ctx.drawImage(fonte, ox + dx + (6 + Math.random() * 18) * (Math.random() < 0.5 ? -1 : 1), oy, dw, dh);
+      }
+      ctx.restore();
+    }
+    for (let i = 0, m = Math.floor(Math.random() * 6 * forca); i < m; i++) {
+      const bw = W * (0.04 + Math.random() * 0.16), bh = H * (0.03 + Math.random() * 0.12);
+      ctx.filter = sorte(CORES);
+      ctx.drawImage(fonte, Math.random() * fw * 0.8, Math.random() * fh * 0.8, bw / k, bh / k, Math.random() * (W - bw), Math.random() * (H - bh), bw, bh);
+    }
+    ctx.filter = 'none';
+    if (Math.random() < 0.5) {
+      ctx.globalAlpha = 0.7; ctx.fillStyle = sorte(['#ff2a6d', '#05d9e8', '#d1f7ff', '#b4ff39']);
+      ctx.fillRect(0, Math.random() * H, W, 1 + Math.random() * 2); ctx.globalAlpha = 1;
+    }
   }
 
   function criatura(x, i) {
@@ -113,7 +175,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   // A entrada das criaturas: dois olhos de verdade que piscam e seguem o mouse.
   function portalDosSeres(i) {
     const iris = [];
-    const olhos = ['vermelho', 'azul'].map(cor => {
+    const olhos = ['vermelho', 'verde'].map(cor => {
       const base = `fundo/sonhar/olho-${cor}`;
       const dentro = h('span', { class: 'sonhar-iris' }, imagem(`${base}.webp?${VERSAO}`), filme({ video: `${base}.mp4?${VERSAO}`, foco: '50% 50%' }, 'sonhar-filme', !cena));
       iris.push(dentro);
@@ -292,7 +354,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     trocarCena(nova, jaEsta);
   }
 
-  // A tela das criaturas: os pesadelos no vermelho, os sonhos no azul, e a fumaça brigando no meio.
+  // A tela das criaturas: os pesadelos no vermelho, os sonhos no verde, e a fumaça brigando no meio.
   function abrirSeres(jaEsta) {
     const metade = natureza => {
       const p = paisagem(`${natureza}s`), habitada = dos('criatura').some(c => naturezaDe(c) === natureza);
@@ -504,6 +566,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       raiz.classList.remove('chegando'); void raiz.offsetWidth; raiz.classList.add('chegando');
       clearTimeout(relogioChegada);
       relogioChegada = setTimeout(() => raiz.classList.remove('chegando'), emPassagem() ? 10500 : 8000);
+      falhar(emPassagem() ? 2.1 : 0.25, emPassagem() ? 4.2 : 3.2);
       document.documentElement.classList.add('no-sonhar');
       dispatchEvent(new CustomEvent('sonhar', { detail: { aberto: true } }));
       desenharCeu();

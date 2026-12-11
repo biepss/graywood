@@ -3,11 +3,12 @@
 //
 // A fumaça e a tinta são filmagens de verdade (fundo/sonhar/nevoa.mp4 e olho.mp4, do Mixkit, uso livre),
 // em cinza; na placa de vídeo a fumaça vira desenho de livro de história (faixas de cor chapadas, contorno,
-// brilhinhos), e se fazem o choque e o redemoinho. Na entrada, pedaços do céu do outro lado vazam pela névoa
+// pontinhos de impressão, caracóis que enrolam as faixas, bolhas, brilhinhos e olhinhos que espiam de dentro
+// dela), e se fazem o choque e o redemoinho. Na entrada, pedaços do céu do outro lado vazam pela névoa
 // com as cores trocadas, como uma falha, e se derretem até assentar. Sem placa de vídeo (ou para quem pede
 // menos movimento), a passagem vira um simples escurecer e clarear.
 
-const VERSAO = 'v=92';
+const VERSAO = 'v=93';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- Os dois vídeos, baixados antes da hora ----------
@@ -64,6 +65,50 @@ float brilhos(vec2 p, float t) {
   float s = max(0., 1. - (d.x * d.y * 26. + (d.x + d.y) * .5));
   return s * s * step(.5, r) * pow(.5 + .5 * sin(t * (2.2 + r * 5.) + r * 40.), 2.);
 }
+// Caracóis: redemoinhos pequenos que andam pela névoa e enrolam as faixas, como nas nuvens de desenho antigo.
+vec2 caracois(vec2 q, float t, float alto, float forca) {
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    vec2 d = q - vec2(sin(t * .13 + fi * 2.4) * .42, cos(t * .11 + fi * 1.7) * (.5 * alto - .26));
+    float a = (mod(fi, 2.) * 2. - 1.) * forca * (.7 + .3 * sin(t * .5 + fi)) * exp(-dot(d, d) / .014);
+    q += mat2(cos(a), -sin(a), sin(a), cos(a)) * d - d;
+  }
+  return q;
+}
+// Olhinhos que se abrem dentro da névoa, espiam para os lados e piscam. Devolve a cor e quanto cobre.
+vec4 olhinho(vec2 p, float t, float verm) {
+  vec2 g = p * 6.;
+  vec2 id = floor(g), f = fract(g) - .5;
+  float r = acaso(id + 21.);
+  if (r < .74) return vec4(0.);
+  vec2 e = (f - (vec2(acaso(id + 5.), acaso(id + 9.)) - .5) * .3) / (.17 + .05 * acaso(id + 2.));
+  float ciclo = fract(t * (.15 + .08 * acaso(id + 4.)) + r * 7.);
+  float ali = smoothstep(.02, .07, ciclo) * (1. - smoothstep(.88, .95, ciclo));
+  float abre = smoothstep(.1, .22, ciclo) * (1. - smoothstep(.72, .84, ciclo)) * smoothstep(.0, .045, abs(fract(t * .4 + r * 13.) - .5));
+  // Fechado, é um risco curvo de quem dorme; aberto, uma amêndoa.
+  float ey = e.y + .2 * (1. - e.x * e.x) * (1. - abre);
+  float lid = .62 * abre * max(0., 1. - e.x * e.x);
+  float dentro = (1. - smoothstep(-.05, .03, abs(ey) - lid)) * step(abs(e.x), 1.);
+  vec2 ir = e - vec2(sin(t * .9 + r * 20.) * .38, cos(t * .7 + r * 9.) * .08);
+  float di = length(ir), miolo = smoothstep(.4, .04, di);
+  vec3 col = mix(vec3(.95, .93, 1.), vec3(1., .95, .86), verm);
+  vec3 iris = mix(mix(vec3(.9, .16, .66), vec3(1., .66, .94), miolo), mix(vec3(1., .5, .02), vec3(1., .93, .38), miolo), verm);
+  col = mix(col, iris, 1. - smoothstep(.36, .42, di));
+  col = mix(col, vec3(.07, 0., .09), 1. - smoothstep(-.02, .02, abs(ir.x) - .085 * sqrt(max(0., 1. - ir.y * ir.y / .12))));
+  col = mix(col, vec3(1.), 1. - smoothstep(.045, .085, length(ir - vec2(-.13, .14))));
+  float beira = (1. - smoothstep(.04, .11, abs(abs(ey) - lid))) * (1. - smoothstep(.92, 1.06, abs(e.x)));
+  return vec4(mix(col, vec3(.12, 0., .16), beira), max(dentro, beira) * ali);
+}
+// Bolhas de sabão que sobem devagar pela névoa: o aro furta-cor e um reflexo.
+vec3 bolha(vec2 p, float t) {
+  vec2 g = (p + vec2(sin(p.y * 5. + t * .7) * .02, t * .045)) * 8.;
+  vec2 id = floor(g), f = fract(g) - .5;
+  if (acaso(id + 40.) < .82) return vec3(0.);
+  vec2 d = f - (vec2(acaso(id + 41.), acaso(id + 43.)) - .5) * .4;
+  float raio = .09 + .13 * acaso(id + 47.), l = length(d);
+  vec2 rf = d - vec2(-.42, .42) * raio;
+  return vec3(exp(-pow((l - raio) / .02, 2.)), exp(-dot(rf, rf) / (raio * raio * .035)), 1. - smoothstep(raio - .02, raio, l));
+}
 // O céu do outro lado, do jeito que o vídeo cobre a tela (um pouco ampliado, como lá).
 vec2 cobre(vec2 s, float prop) {
   s = .5 + (s - .5) / 1.1;
@@ -82,8 +127,9 @@ void main() {
   vec2 p = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * c;
   p *= 1. + uGiro * .035;
 
-  float n1 = nuvem(p * 3.4 + vec2(uT * .25, -uT * .42));
-  float n2 = nuvem(p * 8. + vec2(-uT * .5, uT * .3) + n1 * 2.);
+  vec2 pc = caracois(p, uT, max(1., 1. / prop), 2.7 * (.45 + .55 * uEnche));
+  float n1 = nuvem(pc * 3.4 + vec2(uT * .25, -uT * .42));
+  float n2 = nuvem(pc * 8. + vec2(-uT * .5, uT * .3) + n1 * 2.);
   // A linha da frente: um lado empurra o outro, e ninguém ganha de vez.
   float empurra = uLuta * (.12 * sin(uT * 3.1 + .6) + .05 * sin(uT * 7.3 + 1.));
   float linha = empurra + uVence + uLuta * (.46 * (n1 - .47) + .22 * (n2 - .47));
@@ -91,7 +137,7 @@ void main() {
   float perto = exp(-dx * dx * 30.) * uLuta;          // quão perto do choque
   // Um balanço de gelatina, para a fumaça andar como num desenho.
   vec2 balanco = vec2(sin(p.y * 7. + uT * 1.5 + n1 * 3.), cos(p.x * 6. - uT * 1.2 + n1 * 2.)) * .024;
-  vec2 q = p + balanco + vec2(n1 - .47, n2 - .47) * (.03 + .34 * perto);
+  vec2 q = pc + balanco + vec2(n1 - .47, n2 - .47) * (.03 + .34 * perto);
 
   float ky = 16. / 9. * k * (prop < 1. ? .5 : 1.);   // em pé, a fumaça se estica para não se repetir
   vec2 uE = vec2((q.x + .5) * k, .5 + q.y * ky);      // esquerda
@@ -113,11 +159,15 @@ void main() {
   float la = clamp(a * 1.3 + relevo, 0., 1.), lb = clamp(b * 1.3 + relevo, 0., 1.);
   float ta = degraus(la), tb = degraus(lb);
 
-  vec3 verm = paleta(ta, vec3(.42, .02, .2), vec3(.84, .07, .36), vec3(1., .36, .5), vec3(1., .68, .74));
-  vec3 azul = paleta(tb, vec3(.08, .07, .42), vec3(.18, .30, .95), vec3(.32, .62, 1.), vec3(.66, .84, 1.));
+  // Cada lado passa por mais de uma cor: ameixa, carmim, coral e pêssego; anil, azul, turquesa e menta.
+  vec3 verm = paleta(ta, vec3(.36, .03, .3), vec3(.86, .08, .34), vec3(1., .42, .36), vec3(1., .8, .56));
+  vec3 azul = paleta(tb, vec3(.1, .06, .4), vec3(.2, .32, .95), vec3(.18, .74, .96), vec3(.7, 1., .92));
   verm *= 1. - .42 * risco(la); azul *= 1. - .42 * risco(lb);
   float A = clamp(dE + dD, 0., 1.);
   vec3 cor = (verm * dE + azul * dD) / max(dE + dD, .001);
+  // Pontinhos de impressão nas faixas escuras, como num livro antigo.
+  vec2 rede = mat2(.707, -.707, .707, .707) * v * uTam / (uTam.x < 700. ? 5. : 6.5);
+  cor *= 1. - .2 * (1. - smoothstep(.27, .33, length(fract(rede) - .5))) * (1. - step(.3, mix(tb, ta, lado)));
   cor = mix(cor, vec3(.12, .0, .16), borda * .7);
 
   // Onde as duas se encostam: veias de arco-íris e clarões que acendem a fumaça por dentro.
@@ -125,6 +175,13 @@ void main() {
   float clarao = pow(max(0., sin(uT * 7.3) * sin(uT * 11.9 + 1.)), 5.) * exp(-dx * dx * 16.) * uLuta;
   cor += (matiz(dx * 5. + uT * .4 + n2) * .85 + .35) * veia * 1.2 + matiz(uT * .7 + .8) * clarao * (.25 + .75 * max(ta, tb)) * .85;
   cor += vec3(1., .96, .9) * brilhos(p, uT) * min(A * 1.4, 1.) * (.35 + .65 * uEnche);
+  vec3 bo = bolha(p, uT) * min(A * 1.4, 1.);
+  cor = mix(cor, cor * 1.18 + .06, bo.z * .6);
+  cor += (matiz(p.x * 3. + p.y * 5. + uT * .3) * .55 + .45) * bo.x * .7 + bo.y * .75;
+  // Os olhinhos só aparecem onde a névoa é grossa (às vezes espiando por trás de uma faixa).
+  vec4 ol = olhinho((p + balanco) * k + vec2(0., uT * .012), uT, lado);
+  ol.a *= smoothstep(.46, .56, mix(lb, la, lado)) * min(dE + dD, 1.);
+  cor = mix(cor, ol.rgb, ol.a);
   // No redemoinho o centro acende, mudando de cor.
   cor += (matiz(uT * .5) * .6 + .4) * exp(-raio * raio * 60.) * smoothstep(2., 6., uGiro) * .6;
 
