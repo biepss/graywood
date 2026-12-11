@@ -2,10 +2,12 @@
 // brigam, viram um redemoinho, e um olho de tinta se abre no centro.
 //
 // A fumaça e a tinta são filmagens de verdade (fundo/sonhar/nevoa.mp4 e olho.mp4, do Mixkit, uso livre),
-// em cinza; a cor, o choque e o redemoinho são feitos na placa de vídeo. Sem placa de vídeo (ou para quem
-// pede menos movimento), a passagem vira um simples escurecer e clarear.
+// em cinza; na placa de vídeo a fumaça vira desenho de livro de história (faixas de cor chapadas, contorno,
+// brilhinhos), e se fazem o choque e o redemoinho. Na entrada, pedaços do céu do outro lado vazam pela névoa
+// com as cores trocadas, como uma falha, e se derretem até assentar. Sem placa de vídeo (ou para quem pede
+// menos movimento), a passagem vira um simples escurecer e clarear.
 
-const VERSAO = 'v=91';
+const VERSAO = 'v=92';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- Os dois vídeos, baixados antes da hora ----------
@@ -28,9 +30,9 @@ const VERTICE = 'attribute vec2 p; varying vec2 v; void main(){ v = p * .5 + .5;
 const FRAGMENTO = `
 precision highp float;
 varying vec2 v;
-uniform sampler2D uFumo, uOlho;
+uniform sampler2D uFumo, uOlho, uSonho;
 uniform vec2 uTam;
-uniform float uT, uEnche, uLuta, uGiro, uEscala, uSome, uVao, uEscuro, uFumoVivo, uVence;
+uniform float uT, uEnche, uLuta, uGiro, uEscala, uSome, uVao, uEscuro, uFumoVivo, uVence, uFalha, uDerrete, uTemSonho;
 
 float acaso(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ruido(vec2 p) {
@@ -39,7 +41,36 @@ float ruido(vec2 p) {
 }
 float nuvem(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * ruido(p); p = p * 2.03 + 17.; a *= .5; } return s; }
 float dobra(float a) { a = mod(a, 2.); return a > 1. ? 2. - a : a; }
-float fumo(vec2 u) { return texture2D(uFumo, vec2(dobra(u.x), dobra(u.y))).r; }
+vec2 dobra2(vec2 u) { return vec2(dobra(u.x), dobra(u.y)); }
+// A fumaça de verdade, amaciada: perde o fiapo e fica com o volume (algodão-doce).
+float fumo(vec2 u) {
+  return texture2D(uFumo, dobra2(u)).r * .36 + texture2D(uFumo, dobra2(u + vec2(.016, .03))).r * .22
+       + texture2D(uFumo, dobra2(u - vec2(.02, .012))).r * .22 + texture2D(uFumo, dobra2(u + vec2(-.01, -.034))).r * .2;
+}
+// Cor do arco-íris, de 0 a 1.
+vec3 matiz(float h) { return clamp(abs(fract(h + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.); }
+// Em vez de degradê, faixas chapadas (como tinta guache), e um risco onde uma faixa encontra a outra.
+float degraus(float x) { float k = x * 4., i = floor(k); return (i + smoothstep(.45, .55, k - i)) / 4.; }
+float risco(float x) { float f = fract(x * 4.) - .5; return exp(-f * f * 300.) * step(.06, x); }
+vec3 paleta(float x, vec3 a, vec3 b, vec3 c, vec3 d) {
+  return x < .34 ? mix(a, b, x / .34) : x < .67 ? mix(b, c, (x - .34) / .33) : mix(c, d, (x - .67) / .33);
+}
+// Estrelinhas de quatro pontas que piscam dentro da névoa.
+float brilhos(vec2 p, float t) {
+  vec2 g = (p + vec2(t * .012, -t * .02)) * 13.;
+  vec2 id = floor(g), f = fract(g) - .5;
+  float r = acaso(id);
+  vec2 d = abs(f - (vec2(acaso(id + 3.1), acaso(id + 7.7)) - .5) * .56) / (.07 + .09 * acaso(id + 1.3));
+  float s = max(0., 1. - (d.x * d.y * 26. + (d.x + d.y) * .5));
+  return s * s * step(.5, r) * pow(.5 + .5 * sin(t * (2.2 + r * 5.) + r * 40.), 2.);
+}
+// O céu do outro lado, do jeito que o vídeo cobre a tela (um pouco ampliado, como lá).
+vec2 cobre(vec2 s, float prop) {
+  s = .5 + (s - .5) / 1.1;
+  float vp = 16. / 9.;
+  if (prop > vp) { float fr = vp / prop; return vec2(s.x, .5 + (s.y - .5) * fr); }
+  float fr = prop / vp; return vec2((1. - fr) * .3 + s.x * fr, s.y);
+}
 
 void main() {
   float prop = uTam.x / uTam.y;                       // largura / altura
@@ -58,59 +89,106 @@ void main() {
   float linha = empurra + uVence + uLuta * (.46 * (n1 - .47) + .22 * (n2 - .47));
   float dx = p.x - linha;
   float perto = exp(-dx * dx * 30.) * uLuta;          // quão perto do choque
-  vec2 q = p + vec2(n1 - .47, n2 - .47) * (.03 + .34 * perto);
+  // Um balanço de gelatina, para a fumaça andar como num desenho.
+  vec2 balanco = vec2(sin(p.y * 7. + uT * 1.5 + n1 * 3.), cos(p.x * 6. - uT * 1.2 + n1 * 2.)) * .024;
+  vec2 q = p + balanco + vec2(n1 - .47, n2 - .47) * (.03 + .34 * perto);
 
-  float ky = 16. / 9. * k;
+  float ky = 16. / 9. * k * (prop < 1. ? .5 : 1.);   // em pé, a fumaça se estica para não se repetir
   vec2 uE = vec2((q.x + .5) * k, .5 + q.y * ky);      // esquerda
   vec2 uD = vec2((.5 - q.x) * k, .46 - q.y * ky);     // direita: a mesma fumaça, espelhada
   float a = fumo(uE), b = fumo(uD);
   float a2 = fumo(uE * .6 + vec2(.03, .23 + uT * .012)), b2 = fumo(uD * .6 + vec2(.03, .61 - uT * .012));
   a = max(a, a2 * uEnche); b = max(b, b2 * uEnche);
 
-  float lado = smoothstep(-.075, .075, -dx);          // 1 = vermelha, 0 = azul
+  float lado = smoothstep(-.03, .03, -dx);            // 1 = vermelha, 0 = azul
   float cheio = uEnche * 1.25;
-  float dE = pow(smoothstep(.0, .62, a + cheio * (.40 + .60 * n1)), 1.35) * lado;
-  float dD = pow(smoothstep(.0, .62, b + cheio * (.40 + .60 * n1)), 1.35) * (1. - lado);
-  // O relevo: a fumaça real, mais um pouco de nuvem, para ela ter corpo (claros e sombras).
-  float la = clamp(a * .95 + (n2 - .5) * .55 + (n1 - .5) * .35, 0., 1.), lb = clamp(b * .95 + (n2 - .5) * .55 + (n1 - .5) * .35, 0., 1.);
+  // A beira é nítida, como recortada em papel, e ganha um contorno.
+  float massaE = a + cheio * (.40 + .60 * n1), massaD = b + cheio * (.40 + .60 * n1);
+  float dE = smoothstep(.12, .145, massaE) * lado;
+  float dD = smoothstep(.12, .145, massaD) * (1. - lado);
+  float bE = (massaE - .16) / .02, bD = (massaD - .16) / .02;
+  float borda = exp(-bE * bE) * lado + exp(-bD * bD) * (1. - lado);
+  // O relevo: a fumaça, mais um pouco de nuvem, em faixas chapadas.
+  float relevo = (n1 - .5) * .95 + (n2 - .5) * .16 + .02;
+  float la = clamp(a * 1.3 + relevo, 0., 1.), lb = clamp(b * 1.3 + relevo, 0., 1.);
+  float ta = degraus(la), tb = degraus(lb);
 
-  vec3 verm = mix(vec3(.055, .0, .012), vec3(.56, .012, .05), smoothstep(.0, .62, la));
-  verm = mix(verm, vec3(.98, .34, .28), pow(smoothstep(.5, 1., la), 1.4) * .75);
-  vec3 azul = mix(vec3(.0, .008, .075), vec3(.025, .10, .62), smoothstep(.0, .62, lb));
-  azul = mix(azul, vec3(.36, .62, 1.), pow(smoothstep(.5, 1., lb), 1.4) * .75);
+  vec3 verm = paleta(ta, vec3(.42, .02, .2), vec3(.84, .07, .36), vec3(1., .36, .5), vec3(1., .68, .74));
+  vec3 azul = paleta(tb, vec3(.08, .07, .42), vec3(.18, .30, .95), vec3(.32, .62, 1.), vec3(.66, .84, 1.));
+  verm *= 1. - .42 * risco(la); azul *= 1. - .42 * risco(lb);
   float A = clamp(dE + dD, 0., 1.);
   vec3 cor = (verm * dE + azul * dD) / max(dE + dD, .001);
+  cor = mix(cor, vec3(.12, .0, .16), borda * .7);
 
-  // Onde as duas se encostam: veias de luz, e clarões que acendem a fumaça por dentro.
+  // Onde as duas se encostam: veias de arco-íris e clarões que acendem a fumaça por dentro.
   float veia = exp(-abs(dx) * 34.) * smoothstep(.44, .80, n2) * uLuta * min(dE + dD, 1.);
   float clarao = pow(max(0., sin(uT * 7.3) * sin(uT * 11.9 + 1.)), 5.) * exp(-dx * dx * 16.) * uLuta;
-  cor += vec3(1., .80, 1.) * veia * 1.15 + vec3(.72, .42, 1.) * clarao * (.15 + .75 * max(la, lb)) * .9;
-  // No redemoinho o centro acende.
-  cor += vec3(.95, .62, 1.) * exp(-raio * raio * 60.) * smoothstep(2., 6., uGiro) * .55;
+  cor += (matiz(dx * 5. + uT * .4 + n2) * .85 + .35) * veia * 1.2 + matiz(uT * .7 + .8) * clarao * (.25 + .75 * max(ta, tb)) * .85;
+  cor += vec3(1., .96, .9) * brilhos(p, uT) * min(A * 1.4, 1.) * (.35 + .65 * uEnche);
+  // No redemoinho o centro acende, mudando de cor.
+  cor += (matiz(uT * .5) * .6 + .4) * exp(-raio * raio * 60.) * smoothstep(2., 6., uGiro) * .6;
 
-  // A fumaça se abre para os lados (na volta).
-  A *= smoothstep(uVao - .16, uVao + .12, abs(c.x) + (max(a, b) - .4) * .22 + (n1 - .47) * .25);
-  // A fumaça se desfaz: primeiro a rala, depois a grossa.
-  A *= smoothstep(uSome * 1.35 - .35, uSome * 1.35, max(la, lb) * .6 + n1 * .5);
+  // A fumaça se abre para os lados (na volta), recortada e com contorno.
+  float vao = abs(c.x) + (max(a, b) - .4) * .22 + (n1 - .47) * .25 - uVao;
+  // E se desfaz: primeiro a rala, depois a grossa.
+  float some = max(la, lb) * .6 + n1 * .5 - uSome * 1.35;
+  A *= smoothstep(-.0025, .0025, vao) * smoothstep(-.012, .0, some);
+  float rv = (vao - .007) / .0035, rs = (some - .016) / .008;
+  cor = mix(cor, vec3(.12, .0, .16), max(exp(-rv * rv), exp(-rs * rs)) * .75);
 
-  float fundo = uEscuro;
+  float fundo = uEscuro, fora = 1.;
   // O olho: a tinta preta é o buraco por onde se vê o outro lado.
   if (uEscala > 0.) {
     vec2 e = vec2(c.x, c.y * 16. / 9.) / uEscala + .5;
     float tinta = (e.x < 0. || e.x > 1. || e.y < 0. || e.y > 1.) ? 1. : texture2D(uOlho, e).r;
-    float fora = smoothstep(.12, .92, tinta);
+    fora = smoothstep(.12, .92, tinta);
     float beira = smoothstep(.02, .35, tinta) * (1. - smoothstep(.35, .95, tinta));
     // Brilho em volta da abertura.
     float halo = 1. - smoothstep(.0, .22, abs(length(vec2(c.x / .43, c.y / .225) / uEscala) - 1.));
-    cor += vec3(.9, .5, 1.) * halo * fora * .26 * (1. - uSome);
+    cor += (matiz(atan(c.y, c.x) * .16 + uT * .3) * .5 + .5) * halo * fora * .3 * (1. - uSome);
     A *= fora; fundo *= fora;
-    cor += vec3(1., .72, 1.) * beira * .55;
+    cor += (matiz(atan(c.y, c.x) * .16 - uT * .4) * .6 + .55) * beira * .6;
     A = max(A, beira * .55 * (1. - uSome));
   }
   float total = A + fundo * (1. - A);
-  gl_FragColor = vec4(cor * A, total);
-}`;
+  vec4 sai = vec4(cor * A, total);
 
+  // O sonho se confunde com a névoa: o céu de lá aparece derretido, com as cores girando.
+  if (uDerrete > 0. && uTemSonho > 0.) {
+    vec2 w = v + vec2(sin(v.y * 16. + uT * 4.) + .6 * sin(v.y * 41. - uT * 7.), cos(v.x * 13. - uT * 3.)) * .014 * uDerrete;
+    vec3 m = texture2D(uSonho, cobre(w, prop)).rgb;
+    m = mix(m, m.brg, .5 + .5 * sin(uT * 2.3)) * (.75 + .9 * matiz(length(c) * 2.6 - uT * .9));
+    float md = uDerrete * .5 * (1. - fora * A) * (.55 + .45 * sin(uT * 9. + v.y * 20.));
+    sai = vec4(m * md + sai.rgb * (1. - md), md + sai.a * (1. - md));
+  }
+  // A falha: faixas da tela que pulam para o lado, blocos, cores trocadas.
+  if (uFalha > 0.) {
+    float passo = floor(uT * 15.);
+    float surto = step(1. - uFalha, acaso(vec2(passo, 3.7)));
+    float faixas = 5. + floor(acaso(vec2(passo, 9.1)) * 28.);
+    float fx = floor(v.y * faixas);
+    float corta = step(.7, acaso(vec2(fx, passo)));
+    vec2 bloco = floor(v * vec2(9., 6.) + acaso(vec2(passo, 1.)) * 7.);
+    float caixa = step(.9, acaso(bloco + passo * .13));
+    float g = max(corta, caixa) * surto;
+    if (g > 0.) {
+      vec2 s = v + vec2((acaso(vec2(fx * 1.7, passo + .3)) - .5) * .34, 0.);
+      float sep = .008 + .03 * uFalha * acaso(vec2(passo, 5.));
+      vec3 d = uTemSonho > 0.
+        ? vec3(texture2D(uSonho, cobre(s + vec2(sep, 0.), prop)).r, texture2D(uSonho, cobre(s, prop)).g, texture2D(uSonho, cobre(s - vec2(sep, 0.), prop)).b)
+        : sai.rgb.gbr + .2;
+      // Cores de neon: o céu mais vivo, com os canais trocados ou tingido de arco-íris.
+      d = pow(d, vec3(.75)) * 1.45;
+      float qual = acaso(vec2(passo, 11.));
+      d = qual > .72 ? d.gbr : qual > .48 ? d.bgr * 1.2 : qual > .24 ? floor(d * 3.) / 3. * (matiz(v.x + uT * .7) * 1.6 + .2) : d;
+      d = mix(d, d * matiz(v.y * 2.4 + uT * .9) * 2.2, step(.5, acaso(vec2(passo, 13.))) * .6);
+      // De vez em quando, uma linha acesa atravessa.
+      d += vec3(1., .9, 1.) * step(.985, acaso(vec2(floor(v.y * uTam.y * .5), passo))) * .8;
+      sai = mix(sai, vec4(clamp(d, 0., 1.), 1.), g);
+    }
+  }
+  gl_FragColor = sai;
+}`;
 function montarTela() {
   const tela = document.createElement('canvas');
   tela.className = 'passagem';
@@ -142,8 +220,9 @@ function montarTela() {
     return t;
   };
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  const texturas = [textura(0, 0), textura(1, 255)];
-  gl.uniform1i(u('uFumo'), 0); gl.uniform1i(u('uOlho'), 1);
+  const texturas = [textura(0, 0), textura(1, 255), textura(2, 0)];
+  gl.uniform1i(u('uFumo'), 0); gl.uniform1i(u('uOlho'), 1); gl.uniform1i(u('uSonho'), 2);
+  let ultimaFoto = null;
   const medir = () => {
     // A névoa é macia: não precisa da resolução inteira da tela.
     const e = Math.min(1, 1400 / Math.max(innerWidth, innerHeight)) * (innerWidth < 700 ? 1.2 : .8);
@@ -154,10 +233,16 @@ function montarTela() {
   medir();
   return {
     tela, medir,
+    // Um vídeo (a cada quadro) ou uma foto (uma vez só). Diz se havia o que mostrar.
     filme(i, v) {
-      if (v.readyState < 2) return;
+      if (!v) return false;
+      const foto = v instanceof HTMLImageElement;
+      if (foto ? !(v.complete && v.naturalWidth) : v.readyState < 2) return false;
+      if (foto && ultimaFoto === v) return true;
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texturas[i]);
-      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); } catch { /* quadro ainda não chegou */ }
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); } catch { return false; /* quadro ainda não chegou */ }
+      ultimaFoto = foto ? v : null;
+      return true;
     },
     desenhar(x) {
       for (const [nome, valor] of Object.entries(x)) gl.uniform1f(u(nome), valor);
@@ -177,6 +262,10 @@ const IDA = {
     // O olho nasce pequeno, abre, e então a tela passa por dentro dele.
     uEscala: t < 5.3 ? 0 : 0.2 + 0.66 * suave(5.3, 6.5, t) + 9 * Math.max(0, (t - 6.3) / 2) ** 2.2,
     uSome: 1.1 * suave(6.9, 8.2, t), uVao: -1, uEscuro: 0.72 * suave(0, 2.4, t) * (1 - suave(7, 8.2, t)), uVence: 0,
+    // A falha: um vazamento aqui e ali na briga, um surto forte na hora da troca, e outro quando o olho abre.
+    uFalha: 0.16 * suave(2.4, 2.9, t) * (1 - suave(4.2, 4.5, t)) + 0.62 * suave(4.45, 4.7, t) * (1 - suave(5.15, 5.5, t))
+      + 0.5 * suave(5.4, 5.7, t) * (1 - suave(6.5, 7.4, t)),
+    uDerrete: suave(5.5, 6.1, t) * (1 - suave(6.9, 8.2, t)),
   }),
 };
 const VOLTA = {
@@ -184,7 +273,7 @@ const VOLTA = {
   em: t => ({
     uEnche: 0.55 + 0.45 * suave(0.2, 1.1, t) - 0.3 * suave(1.8, 3.4, t), uLuta: suave(0.3, 1, t) * (1 - suave(1.4, 2.2, t)), uGiro: 0,
     uEscala: 0, uSome: 0.9 * suave(2.3, 3.6, t), uVao: t < 1.35 ? 0.85 - 1.15 * suave(0, 1.15, t) : -0.3 + 1.3 * suave(1.35, 3.3, t),
-    uEscuro: 0.7 * suave(0, 1, t) * (1 - suave(1.5, 2.8, t)), uVence: 0,
+    uEscuro: 0.7 * suave(0, 1, t) * (1 - suave(1.5, 2.8, t)), uVence: 0, uFalha: 0, uDerrete: 0,
   }),
 };
 
@@ -201,7 +290,8 @@ function simples(aoCobrir, aoFim) {
 }
 
 // aoCobrir: a tela está toda coberta, é a hora de trocar o que há por baixo. Um clique apressa a passagem.
-function passar(roteiro, aoCobrir, aoFim) {
+// sonho(): o céu do outro lado (vídeo ou foto), para vazar pela névoa.
+function passar(roteiro, aoCobrir, aoFim, sonho) {
   if (andando) return;
   andando = true;
   let gl = null;
@@ -237,7 +327,9 @@ function passar(roteiro, aoCobrir, aoFim) {
       if (!abriu) { abriu = true; olho.currentTime = 0; olho.playbackRate = pressa > 1 ? 3 : 1.6; olho.play().catch(() => {}); }
       gl.filme(1, olho);
     }
-    gl.desenhar({ uT: t, ...roteiro.em(t) });
+    const x = roteiro.em(t);
+    x.uTemSonho = x.uFalha || x.uDerrete ? Number(gl.filme(2, sonho?.())) : 0;
+    gl.desenhar({ uT: t, ...x });
     if (!coberto && t >= roteiro.cobre) { coberto = true; aoCobrir(); }
     if (t < roteiro.fim) requestAnimationFrame(quadro); else acabar();
   };
@@ -246,5 +338,5 @@ function passar(roteiro, aoCobrir, aoFim) {
   if (document.hidden) { coberto = true; aoCobrir(); acabar(); }
 }
 
-export const atravessar = (aoCobrir, aoFim) => passar(IDA, aoCobrir, aoFim);
+export const atravessar = (aoCobrir, aoFim, sonho) => passar(IDA, aoCobrir, aoFim, sonho);
 export const regressar = (aoCobrir, aoFim) => passar(VOLTA, aoCobrir, aoFim);

@@ -1,16 +1,16 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=91';
-import { montarCalendario, MESES } from './calendario.js?v=91';
-import { painelFichaJogo } from './fichajogo.js?v=91';
-import * as musica from './musica.js?v=91';
-import { ICONES } from './icones.js?v=91';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=91';
-import { painelMapa } from './mapa.js?v=91';
-import { criarMural } from './mural.js?v=91';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=91';
-import { criarSonhar } from './sonhar.js?v=91';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=92';
+import { montarCalendario, MESES } from './calendario.js?v=92';
+import { painelFichaJogo } from './fichajogo.js?v=92';
+import * as musica from './musica.js?v=92';
+import { ICONES } from './icones.js?v=92';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=92';
+import { painelMapa } from './mapa.js?v=92';
+import { criarMural } from './mural.js?v=92';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=92';
+import { criarSonhar } from './sonhar.js?v=92';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1348,8 +1348,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=91' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=91' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=92' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=92' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2244,7 +2244,7 @@ function ligarSegredo() {
     if (emPassagem() || noSonhar(location.hash)) return;
     estado.sonhar.preparar();
     const calar = tocarPassagem();
-    atravessar(() => { location.hash = '#sonhar'; }, calar);
+    atravessar(() => { location.hash = '#sonhar'; }, calar, () => estado.sonhar?.vista());
   });
 }
 

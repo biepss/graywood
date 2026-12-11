@@ -56,7 +56,16 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 .sonhar-titulo span { display: inline-block; animation: sonhar-letra 9s calc(var(--i) * -1.3s) ease-in-out infinite; }
 .sonhar-titulo span:last-child { margin-right: -.12em; }
 @keyframes sonhar-letra { 0%, 100% { transform: translateY(-.035em); } 50% { transform: translateY(.05em) rotate(.6deg); } }
-.chegando .sonhar-titulo { animation: sonhar-surge 3.2s calc(var(--chegada) + .5s) cubic-bezier(.2, .6, .2, 1) backwards; }
+.chegando .sonhar-titulo { animation: sonhar-surge 3.2s calc(var(--chegada) + .5s) cubic-bezier(.2, .6, .2, 1) backwards, sonhar-falha 1.8s calc(var(--chegada) + 1.3s) steps(1); }
+/* Chegando, o nome ainda falha: pedaços pulam para o lado, com as cores separadas. */
+@keyframes sonhar-falha {
+  0% { translate: -14px 0; clip-path: inset(18% -10% 52% -10%); text-shadow: -9px 0 rgba(255, 0, 110, .95), 9px 0 rgba(0, 230, 255, .95); }
+  6% { translate: 12px 2px; clip-path: inset(58% -10% 6% -10%); text-shadow: 7px 0 rgba(255, 220, 0, .9), -7px 0 rgba(170, 0, 255, .95); }
+  12%, 30%, 46%, 72%, 100% { translate: 0 0; clip-path: none; text-shadow: 0 0 34px rgba(190, 130, 255, .55), -10px 0 40px rgba(225, 40, 70, .35), 10px 0 40px rgba(60, 110, 255, .4); }
+  24% { translate: -6px 0; clip-path: inset(0 -10% 68% -10%); text-shadow: -12px 0 rgba(0, 255, 160, .9), 12px 0 rgba(255, 0, 200, .9); }
+  38% { translate: 18px 0; clip-path: inset(40% -10% 30% -10%); text-shadow: 5px 0 #ff2a6d, -5px 0 #05d9e8; }
+  66% { translate: -4px 0; clip-path: inset(74% -10% 0 -10%); text-shadow: -4px 0 #ff2a6d, 4px 0 #05d9e8; }
+}
 @keyframes sonhar-surge { from { opacity: 0; filter: blur(22px); letter-spacing: .5em; } }
 
 /* ---------- Os olhos (lugares) ---------- */
@@ -72,7 +81,7 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 .sonhar-aro { position: absolute; inset: 0; filter: drop-shadow(0 0 3px rgba(226, 196, 255, .75)) drop-shadow(0 0 16px rgba(160, 100, 255, .6)); }
 .sonhar-olho {
   position: absolute; inset: 0; overflow: hidden; background: #0a0414; filter: brightness(1.12) saturate(1.1);
-  -webkit-mask: url(fundo/sonhar/mancha.webp?v=91) center / 100% 100% no-repeat; mask: url(fundo/sonhar/mancha.webp?v=91) center / 100% 100% no-repeat;
+  -webkit-mask: url(fundo/sonhar/mancha.webp?v=92) center / 100% 100% no-repeat; mask: url(fundo/sonhar/mancha.webp?v=92) center / 100% 100% no-repeat;
   animation: sonhar-pisca 13s var(--pisca, 0s) infinite; transition: transform 1s cubic-bezier(.2, .7, .2, 1), filter 1s;
 }
 .sonhar-olho img, .sonhar-olho video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 4s cubic-bezier(.2, .6, .2, 1), opacity 1.4s; }
@@ -137,8 +146,8 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 /* A beira do vermelho é fumaça de verdade (fenda.webp). O vídeo de dentro desliza ao contrário, para ficar parado. */
 .sonhar-metade.de-pesadelo {
   --f: 26vw; left: -8%; right: calc(50% - 13vw); transform: translateX(var(--empurra));
-  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=91) right / var(--f) 100% no-repeat;
-  mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=91) right / var(--f) 100% no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=92) right / var(--f) 100% no-repeat;
+  mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=92) right / var(--f) 100% no-repeat;
 }
 .sonhar-metade-dentro { position: absolute; inset: 0; filter: var(--luz, none); }
 .de-pesadelo > .sonhar-metade-dentro { --luz: brightness(.82) contrast(1.08); }
@@ -187,7 +196,7 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 /* ---------- Dentro de um lugar ---------- */
 .sonhar-palco { position: absolute; inset: 0; pointer-events: none; }
 .sonhar-cena { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #04020a; }
-.sonhar-cena.com-olho { -webkit-mask: url(fundo/sonhar/mancha.webp?v=91) center / 0 0 no-repeat; mask: url(fundo/sonhar/mancha.webp?v=91) center / 0 0 no-repeat; }
+.sonhar-cena.com-olho { -webkit-mask: url(fundo/sonhar/mancha.webp?v=92) center / 0 0 no-repeat; mask: url(fundo/sonhar/mancha.webp?v=92) center / 0 0 no-repeat; }
 .sonhar-cena-fundo { position: absolute; inset: 0; animation: sonhar-respira 26s ease-in-out infinite alternate; }
 @keyframes sonhar-respira { to { transform: scale(1.07); } }
 .sonhar-cena-veu {
@@ -284,8 +293,8 @@ html.no-sonhar:has(.sonhar-forma) .musica-controle { display: none; }
   .sonhar-metade.de-sonho { left: 0; top: 0; bottom: 34%; }
   .sonhar-metade.de-pesadelo {
     --f: 24vh; left: 0; right: 0; top: calc(50% - 16vh); bottom: 0; transform: none;
-    -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=91) top / 100% var(--f) no-repeat;
-    mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=91) top / 100% var(--f) no-repeat;
+    -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=92) top / 100% var(--f) no-repeat;
+    mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=92) top / 100% var(--f) no-repeat;
   }
   .de-pesadelo .sonhar-metade-dentro { inset: 0; transform: none; }
   .sonhar-lado, .sonhar-lado.de-sonho, .sonhar-lado.de-pesadelo { left: 0; right: 0; width: auto; padding-left: 12px; padding-right: 12px; }

@@ -4,11 +4,11 @@
 //
 // Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A moldura dos olhos é tinta de verdade (mancha.webp).
-import { TEMAS } from './temas.js?v=91';
-import { tocarSonho } from './sonho.js?v=91';
-import { emPassagem } from './nevoa.js?v=91';
+import { TEMAS } from './temas.js?v=92';
+import { tocarSonho } from './sonho.js?v=92';
+import { emPassagem } from './nevoa.js?v=92';
 
-const VERSAO = 'v=91';
+const VERSAO = 'v=92';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -542,5 +542,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   addEventListener('keydown', teclado);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && aberto) (cena ? [...cena.el.querySelectorAll('video')] : filmesDoCeu()).forEach(v => v.play().catch(() => {})); });
 
-  return { abrir, fechar, preparar, aberto: () => aberto };
+  // O céu, para a passagem deixar vazar pedaços dele: o vídeo, ou a foto enquanto o vídeo não chega.
+  const vista = () => (ceuVideo?.readyState >= 2 ? ceuVideo : ceu.querySelector('img'));
+  return { abrir, fechar, preparar, vista, aberto: () => aberto };
 }
