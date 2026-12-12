@@ -23,7 +23,7 @@ export const TEMAS = {
   tinta: { ceu: ['#030208', '#08060f', '#100b1c', '#171028', '#1a122e'], nevoa: [96, 84, 130], veu: 0.3, foco: '64% 50%' },
 };
 
-const VERSAO = 'v=99';
+const VERSAO = 'v=100';
 const DURA = 1700;          // a troca, em milissegundos (o CSS usa 1,6 s)
 
 // camada: o fundo do site. antesDe: o elemento que fica na frente do vídeo (a primeira camada de árvores).

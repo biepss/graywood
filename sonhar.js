@@ -4,12 +4,14 @@
 //
 // Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
-// a moldura dos olhos das criaturas é tinta de verdade (mancha.webp).
-import { TEMAS } from './temas.js?v=99';
-import { tocarPeso } from './sonho.js?v=99';
-import { emPassagem } from './nevoa.js?v=99';
+// a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é desenhado na placa de vídeo (ceu.js):
+// o cosmos atrás, a fumaça na frente, e cada rasgo é um buraco nele, que puxa a fumaça para dentro.
+import { TEMAS } from './temas.js?v=100';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=100';
+import { tocarPeso } from './sonho.js?v=100';
+import { emPassagem } from './nevoa.js?v=100';
 
-const VERSAO = 'v=99';
+const VERSAO = 'v=100';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -77,11 +79,19 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     h('div', { class: 'sonhar-baixo' }, mais, mudar));
   document.body.append(raiz);
 
-  let ceuVideo = null;
+  let ceuVideo = null, vivo = null;
   function preparar() {
     if (ceu.childElementCount) return;
-    const p = paisagem('cosmos');
-    ceu.append(...[imagem(p.foto, p.foco), ceuVideo = filme(p, 'sonhar-filme', false), falha].filter(Boolean));
+    const p = paisagem('cosmos'), foto = imagem(p.foto, p.foco);
+    ceuVideo = filme(p, 'sonhar-filme', false);
+    // O céu vivo só para quem não pediu menos movimento nem economia de dados.
+    if (ceuVideo) vivo = criarCeuVivo({
+      cosmos: () => (ceuVideo.readyState >= 2 ? ceuVideo : foto),
+      nevoa: `fundo/sonhar/fumo.mp4?${VERSAO}`,
+      rasgos: [1, 2, 3].map(n => `fundo/sonhar/rasgo-${n}.webp?${VERSAO}`),
+      focoCosmos: p.foco.split(' ').map(x => parseFloat(x) / 100),
+    });
+    ceu.append(...[foto, ceuVideo, vivo?.canvas, falha].filter(Boolean));
   }
 
   // ---------- O fundo falha ----------
@@ -191,19 +201,20 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     olho.style.setProperty('--pisca', `${-(i * 3.7) % 13}s`);
     const rasgo = (i % 3) + 1;
     const a = h('a', { class: `sonhar-portal rasgo-${rasgo}`, href: `#sonhar/${x.id}` }, h('span', { class: 'sonhar-aro' }, olho), h('span', { class: 'sonhar-nome' }, x.nome));
+    const eu = { el: a, id: x.id, x: 0, y: 0, esc: 1, rasgo, em: false, perto: 0, fase: x.id * 1.7 };
     // Com o mouse por cima, o olho ganha vida (o vídeo só é baixado nessa hora).
     let video = null;
     const olhar = () => {
-      pausa = true;
+      pausa = true; eu.em = true;
       if (video || fotoDe(x) || semMouse.matches) { video?.play().catch(() => {}); return; }
       video = filme(p, 'sonhar-filme', true);
       if (video) olho.append(video);
     };
-    const deixar = () => { pausa = false; video?.pause(); };
+    const deixar = () => { pausa = false; eu.em = false; video?.pause(); };
     a.addEventListener('pointerenter', olhar); a.addEventListener('pointerleave', deixar);
     a.addEventListener('focus', () => a.matches(':focus-visible') && olhar()); a.addEventListener('blur', deixar);
     a.style.setProperty('--i', i);
-    return { el: a, id: x.id, x: 0, y: 0, rasgo };
+    return eu;
   }
 
   // A entrada das criaturas: dois olhos de verdade que piscam e seguem o mouse.
@@ -216,13 +227,14 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       return h('span', { class: `sonhar-aro olho-${cor}` }, h('span', { class: 'sonhar-olho' }, dentro));
     });
     const a = h('a', { class: 'sonhar-portal de-olhos', href: `#sonhar/${SERES}` }, olhos, h('span', { class: 'sonhar-nome' }, 'Criaturas'));
-    a.addEventListener('pointerenter', () => { pausa = true; }); a.addEventListener('pointerleave', () => { pausa = false; });
+    const eu = { el: a, id: SERES, x: 0, y: 0, esc: 1, iris, em: false, perto: 0, fase: 4.4 };
+    a.addEventListener('pointerenter', () => { pausa = true; eu.em = true; }); a.addEventListener('pointerleave', () => { pausa = false; eu.em = false; });
     a.style.setProperty('--i', i);
-    return { el: a, id: SERES, x: 0, y: 0, iris };
+    return eu;
   }
   const filmesDoCeu = () => [ceuVideo, ...roda.querySelectorAll('.de-olhos video')].filter(Boolean);
-  const tocarCeu = () => { for (const v of filmesDoCeu()) v.play().catch(() => {}); };
-  const pararCeu = () => { for (const v of filmesDoCeu()) v.pause(); };
+  const tocarCeu = () => { for (const v of filmesDoCeu()) v.play().catch(() => {}); vivo?.tocar(); };
+  const pararCeu = () => { for (const v of filmesDoCeu()) v.pause(); vivo?.parar(); };
 
   function desenharCeu() {
     pausa = false;
@@ -251,6 +263,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const t = movimento() ? anda : 0;
     p.x = W / 2 + (vaga % 2 ? 1 : -1) * W * 0.19 + Math.sin(t * 0.35 + i * 1.9) * W * 0.045;
     p.y = H * (0.15 + vaga * (0.69 / Math.max(1, n))) + Math.sin(t * 0.6 + i * 2.1) * 7;
+    p.esc = 1;
     p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
   }
   function posicionar() {
@@ -263,7 +276,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       const boia = movimento() ? Math.sin(anda * 0.7 + i * 2.1) * 9 : 0;
       p.x = W / 2 + Math.cos(a) * rx - mx * (14 + 12 * prof);
       p.y = H * meio + prof * ry + boia - my * (10 + 8 * prof);
-      p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.94 + 0.08 * prof).toFixed(3)})`;
+      p.esc = 0.94 + 0.08 * prof;
+      p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${p.esc.toFixed(3)})`;
       p.el.style.zIndex = prof > 0 ? 3 : 2;
     });
     // Os dois olhos olham para o mouse.
@@ -295,7 +309,46 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     if (movimento()) giro += dt * vel * 0.032;
     mx += (ax - mx) * Math.min(1, dt * 2.2); my += (ay - my) * Math.min(1, dt * 2.2);
     posicionar();
+    for (const p of portais) p.perto += ((p.em ? 1 : 0) - p.perto) * Math.min(1, dt * 3);
+    pintarCeu(agora);
     requestAnimationFrame(quadro);
+  }
+
+  // ---------- O céu vivo: onde ficam os buracos ----------
+  // Na chegada cada rasgo se abre no mesmo compasso do CSS (sonhar-rasga): de um ponto, aos trancos, até o todo.
+  let inicioChegada = -1e9, atrasoChegada = 0;
+  const ABRE = [[0, 0.06, 0.05], [0.3, 0.52, 0.38], [0.48, 0.46, 0.44], [1, 1, 1]];
+  function abertura(i, agora) {
+    const u = ((agora - inicioChegada) / 1000 - atrasoChegada - 1.2 - i * 0.45) / 1.9;
+    if (u >= 1) return [1, 1, 1];
+    if (u <= 0) return [0, 0.06, 0.05];
+    let k = 1;
+    while (ABRE[k][0] < u) k++;
+    const [u0, x0, y0] = ABRE[k - 1], [u1, x1, y1] = ABRE[k], s = (u - u0) / (u1 - u0), e = s * s * (3 - 2 * s);
+    return [Math.min(1, u / 0.3), x0 + (x1 - x0) * e, y0 + (y1 - y0) * e];
+  }
+  const origem = performance.now();
+  function pintarCeu(agora) {
+    if (!vivo || alto.classList.contains('longe')) return;
+    if (vivo.canvas.classList.contains('pronto')) raiz.classList.add('ceu-vivo');
+    const W = innerWidth, H = innerHeight, k = 1.06, tx = mx * -14, ty = my * -10;
+    // Da tela para o céu, que é um pouco maior que ela e se mexe com o mouse.
+    const noCeu = (x, y) => [W / 2 + (x - W / 2 - tx) / k + W * 0.02, H / 2 + (y - H / 2 - ty) / k + H * 0.02];
+    const buracos = [];
+    portais.forEach((p, i) => {
+      const [aberto, fx, fy] = abertura(i, agora);
+      const larg = largura * p.esc * (1 + 0.14 * p.perto) / k, alt = larg * 0.576;
+      if (p.iris) {
+        for (const lado of [-1, 1]) {
+          const [x, y] = noCeu(p.x + lado * 0.3 * largura * p.esc, p.y - 0.07 * largura * 0.576 * p.esc);
+          buracos.push({ x, y, mw: larg * 0.31 * fx, mh: alt * 0.31 * fy, forma: 0, aberto, perto: p.perto, fase: p.fase + lado });
+        }
+      } else {
+        const [x, y] = noCeu(p.x, p.y);
+        buracos.push({ x, y, mw: larg / 2 * fx, mh: alt / 2 * fy, forma: p.rasgo, aberto, perto: p.perto, fase: p.fase });
+      }
+    });
+    vivo.desenhar({ t: (agora - origem) / 1000, mx, my, buracos: buracos.slice(0, MAX_BURACOS) });
   }
   addEventListener('resize', () => { if (aberto) medir(); });
   addEventListener('pointermove', e => {
@@ -597,6 +650,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       raiz.hidden = false;
       // Chegando pela névoa, o céu espera o olho se abrir para se mostrar.
       raiz.style.setProperty('--chegada', emPassagem() ? '2.3s' : '.3s');
+      inicioChegada = performance.now(); atrasoChegada = emPassagem() ? 2.3 : 0.3;
       raiz.classList.remove('chegando'); void raiz.offsetWidth; raiz.classList.add('chegando');
       clearTimeout(relogioChegada);
       relogioChegada = setTimeout(() => raiz.classList.remove('chegando'), emPassagem() ? 10500 : 8000);
@@ -638,7 +692,11 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     else acordar();
   };
   addEventListener('keydown', teclado);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && aberto) (cena ? [...cena.el.querySelectorAll('video')] : filmesDoCeu()).forEach(v => v.play().catch(() => {})); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !aberto) return;
+    (cena ? [...cena.el.querySelectorAll('video')] : filmesDoCeu()).forEach(v => v.play().catch(() => {}));
+    if (!cena) vivo?.tocar();
+  });
 
   // O céu, para a passagem deixar vazar pedaços dele: o vídeo, ou a foto enquanto o vídeo não chega.
   const vista = () => (ceuVideo?.readyState >= 2 ? ceuVideo : ceu.querySelector('img'));
