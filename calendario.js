@@ -75,7 +75,8 @@ function h(tag, atributos, ...filhos) {
 // eventos: a linha do tempo. Os que têm ano, mes e dia marcam o dia como importante (outra cor)
 // e aparecem no detalhe do dia, com link para o evento na Linha do tempo.
 // aniversarios: [{ nome, mes, dia, ano (de nascimento, se souber), href (a ficha) }].
-export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, aniversarios: listaAniversarios, api }) {
+// extra: o que vai embaixo de tudo, na mesma coluna (a lista de compras); ele cuida de si mesmo.
+export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, aniversarios: listaAniversarios, extra, api }) {
   let hoje = linha ? dataDe(linha) : null;
   let lembretes = lista || [];
   const eventos = (listaEventos || []).filter(e => e.ano != null && e.mes != null && e.dia != null);
@@ -358,9 +359,10 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       ...grade(),
       detalhe(),
       h('h3', { class: 'cal-subtitulo' }, 'Próximos lembretes'),
-      proximos());
+      proximos(),
+      extra || '');
 
-    if (ocupado) for (const el of lateral.querySelectorAll('button:not(.calendario-fechar), input')) el.disabled = true;
+    if (ocupado) for (const el of lateral.querySelectorAll('button:not(.calendario-fechar):not(.compras *), input:not(.compras *)')) el.disabled = true;
     if (foco) lateral.querySelector(`[data-foco="${foco}"]`)?.focus({ preventScroll: true });
   }
 
