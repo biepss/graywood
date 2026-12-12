@@ -6,12 +6,12 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é desenhado na placa de vídeo (ceu.js):
 // o cosmos atrás, a fumaça na frente, e cada rasgo é um buraco nele, que puxa a fumaça para dentro.
-import { TEMAS } from './temas.js?v=100';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=100';
-import { tocarPeso } from './sonho.js?v=100';
-import { emPassagem } from './nevoa.js?v=100';
+import { TEMAS } from './temas.js?v=101';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=101';
+import { tocarPeso } from './sonho.js?v=101';
+import { emPassagem } from './nevoa.js?v=101';
 
-const VERSAO = 'v=100';
+const VERSAO = 'v=101';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
