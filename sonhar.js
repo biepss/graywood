@@ -4,22 +4,26 @@
 //
 // Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
-// a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é desenhado na placa de vídeo (ceu.js):
-// o cosmos atrás, a fumaça na frente, e cada rasgo é um buraco nele, que puxa a fumaça para dentro.
-import { TEMAS } from './temas.js?v=101';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=101';
-import { tocarPeso } from './sonho.js?v=101';
-import { emPassagem } from './nevoa.js?v=101';
+// a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
+// (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
+import { TEMAS } from './temas.js?v=102';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=102';
+import { tocarPeso } from './sonho.js?v=102';
+import { emPassagem } from './nevoa.js?v=102';
 
-const VERSAO = 'v=101';
+const VERSAO = 'v=102';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
 
 // As paisagens que um lugar (ou uma criatura) pode ter: as daqui e as cenas do Núcleo. O valor é a parte do
 // vídeo que fica à vista quando a tela é estreita.
-const PAISAGENS = { livros: '42% 70%', pantano: '52% 50%', campos: '45% 60%', fumo: '40% 60%', lago: '55% 50%', nuvens: '50% 60%', cosmos: '30% 50%', sonhos: '55% 50%', pesadelos: '50% 50%' };
+const PAISAGENS = { livros: '42% 70%', pantano: '52% 50%', campos: '45% 60%', fumo: '40% 60%', lago: '55% 50%', nuvens: '50% 60%', cosmos: '30% 50%', sonhos: '55% 50%', pesadelos: '50% 50%', abismo: '40% 50%' };
 const LIVRES = [...Object.keys(PAISAGENS), ...Object.keys(TEMAS)];
+// Como cada paisagem se chama na hora de escolher.
+const NOMES = { livros: 'Livros', pantano: 'Pântano', campos: 'Campos', fumo: 'Fumaça', lago: 'Lago', nuvens: 'Nuvens', cosmos: 'Cosmos', sonhos: 'Sonhos', pesadelos: 'Pesadelos', abismo: 'Tinta na água',
+  arvore: 'Árvore', enso: 'Sol vermelho', olhos: 'Olhos', velas: 'Velas', chuva: 'Chuva', seda: 'Seda', vinhas: 'Vinhas', corvos: 'Corvos', mariposas: 'Mariposa', vale: 'Vale', cha: 'Chá', pulso: 'Bolhas', fada: 'Fada', tinta: 'Tinta' };
+const nomeDaPaisagem = n => NOMES[n] || n[0].toUpperCase() + n.slice(1);
 function paisagem(nome) {
   const daqui = nome in PAISAGENS;
   if (!daqui && !TEMAS[nome]) return null;
@@ -72,9 +76,16 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   const palco = h('div', { class: 'sonhar-palco' });
   const voltar = h('a', { class: 'sonhar-link sonhar-voltar', href: '#sonhar', hidden: true }, 'voltar ao céu');
   const mudar = h('button', { type: 'button', class: 'sonhar-link sonhar-mudar', hidden: true, onclick: () => abrirForma(por(cena?.id)) }, 'mudar');
-  const mais = api && h('button', { type: 'button', class: 'sonhar-mais', title: 'Dar forma a um sonho', 'aria-label': 'Dar forma a um sonho',
-    onclick: () => abrirForma(null) }, '+');
-  const raiz = h('div', { class: 'sonhar', hidden: true, tabindex: '-1' }, alto, palco, voltar,
+  // O "+" diz o que vai nascer ali: um lugar no céu, uma criatura dentro de um lugar.
+  const rotuloMais = h('span', { class: 'sonhar-criar-rotulo' }, 'novo lugar');
+  const mais = api && h('button', { type: 'button', class: 'sonhar-criar', onclick: () => abrirForma(null) },
+    h('span', { class: 'sonhar-mais', 'aria-hidden': 'true' }, '+'), rotuloMais);
+  // Dentro de um lugar, os vizinhos ficam dos lados: passa-se de um para o outro sem voltar ao céu.
+  let entrada = 0;
+  const passo = lado => h('a', { class: `sonhar-passo ${lado < 0 ? 'antes' : 'depois'}`, hidden: true, onclick: () => { entrada = lado; } },
+    h('span', { class: 'sonhar-seta', 'aria-hidden': 'true' }, lado < 0 ? '‹' : '›'), h('span', { class: 'sonhar-passo-nome', 'aria-hidden': 'true' }));
+  const passos = [passo(-1), passo(1)];
+  const raiz = h('div', { class: 'sonhar', hidden: true, tabindex: '-1' }, alto, palco, passos, voltar,
     h('button', { type: 'button', class: 'sonhar-link sonhar-acordar', onclick: () => acordar() }, 'acordar'),
     h('div', { class: 'sonhar-baixo' }, mais, mudar));
   document.body.append(raiz);
@@ -82,14 +93,13 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   let ceuVideo = null, vivo = null;
   function preparar() {
     if (ceu.childElementCount) return;
-    const p = paisagem('cosmos'), foto = imagem(p.foto, p.foco);
+    const p = paisagem('abismo'), foto = imagem(p.foto, p.foco);
     ceuVideo = filme(p, 'sonhar-filme', false);
     // O céu vivo só para quem não pediu menos movimento nem economia de dados.
     if (ceuVideo) vivo = criarCeuVivo({
-      cosmos: () => (ceuVideo.readyState >= 2 ? ceuVideo : foto),
-      nevoa: `fundo/sonhar/fumo.mp4?${VERSAO}`,
+      ceu: () => (ceuVideo.readyState >= 2 ? ceuVideo : foto),
       rasgos: [1, 2, 3].map(n => `fundo/sonhar/rasgo-${n}.webp?${VERSAO}`),
-      focoCosmos: p.foco.split(' ').map(x => parseFloat(x) / 100),
+      foco: p.foco.split(' ').map(x => parseFloat(x) / 100),
     });
     ceu.append(...[foto, ceuVideo, vivo?.canvas, falha].filter(Boolean));
   }
@@ -113,8 +123,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const t0 = performance.now() + inicio * 1000;
     let ultimo = -1;
     const passo = agora => {
-      const t = (agora - t0) / 1000;
-      if (!aberto || t > dura) { ctx.clearRect(0, 0, falha.width, falha.height); raiz.classList.remove('tremendo'); if (aberto) agendarFalha(); return; }
+      const t = (agora - t0) / 1000, tregua = pausa && !raiz.classList.contains('chegando');
+      if (!aberto || t > dura || tregua) { ctx.clearRect(0, 0, falha.width, falha.height); raiz.classList.remove('tremendo'); if (aberto) agendarFalha(); return; }
       relogioFalha = requestAnimationFrame(passo);
       const tique = Math.floor(t * 14);
       if (t < 0 || tique === ultimo) return;
@@ -123,16 +133,17 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     };
     relogioFalha = requestAnimationFrame(passo);
   }
-  // O próximo surto vem em meio segundo a dois e meio; um em cada três é forte (e, no céu, o nome treme junto).
+  // O próximo surto vem em dois segundos e meio a seis; um em cada três é forte (e, no céu, o nome treme junto).
+  // Com o mouse num rasgo, o céu dá uma trégua: nenhum surto enquanto se olha.
   function agendarFalha() {
     clearTimeout(proximaFalha);
     proximaFalha = setTimeout(() => {
       if (!aberto) return;
-      if (document.hidden || forma || cena) { agendarFalha(); return; }
+      if (document.hidden || forma || cena || pausa) { agendarFalha(); return; }
       const forte = Math.random() < 0.33, forca = forte ? 0.95 : 0.7;
       if (forte && !raiz.classList.contains('chegando')) { raiz.classList.remove('tremendo'); void raiz.offsetWidth; raiz.classList.add('tremendo'); }
       falhar(0, forte ? 0.5 + Math.random() * 0.7 : 0.18 + Math.random() * 0.35, () => forca);
-    }, 500 + Math.random() * 2000);
+    }, 2500 + Math.random() * 3500);
   }
   function pararFalha() {
     clearTimeout(proximaFalha); cancelAnimationFrame(relogioFalha);
@@ -233,8 +244,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     return eu;
   }
   const filmesDoCeu = () => [ceuVideo, ...roda.querySelectorAll('.de-olhos video')].filter(Boolean);
-  const tocarCeu = () => { for (const v of filmesDoCeu()) v.play().catch(() => {}); vivo?.tocar(); };
-  const pararCeu = () => { for (const v of filmesDoCeu()) v.pause(); vivo?.parar(); };
+  const tocarCeu = () => { for (const v of filmesDoCeu()) v.play().catch(() => {}); };
+  const pararCeu = () => { for (const v of filmesDoCeu()) v.pause(); };
 
   function desenharCeu() {
     pausa = false;
@@ -426,6 +437,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const nova = { id: x.id, el: null, volta };
     const vivem = x.tipo === 'lugar' ? dos('criatura').filter(c => c.lugar_id === x.id) : [];
     const soltos = vivem.map((c, i) => ({ ...criatura(c, i), onde: nova }));
+    const paragrafos = String(x.texto || '').split(/\n\s*\n/).filter(t => t.trim()).map(t => h('p', null, t));
+    const relato = paragrafos.length ? rolavel(h('div', { class: 'sonhar-relato' }, paragrafos)) : null;
     nova.el = h('section', { class: `sonhar-cena${deCriatura ? ` de-criatura de-${naturezaDe(x)}` : ''}${deCriatura && foto ? ' com-retrato' : ''}`, 'aria-label': x.nome },
       h('div', { class: 'sonhar-cena-fundo' }, p ? [imagem(p.foto, p.foco), filme(p, 'sonhar-filme', true)] : imagem(foto)),
       h('div', { class: 'sonhar-cena-veu' }),
@@ -436,9 +449,21 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
           h('a', { href: `#sonhar/${SERES}` }, naturezaDe(x) === 'pesadelo' ? 'Pesadelo' : 'Sonho'),
           casa && h('a', { href: `#sonhar/${casa.id}` }, casa.nome)),
         h('h2', null, x.nome),
-        String(x.texto || '').split(/\n\s*\n/).filter(t => t.trim()).map(t => h('p', null, t))));
+        relato));
     vagantes.push(...soltos);
     trocarCena(nova, jaEsta);
+  }
+  // Um texto longo não sobe por cima de tudo: o nome fica, e o resto rola dentro, sumindo nas beiradas.
+  function rolavel(el) {
+    const marcar = () => {
+      const sobra = el.scrollHeight - el.clientHeight, rola = sobra > 2;
+      el.classList.toggle('tem-acima', rola && el.scrollTop > 2);
+      el.classList.toggle('tem-abaixo', rola && el.scrollTop < sobra - 2);
+      if (rola) el.setAttribute('tabindex', '0'); else el.removeAttribute('tabindex');
+    };
+    el.addEventListener('scroll', marcar, { passive: true });
+    new ResizeObserver(marcar).observe(el);
+    return el;
   }
 
   // A tela das criaturas: os pesadelos no vermelho, os sonhos no verde, e a fumaça brigando no meio.
@@ -480,10 +505,34 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     trocarCena({ id: SERES, el, volta: { href: '#sonhar', nome: 'voltar ao céu' } }, jaEsta);
   }
 
+  // Os vizinhos do lugar aberto (na ordem dos lugares, dando a volta), e o que diz o "+".
+  function acertarCantos() {
+    const x = cena && por(cena.id), lugares = dos('lugar'), n = lugares.length, i = x?.tipo === 'lugar' ? lugares.indexOf(x) : -1;
+    passos.forEach((a, k) => {
+      a.hidden = i < 0 || n < 2;
+      if (a.hidden) return;
+      const vizinho = lugares[(i + (k ? 1 : -1) + n) % n];
+      a.setAttribute('href', `#sonhar/${vizinho.id}`);
+      a.setAttribute('aria-label', `${k ? 'Próximo lugar' : 'Lugar anterior'}: ${vizinho.nome}`);
+      a.lastChild.textContent = vizinho.nome;
+    });
+    if (mais) rotuloMais.textContent = cena ? 'nova criatura' : 'novo lugar';
+  }
+  function seguir(lado) {
+    const a = passos[lado < 0 ? 0 : 1];
+    if (a.hidden) return false;
+    entrada = lado;
+    location.hash = a.getAttribute('href');
+    return true;
+  }
+  // Indo para o vizinho, o rasgo dele se abre do lado de onde ele vem.
+  const doLado = (lado, id) => ({ x: innerWidth * (lado < 0 ? 0.06 : 0.94), y: innerHeight * 0.46, w: largura || 240, rasgo: portais.find(p => p.id === id)?.rasgo });
+
   function trocarCena(nova, jaEsta) {
     const velha = cena;
     const recua = !jaEsta && velha && por(velha.id)?.tipo === 'criatura' && velha.volta.href === `#sonhar/${nova.id}`;
-    const de = origemDe(nova.id);
+    const de = entrada && velha ? doLado(entrada, nova.id) : origemDe(nova.id);
+    entrada = 0;
     cena = nova;
     // Voltando de uma criatura, o lugar já está atrás dela: é o rasgo dela que se fecha.
     if (recua) palco.insertBefore(nova.el, velha.el); else palco.append(nova.el);
@@ -494,6 +543,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     voltar.textContent = nova.volta.nome;
     voltar.setAttribute('href', nova.volta.href);
     mudar.hidden = !api || nova.id === SERES;
+    acertarCantos();
     const abriu = jaEsta || recua ? Promise.resolve() : rasgar(nova.el, de, false);
     if (velha) soltarCena(velha, recua ? rasgar(velha.el, origemDe(velha.id), true) : abriu);
     abriu.then(() => { if (cena === nova) { alto.classList.add('longe'); pararCeu(); } }).catch(() => {});
@@ -505,6 +555,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     alto.classList.remove('longe');
     raiz.classList.remove('em-cena');
     voltar.hidden = mudar.hidden = true;
+    acertarCantos();
     if (aberto) tocarCeu();
     soltarCena(velha, depressa ? null : rasgar(velha.el, origemDe(velha.id), true));
   }
@@ -526,14 +577,19 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     campoTexto.value = x?.texto || '';
     const casa = h('select', null, h('option', { value: '' }, 'Em nenhum lugar certo'), dos('lugar').map(l => h('option', { value: String(l.id) }, l.nome)));
     casa.value = String((x ? x.lugar_id : casaInicial) ?? '');
+    // Todas as paisagens à vista, cada uma com o nome; a escolhida aparece no rótulo.
+    const rotuloVista = h('span', null, 'Paisagem');
+    const mostrarVista = () => { rotuloVista.textContent = fundo && paisagem(fundo) ? `Paisagem · ${nomeDaPaisagem(fundo)}` : 'Paisagem'; };
     const vistas = h('div', { class: 'sonhar-vistas' }, LIVRES.map(n => {
-      const b = h('button', { type: 'button', 'aria-label': `Paisagem ${n}`, 'aria-pressed': String(fundo === n), onclick: () => {
+      const b = h('button', { type: 'button', 'aria-label': `Paisagem: ${nomeDaPaisagem(n)}`, 'aria-pressed': String(fundo === n), onclick: () => {
         fundo = fundo === n ? null : n;
         for (const outro of vistas.children) outro.setAttribute('aria-pressed', String(outro.dataset.vista === fundo));
-      } }, h('img', { src: paisagem(n).foto, alt: '', loading: 'lazy' }));
+        mostrarVista();
+      } }, h('img', { src: paisagem(n).foto, alt: '', loading: 'lazy' }), h('span', { class: 'sonhar-vista-nome', 'aria-hidden': 'true' }, nomeDaPaisagem(n)));
       b.dataset.vista = n;
       return b;
     }));
+    mostrarVista();
     const previa = h('img', { alt: '', hidden: true });
     const tirar = h('button', { type: 'button', class: 'sonhar-tirar', hidden: true, onclick: () => { arquivo = null; tirarFoto = true; previa.hidden = tirar.hidden = true; } }, 'tirar a foto');
     const mostrarPrevia = src => { previa.src = src; previa.hidden = tirar.hidden = false; };
@@ -601,7 +657,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       linha('', rotuloNome, campoNome),
       linha('sem-eco', 'O que é', campoTexto),
       linha('so-criatura', 'Onde vive', casa),
-      h('div', { class: 'sonhar-campo sem-eco' }, h('span', null, 'Paisagem'), vistas),
+      h('div', { class: 'sonhar-campo sem-eco' }, rotuloVista, vistas),
       h('div', { class: 'sonhar-campo sem-eco' }, h('span', null, 'Foto'), h('div', { class: 'sonhar-foto' }, previa, h('label', { class: 'sonhar-escolher' }, 'Escolher foto', escolher), tirar)),
       listaEcos, erro,
       h('div', { class: 'sonhar-botoes' }, apagar, h('button', { type: 'button', class: 'sonhar-cancelar', onclick: fecharForma }, 'Fechar'), guardar));
@@ -685,17 +741,46 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     document.documentElement.classList.remove('no-sonhar');
     dispatchEvent(new CustomEvent('sonhar', { detail: { aberto: false } }));
   }
+  // O teclado: Esc volta um passo, as setas passam de um lugar para o vizinho, e o Tab não sai do sonho
+  // (nem da caixa, quando ela está aberta).
+  const escrevendo = el => !!el?.closest?.('input, textarea, select, [contenteditable]');
+  function prender(e) {
+    const onde = forma ? [forma] : [raiz, ...document.querySelectorAll('.musica-controle')];
+    const todos = onde.flatMap(c => [...c.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')])
+      .filter(el => !el.disabled && !el.closest('[hidden]') && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    if (!todos.length) return;
+    e.preventDefault();
+    const i = todos.indexOf(document.activeElement);
+    const proximo = i < 0 ? (e.shiftKey ? todos.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + todos.length) % todos.length;
+    todos[proximo].focus();
+  }
   const teclado = e => {
-    if (!aberto || emPassagem() || e.key !== 'Escape') return;
-    if (forma) fecharForma();
-    else if (cena) location.hash = voltar.getAttribute('href');
-    else acordar();
+    if (!aberto || emPassagem()) return;
+    if (e.key === 'Tab') { prender(e); return; }
+    if (e.key === 'Escape') {
+      if (forma) fecharForma();
+      else if (cena) location.hash = voltar.getAttribute('href');
+      else acordar();
+      return;
+    }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !forma && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !escrevendo(e.target)) {
+      if (seguir(e.key === 'ArrowLeft' ? -1 : 1)) e.preventDefault();
+    }
   };
   addEventListener('keydown', teclado);
+  // No celular, arrastar o dedo de lado também passa para o vizinho.
+  let toque = null;
+  raiz.addEventListener('pointerdown', e => { toque = e.pointerType === 'touch' && cena && !forma ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+  raiz.addEventListener('pointerup', e => {
+    if (!toque || e.pointerType !== 'touch') return;
+    const dx = e.clientX - toque.x, dy = e.clientY - toque.y, rapido = performance.now() - toque.t < 700;
+    toque = null;
+    if (rapido && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) seguir(dx < 0 ? 1 : -1);
+  });
+  raiz.addEventListener('pointercancel', () => { toque = null; });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !aberto) return;
     (cena ? [...cena.el.querySelectorAll('video')] : filmesDoCeu()).forEach(v => v.play().catch(() => {}));
-    if (!cena) vivo?.tocar();
   });
 
   // O céu, para a passagem deixar vazar pedaços dele: o vídeo, ou a foto enquanto o vídeo não chega.

@@ -5,7 +5,7 @@
 // Este arquivo só cuida do que se vê e do arrastar; quem grava é render.js (painelObjetivos).
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-const V = 'v=101';
+const V = 'v=102';
 const FUNDO = 'fundo/mural/';
 const PAPEIS = 4;               // papel-1.webp a papel-4.webp
 const ANCORA = 15;              // distância (px) do alto do papel até onde o pin entra
