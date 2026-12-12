@@ -7,7 +7,7 @@
 // lado vazam pela névoa com as cores trocadas, como uma falha, e se derretem até assentar. Sem placa de vídeo (ou
 // para quem pede menos movimento), a passagem vira um simples escurecer e clarear.
 
-const VERSAO = 'v=96';
+const VERSAO = 'v=97';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- O vídeo da fumaça, baixado antes da hora ----------

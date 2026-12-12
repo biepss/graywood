@@ -198,8 +198,8 @@ export function tocarPassagem() {
 }
 
 // ---------- O Sonhar: os sons pesados ----------
-// Lá dentro cada toque é um baque grave com um acorde escuro e rasgado por cima, ecoando numa sala enorme e
-// abafada. A passagem termina num impacto assim, maior, quando a névoa se rasga.
+// Lá dentro cada toque é um baque grave e abafado, como um tambor grande do outro lado de uma parede, ecoando
+// numa sala enorme. A passagem termina num impacto maior, com um acorde escuro e rasgado, quando a névoa se rasga.
 let pesado = null, ecoFundo = null;
 function prepararPeso() {
   preparar();
@@ -211,10 +211,17 @@ function prepararPeso() {
   const molhado = ctx.createGain(); molhado.gain.value = 0.8;
   ecoFundo.connect(abafa).connect(molhado).connect(mestre);
 }
-function saidaPesada(ecoar) {
+// corte: tira os agudos de tudo que passa por ali (é o que deixa o som abafado).
+function saidaPesada(ecoar, corte = 0) {
   const s = ctx.createGain(), e = ctx.createGain();
   e.gain.value = ecoar;
-  s.connect(pesado); s.connect(e).connect(ecoFundo);
+  let fim = s;
+  if (corte) {
+    const parede = ctx.createBiquadFilter();
+    parede.type = 'lowpass'; parede.frequency.value = corte; parede.Q.value = 0.5;
+    s.connect(parede); fim = parede;
+  }
+  fim.connect(pesado); fim.connect(e).connect(ecoFundo);
   return s;
 }
 // Distorção macia (tanh): engrossa o som sem estalar.
@@ -226,14 +233,14 @@ function rasgado(quanto) {
   return w;
 }
 // O baque: um seno que despenca (é o que se sente no peito) e um estalo de ruído grave junto.
-function baque(t, forca, de, ate, dura, saida) {
+function baque(t, forca, de, ate, dura, saida, brilho = 2600) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.setValueAtTime(de, t); o.frequency.exponentialRampToValueAtTime(ate, t + dura * 0.3);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(forca, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
   o.connect(g).connect(saida); o.start(t); o.stop(t + dura + 0.05);
   const f = ctx.createBufferSource(), filtro = ctx.createBiquadFilter(), gr = ctx.createGain();
   f.buffer = ruido();
-  filtro.type = 'lowpass'; filtro.frequency.setValueAtTime(2600, t); filtro.frequency.exponentialRampToValueAtTime(120, t + 0.25);
+  filtro.type = 'lowpass'; filtro.frequency.setValueAtTime(brilho, t); filtro.frequency.exponentialRampToValueAtTime(120, t + 0.25);
   gr.gain.setValueAtTime(0, t); gr.gain.linearRampToValueAtTime(forca * 0.8, t + 0.003); gr.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
   f.connect(filtro).connect(gr).connect(saida); f.start(t); f.stop(t + 0.55);
 }
@@ -254,6 +261,23 @@ function acordeEscuro(t, raiz, forca, dura, abre, saida) {
   }
   junta.connect(sujo).connect(filtro).connect(g).connect(saida);
 }
+// O corpo do toque: triângulos e senos graves (nada de serra nem de semitom, que soam metálicos), num filtro
+// sem ressonância que quase não abre, aquecidos de leve e afundando um pouco no fim.
+function corpoAbafado(t, raiz, forca, dura, saida) {
+  const junta = ctx.createGain(), morno = rasgado(2.2), filtro = ctx.createBiquadFilter(), g = ctx.createGain();
+  junta.gain.value = 0.5;
+  filtro.type = 'lowpass'; filtro.Q.value = 0.6;
+  filtro.frequency.setValueAtTime(180, t); filtro.frequency.exponentialRampToValueAtTime(820, t + 0.035); filtro.frequency.exponentialRampToValueAtTime(150, t + dura);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(forca, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(forca * 0.35, t + dura * 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+  for (const [mult, desvio, peso, tipo] of [[1, -6, 0.6, 'triangle'], [1, 6, 0.6, 'triangle'], [0.5, 0, 0.6, 'sine'], [2, 3, 0.3, 'triangle'], [1.5, 0, 0.12, 'sine']]) {
+    const o = ctx.createOscillator(), k = ctx.createGain();
+    o.type = tipo; o.frequency.value = raiz * mult; k.gain.value = peso;
+    o.detune.setValueAtTime(desvio, t); o.detune.setValueAtTime(desvio, t + dura * 0.3); o.detune.linearRampToValueAtTime(desvio - 30, t + dura);
+    o.connect(k).connect(junta); o.start(t); o.stop(t + dura + 0.05);
+  }
+  junta.connect(morno).connect(filtro).connect(g).connect(saida);
+}
 // Ao tocar em algo lá dentro. Cada lugar desce para uma nota diferente (Ré menor), todas graves.
 const DESCIDA = [0, -2, -4, -5, -7, 3, 1];
 export function tocarPeso(indice = 0) {
@@ -261,9 +285,9 @@ export function tocarPeso(indice = 0) {
   try {
     prepararPeso();
     const t = ctx.currentTime + 0.02, raiz = (RE / 4) * 2 ** (DESCIDA[((indice % 7) + 7) % 7] / 12);
-    const s = saidaPesada(0.6);
-    baque(t, 0.5, 100, raiz / 2, 1.2, s);
-    acordeEscuro(t + 0.005, raiz, 0.2, 2.4, 1100, s);
+    const s = saidaPesada(0.45, 1000);
+    baque(t, 0.45, 90, raiz / 2, 1.3, s, 900);
+    corpoAbafado(t + 0.005, raiz * 2, 0.36, 1.8, s);   // o corpo uma oitava acima do baque: grave, mas ainda ouvido no celular
   } catch (erro) { console.warn('Som indisponível:', erro); }
 }
 // O impacto do fim da passagem: dois baques (o chão e o eco dele) e o acorde escuro, longo.
