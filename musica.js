@@ -11,6 +11,7 @@
 // Algumas fichas têm um tema (pedirTema): com a ficha aberta por uns segundos, a playlist some devagar e
 // entra a música da pessoa (ou o silêncio); ao sair, a playlist volta do ponto em que estava. Pular de
 // música, ou escolher uma na Playlist, dispensa o tema até a pessoa sair daquela ficha.
+// A parte escondida do site também tem a sua música, pedida com uma espera própria (para entrar junto com ela).
 
 const CHAVE = 'graywood-musica';
 const CHAVE_VOLUME = 'graywood-musica-volume';
@@ -105,7 +106,7 @@ const ESPERA_ENTRAR = 3000, ESPERA_SAIR = 1500;   // passar depressa por várias
 const chaveDoTema = t => (t ? t.video_id || 'silencio' : '');
 let temaPedido = '', temaRecusado = '', relogioTema = 0, vezDoTema = 0;
 
-export function pedirTema(novo) {
+export function pedirTema(novo, espera = ESPERA_ENTRAR) {
   const chave = chaveDoTema(novo);
   if (chave !== temaRecusado) temaRecusado = '';
   else if (chave) return;
@@ -113,7 +114,7 @@ export function pedirTema(novo) {
   temaPedido = chave;
   clearTimeout(relogioTema);
   if (chave === chaveDoTema(tema)) return;
-  relogioTema = setTimeout(() => aplicarTema(novo || null), chave ? ESPERA_ENTRAR : ESPERA_SAIR);
+  relogioTema = setTimeout(() => aplicarTema(novo || null), chave ? espera : ESPERA_SAIR);
 }
 
 async function aplicarTema(novo) {

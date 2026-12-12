@@ -5,11 +5,11 @@
 // Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp).
-import { TEMAS } from './temas.js?v=95';
-import { tocarSonho } from './sonho.js?v=95';
-import { emPassagem } from './nevoa.js?v=95';
+import { TEMAS } from './temas.js?v=96';
+import { tocarPeso } from './sonho.js?v=96';
+import { emPassagem } from './nevoa.js?v=96';
 
-const VERSAO = 'v=95';
+const VERSAO = 'v=96';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -538,7 +538,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
         await recarregar();
         if (tipo === 'eco' && !x) { campoNome.value = ''; desenharEcos(); guardar.disabled = false; campoNome.focus(); return; }
         fecharForma();
-        tocarSonho(2);
+        tocarPeso(2);
         if (tipo === 'criatura' && !x && !cena) location.hash = `#sonhar/${SERES}`;
       } catch (er) { guardar.disabled = false; erro.textContent = 'Não consegui guardar: ' + er.message; }
     } },
@@ -611,12 +611,12 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       relogioEco = setTimeout(soltarEco, emPassagem() ? 7000 : 3500);
       raiz.focus({ preventScroll: true });
       if (seres) abrirSeres(true);
-      else if (x && x.tipo !== 'eco') abrirCena(x, true);
+      else if (x && (x.tipo === 'lugar' || x.tipo === 'criatura')) abrirCena(x, true);
       return;
     }
     fecharForma();
-    if (seres) { if (cena?.id !== SERES) { tocarSonho(5); abrirSeres(false); } }
-    else if (x && x.tipo !== 'eco') { if (cena?.id !== x.id) { tocarSonho(Math.max(0, dos(x.tipo).indexOf(x))); abrirCena(x, false); } }
+    if (seres) { if (cena?.id !== SERES) { tocarPeso(5); abrirSeres(false); } }
+    else if (x && (x.tipo === 'lugar' || x.tipo === 'criatura')) { if (cena?.id !== x.id) { tocarPeso(Math.max(0, dos(x.tipo).indexOf(x))); abrirCena(x, false); } }
     else fecharCena(false);
   }
   function fechar() {

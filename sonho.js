@@ -2,6 +2,7 @@
 // Uma harpa sobe em escala pentatônica sobre um acorde que cresce devagar, tudo
 // mergulhado num eco longo. Cada subaba começa numa nota diferente, então descer
 // pela lateral toca uma escala.
+// No Sonhar (a parte escondida) não tem harpa: os toques lá dentro são pesados (tocarPeso).
 
 const CHAVE = 'graywood-som';
 const ESCALA = [0, 2, 4, 7, 9];      // pentatônica maior: nunca soa "errada"
@@ -119,14 +120,17 @@ export function tocarAba(indice = 0) {
 // ---------- A passagem (nevoa.js) ----------
 // Um sopro: ruído passando por um filtro que sobe (ou desce), de um lado da sala para o outro.
 let ruidoPronto = null;
-function sopro(quando, dura, forca, de, ate, lado0, lado1) {
+function ruido() {
   if (!ruidoPronto) {
     ruidoPronto = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = ruidoPronto.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  return ruidoPronto;
+}
+function sopro(quando, dura, forca, de, ate, lado0, lado1) {
   const f = ctx.createBufferSource(), filtro = ctx.createBiquadFilter(), g = ctx.createGain(), lado = ctx.createStereoPanner();
-  f.buffer = ruidoPronto; f.loop = true;
+  f.buffer = ruido(); f.loop = true;
   filtro.type = 'bandpass'; filtro.Q.value = 0.8;
   filtro.frequency.setValueAtTime(de, quando); filtro.frequency.exponentialRampToValueAtTime(ate, quando + dura * 0.8);
   g.gain.setValueAtTime(0, quando); g.gain.linearRampToValueAtTime(forca, quando + dura * 0.6); g.gain.linearRampToValueAtTime(0, quando + dura);
@@ -137,13 +141,13 @@ function sopro(quando, dura, forca, de, ate, lado0, lado1) {
 }
 
 // As duas névoas: uma voz vem da esquerda e a outra da direita, fora do tom uma da outra; no meio elas
-// brigam; quando o olho se abre, a da direita cede meio tom e as duas enfim combinam.
+// brigam; quando a névoa se rasga, a da direita cede meio tom e as duas enfim combinam, e o chão afunda.
 // Devolve a função que cala tudo (se a passagem for apressada).
 export function tocarPassagem() {
   if (!ligado) return () => {};
   try {
     preparar();
-    const t = ctx.currentTime + 0.03, CHOQUE = 2.1, GIRO = 4.2, ABRE = 5.5, FIM = 8;
+    const t = ctx.currentTime + 0.03, CHOQUE = 2.1, GIRO = 4.2, RASGA = 5.3, ABRE = 5.5, FIM = 8;
     const tudo = ctx.createGain();
     tudo.gain.setValueAtTime(0, t);
     tudo.gain.linearRampToValueAtTime(0.55, t + 1.6);
@@ -181,11 +185,92 @@ export function tocarPassagem() {
     sopro(t, 2.6, 0.22, 180, 620, 1, 0.2);
     sopro(t + CHOQUE, 2.6, 0.2, 320, 700, -0.5, 0.5);
     sopro(t + GIRO - 0.4, 2, 0.3, 300, 2600, 0.5, -0.5);
-    // O olho se abre: a harpa sobe.
-    nevoa([0, 2, 4], t + ABRE, 0.07, 4.2);
-    for (let i = 0; i < 9; i++) { corda(freq(i + 3), t + ABRE + 0.25 + i * 0.11, 0.1 - i * 0.006); corda(freq(i + 8), t + ABRE + 0.4 + i * 0.11, 0.03, true); }
-    return () => { const a = ctx.currentTime; tudo.gain.cancelScheduledValues(a); tudo.gain.setTargetAtTime(0.0001, a, 0.25); };
+    // A névoa se rasga: um impacto grave, e o acorde escuro ecoa.
+    prepararPeso();
+    const queda = saidaPesada(0.6);
+    queda.gain.value = 0.65;
+    impacto(t + RASGA, queda);
+    return () => {
+      const a = ctx.currentTime;
+      for (const g of [tudo.gain, queda.gain]) { g.cancelScheduledValues(a); g.setTargetAtTime(0.0001, a, 0.25); }
+    };
   } catch (erro) { console.warn('Som indisponível:', erro); return () => {}; }
+}
+
+// ---------- O Sonhar: os sons pesados ----------
+// Lá dentro cada toque é um baque grave com um acorde escuro e rasgado por cima, ecoando numa sala enorme e
+// abafada. A passagem termina num impacto assim, maior, quando a névoa se rasga.
+let pesado = null, ecoFundo = null;
+function prepararPeso() {
+  preparar();
+  if (pesado) return;
+  pesado = ctx.createGain(); pesado.gain.value = 0.9; pesado.connect(mestre);
+  ecoFundo = criarEco(5.5, 2.2);
+  const abafa = ctx.createBiquadFilter();
+  abafa.type = 'lowpass'; abafa.frequency.value = 1600;
+  const molhado = ctx.createGain(); molhado.gain.value = 0.8;
+  ecoFundo.connect(abafa).connect(molhado).connect(mestre);
+}
+function saidaPesada(ecoar) {
+  const s = ctx.createGain(), e = ctx.createGain();
+  e.gain.value = ecoar;
+  s.connect(pesado); s.connect(e).connect(ecoFundo);
+  return s;
+}
+// Distorção macia (tanh): engrossa o som sem estalar.
+function rasgado(quanto) {
+  const n = 2048, curva = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curva[i] = Math.tanh(x * quanto) / Math.tanh(quanto); }
+  const w = ctx.createWaveShaper();
+  w.curve = curva; w.oversample = '4x';
+  return w;
+}
+// O baque: um seno que despenca (é o que se sente no peito) e um estalo de ruído grave junto.
+function baque(t, forca, de, ate, dura, saida) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.setValueAtTime(de, t); o.frequency.exponentialRampToValueAtTime(ate, t + dura * 0.3);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(forca, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+  o.connect(g).connect(saida); o.start(t); o.stop(t + dura + 0.05);
+  const f = ctx.createBufferSource(), filtro = ctx.createBiquadFilter(), gr = ctx.createGain();
+  f.buffer = ruido();
+  filtro.type = 'lowpass'; filtro.frequency.setValueAtTime(2600, t); filtro.frequency.exponentialRampToValueAtTime(120, t + 0.25);
+  gr.gain.setValueAtTime(0, t); gr.gain.linearRampToValueAtTime(forca * 0.8, t + 0.003); gr.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  f.connect(filtro).connect(gr).connect(saida); f.start(t); f.stop(t + 0.55);
+}
+// O acorde escuro: serras desafinadas em oitavas graves, com um semitom roçando por cima, rasgadas e depois
+// abafadas devagar, afundando um pouco no fim.
+function acordeEscuro(t, raiz, forca, dura, abre, saida) {
+  const junta = ctx.createGain(), sujo = rasgado(3), filtro = ctx.createBiquadFilter(), g = ctx.createGain();
+  junta.gain.value = 0.4;
+  filtro.type = 'lowpass'; filtro.Q.value = 2.2;
+  filtro.frequency.setValueAtTime(100, t); filtro.frequency.exponentialRampToValueAtTime(abre, t + 0.08); filtro.frequency.exponentialRampToValueAtTime(150, t + dura);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(forca, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(forca * 0.45, t + dura * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+  for (const [mult, desvio, peso] of [[1, -9, 0.5], [1, 8, 0.5], [2, -5, 0.35], [2, 6, 0.35], [3, 3, 0.18], [2 * 2 ** (1 / 12), 0, 0.12]]) {
+    const o = ctx.createOscillator(), k = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = raiz * mult; k.gain.value = peso;
+    o.detune.setValueAtTime(desvio, t); o.detune.setValueAtTime(desvio, t + dura * 0.3); o.detune.linearRampToValueAtTime(desvio - 45, t + dura);   // afunda no fim
+    o.connect(k).connect(junta); o.start(t); o.stop(t + dura + 0.05);
+  }
+  junta.connect(sujo).connect(filtro).connect(g).connect(saida);
+}
+// Ao tocar em algo lá dentro. Cada lugar desce para uma nota diferente (Ré menor), todas graves.
+const DESCIDA = [0, -2, -4, -5, -7, 3, 1];
+export function tocarPeso(indice = 0) {
+  if (!ligado) return;
+  try {
+    prepararPeso();
+    const t = ctx.currentTime + 0.02, raiz = (RE / 4) * 2 ** (DESCIDA[((indice % 7) + 7) % 7] / 12);
+    const s = saidaPesada(0.6);
+    baque(t, 0.5, 100, raiz / 2, 1.2, s);
+    acordeEscuro(t + 0.005, raiz, 0.2, 2.4, 1100, s);
+  } catch (erro) { console.warn('Som indisponível:', erro); }
+}
+// O impacto do fim da passagem: dois baques (o chão e o eco dele) e o acorde escuro, longo.
+function impacto(t, saida) {
+  baque(t, 1, 130, RE / 8, 3.4, saida);
+  baque(t + 0.45, 0.4, 90, RE / 8, 2.2, saida);
+  acordeEscuro(t, RE / 4, 0.45, 5.5, 1700, saida);
 }
 
 // Acordar: as névoas se fecham, a harpa desce.

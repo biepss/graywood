@@ -1,16 +1,16 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=95';
-import { montarCalendario, MESES } from './calendario.js?v=95';
-import { painelFichaJogo } from './fichajogo.js?v=95';
-import * as musica from './musica.js?v=95';
-import { ICONES } from './icones.js?v=95';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=95';
-import { painelMapa } from './mapa.js?v=95';
-import { criarMural } from './mural.js?v=95';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=95';
-import { criarSonhar } from './sonhar.js?v=95';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=96';
+import { montarCalendario, MESES } from './calendario.js?v=96';
+import { painelFichaJogo } from './fichajogo.js?v=96';
+import * as musica from './musica.js?v=96';
+import { ICONES } from './icones.js?v=96';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=96';
+import { painelMapa } from './mapa.js?v=96';
+import { criarMural } from './mural.js?v=96';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=96';
+import { criarSonhar } from './sonhar.js?v=96';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1348,8 +1348,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=95' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=95' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=96' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=96' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2190,6 +2190,11 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     hoje: d.calendario_estado[0] || null,
     lembretes: d.lembretes,
     eventos: d.eventos,
+    aniversarios: d.pessoas.filter(p => p.aniversario_mes && p.aniversario_dia).map(p => ({
+      nome: p.nome, mes: Number(p.aniversario_mes), dia: Number(p.aniversario_dia),
+      ano: p.nascimento_ano == null ? null : Number(p.nascimento_ano),
+      href: ehProtagonista(p) ? '#visao' : `#pessoa/${p.id}`,
+    })),
     // O dia de hoje também serve ao mural dos objetivos (o dia em que um foi concluído).
     api: opcoes.calendario && opcoes.lembretes ? { lembretes: opcoes.lembretes, marcarHoje: async dia => {
       await opcoes.calendario.marcarHoje(dia);
@@ -2229,6 +2234,11 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 // ---------- O segredo no nome do site ----------
 // Clicar em "Graywood", lá em cima, abre a passagem: as duas névoas, e do outro lado o mundo dos sonhos.
 const noSonhar = hash => /^#sonhar(\/|$)/.test(hash);
+// A música de lá (uma linha "musica" da tabela sonhar: nome, artista no texto e o vídeo do YouTube no fundo).
+function temaDoSonhar() {
+  const m = estado.d.sonhar?.find(x => x.tipo === 'musica' && /^[\w-]{11}$/.test(x.fundo || ''));
+  return m ? { video_id: m.fundo, titulo: m.nome, artista: m.texto || '' } : null;
+}
 let antesDoSonho = '#visao', alturaAntes = 0;      // para onde voltar ao acordar
 
 function ligarSegredo() {
@@ -2244,6 +2254,7 @@ function ligarSegredo() {
     if (emPassagem() || noSonhar(location.hash)) return;
     estado.sonhar.preparar();
     const calar = tocarPassagem();
+    musica.pedirTema(temaDoSonhar(), 4000);      // a playlist some no meio da névoa e a música de lá entra no rasgo
     atravessar(() => { location.hash = '#sonhar'; }, calar, () => estado.sonhar?.vista());
   });
 }
@@ -2371,6 +2382,7 @@ function mostrarRota(rolar) {
   if (aba === 'sonhar' && estado.sonhar && !document.body.classList.contains('na-entrada')) {
     document.getElementById('painel-nucleo')?.desativar?.();
     estado.sonhar.abrir(alvo);
+    musica.pedirTema(temaDoSonhar(), 500);
     return;
   }
   estado.sonhar?.fechar();
