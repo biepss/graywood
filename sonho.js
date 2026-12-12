@@ -2,7 +2,8 @@
 // Uma harpa sobe em escala pentatônica sobre um acorde que cresce devagar, tudo
 // mergulhado num eco longo. Cada subaba começa numa nota diferente, então descer
 // pela lateral toca uma escala.
-// No Sonhar (a parte escondida) não tem harpa: os toques lá dentro são pesados (tocarPeso).
+// No Sonhar (a parte escondida) não tem harpa: os toques lá dentro são pesados (tocarPeso), e a falha do céu
+// chia baixinho junto com a imagem (tocarFalha).
 
 const CHAVE = 'graywood-som';
 const ESCALA = [0, 2, 4, 7, 9];      // pentatônica maior: nunca soa "errada"
@@ -286,6 +287,64 @@ function impacto(t, saida) {
   baque(t, 1, 130, RE / 8, 4, saida, 1200);
   baque(t + 0.45, 0.4, 90, RE / 8, 2.6, saida, 800);
   corpoAbafado(t, RE / 2, 0.5, 8, saida);
+}
+
+// ---------- A falha do céu ----------
+// Cada vez que o céu falha, um chiado digital baixinho, seco (sem eco) e sem graves, para não brigar com a música:
+// pedacinhos de ruído esfarelado em alturas soltas, um bipe de vez em quando e, no começo de uma falha forte, um
+// zumbido elétrico curto. Cada chamada é um quadro da falha (uns 70 ms).
+const FALHA = 0.42;                  // bem abaixo do baque dos toques
+let falhaSaida = null, esfarela = null;
+function prepararFalha() {
+  preparar();
+  if (falhaSaida) return;
+  falhaSaida = ctx.createGain(); falhaSaida.gain.value = FALHA;
+  const semGrave = ctx.createBiquadFilter();
+  semGrave.type = 'highpass'; semGrave.frequency.value = 260;
+  falhaSaida.connect(semGrave).connect(mestre);
+  // Esfarelar: o som em degraus, como um sinal digital estragado.
+  const n = 1024, curva = new Float32Array(n), degraus = 7;
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curva[i] = Math.round(x * degraus) / degraus; }
+  esfarela = ctx.createWaveShaper(); esfarela.curve = curva;
+  esfarela.connect(falhaSaida);
+}
+const sorteio = (a, b) => a + Math.random() * (b - a);
+export function tocarFalha(forca = 0.7, comeco = false) {
+  if (!ligado) return;
+  try {
+    prepararFalha();
+    const t = ctx.currentTime + 0.004;
+    // Os pedacinhos de ruído: liga e desliga seco, cada um numa altura e num lado.
+    for (let i = 0, n = 1 + Math.floor(Math.random() * 3.2 * forca); i < n; i++) {
+      const q = t + sorteio(0, 0.05), dura = sorteio(0.01, 0.045);
+      const f = ctx.createBufferSource(), filtro = ctx.createBiquadFilter(), g = ctx.createGain(), lado = ctx.createStereoPanner();
+      f.buffer = ruido();
+      filtro.type = 'bandpass'; filtro.frequency.value = sorteio(700, 5200); filtro.Q.value = sorteio(1.5, 7);
+      g.gain.setValueAtTime(0, q); g.gain.setValueAtTime(sorteio(0.35, 0.7), q + 0.001); g.gain.setValueAtTime(0, q + dura);
+      lado.pan.value = sorteio(-0.8, 0.8);
+      f.connect(filtro).connect(g).connect(lado).connect(esfarela);
+      f.start(q, Math.random() * 1.8); f.stop(q + dura + 0.01);
+    }
+    // Um bipe de dado estragado, às vezes pulando de altura no meio.
+    if (Math.random() < 0.4 * forca) {
+      const q = t + sorteio(0, 0.04), dura = sorteio(0.018, 0.05), o = ctx.createOscillator(), g = ctx.createGain(), lado = ctx.createStereoPanner();
+      o.type = 'square';
+      const f0 = sorteio(500, 2600);
+      o.frequency.setValueAtTime(f0, q);
+      if (Math.random() < 0.5) o.frequency.setValueAtTime(f0 * (Math.random() < 0.5 ? 0.5 : 1.5), q + dura / 2);
+      g.gain.setValueAtTime(0, q); g.gain.setValueAtTime(0.07, q + 0.001); g.gain.setValueAtTime(0, q + dura);
+      lado.pan.value = sorteio(-0.6, 0.6);
+      o.connect(g).connect(lado).connect(falhaSaida); o.start(q); o.stop(q + dura + 0.01);
+    }
+    // O zumbido elétrico, só no começo de uma falha forte.
+    if (comeco && forca > 0.85) {
+      const dura = sorteio(0.14, 0.26), o = ctx.createOscillator(), filtro = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = sorteio(110, 130);
+      filtro.type = 'bandpass'; filtro.frequency.value = 900; filtro.Q.value = 1.2;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.008); g.gain.setValueAtTime(0.16, t + dura * 0.7); g.gain.linearRampToValueAtTime(0, t + dura);
+      o.connect(filtro).connect(g).connect(falhaSaida); o.start(t); o.stop(t + dura + 0.02);
+    }
+  } catch (erro) { console.warn('Som indisponível:', erro); }
 }
 
 // Acordar: as névoas se fecham, a harpa desce.

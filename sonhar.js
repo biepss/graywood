@@ -6,12 +6,12 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=102';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=102';
-import { tocarPeso } from './sonho.js?v=102';
-import { emPassagem } from './nevoa.js?v=102';
+import { TEMAS } from './temas.js?v=103';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=103';
+import { tocarPeso, tocarFalha } from './sonho.js?v=103';
+import { emPassagem } from './nevoa.js?v=103';
 
-const VERSAO = 'v=102';
+const VERSAO = 'v=103';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -121,7 +121,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const ctx = falha.getContext('2d');
     if (!ctx || !movimento()) return;
     const t0 = performance.now() + inicio * 1000;
-    let ultimo = -1;
+    let ultimo = -1, primeiro = true;
     const passo = agora => {
       const t = (agora - t0) / 1000, tregua = pausa && !raiz.classList.contains('chegando');
       if (!aberto || t > dura || tregua) { ctx.clearRect(0, 0, falha.width, falha.height); raiz.classList.remove('tremendo'); if (aberto) agendarFalha(); return; }
@@ -129,11 +129,13 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       const tique = Math.floor(t * 14);
       if (t < 0 || tique === ultimo) return;
       ultimo = tique;
-      riscar(ctx, curva(t / dura));
+      // Cada quadro que a imagem falha, o som chia junto (baixinho).
+      const forca = curva(t / dura);
+      if (riscar(ctx, forca)) { tocarFalha(forca, primeiro); primeiro = false; }
     };
     relogioFalha = requestAnimationFrame(passo);
   }
-  // O próximo surto vem em dois segundos e meio a seis; um em cada três é forte (e, no céu, o nome treme junto).
+  // O próximo surto vem em sete a dezesseis segundos; um em cada três é forte (e, no céu, o nome treme junto).
   // Com o mouse num rasgo, o céu dá uma trégua: nenhum surto enquanto se olha.
   function agendarFalha() {
     clearTimeout(proximaFalha);
@@ -143,7 +145,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       const forte = Math.random() < 0.33, forca = forte ? 0.95 : 0.7;
       if (forte && !raiz.classList.contains('chegando')) { raiz.classList.remove('tremendo'); void raiz.offsetWidth; raiz.classList.add('tremendo'); }
       falhar(0, forte ? 0.5 + Math.random() * 0.7 : 0.18 + Math.random() * 0.35, () => forca);
-    }, 2500 + Math.random() * 3500);
+    }, 7000 + Math.random() * 9000);
   }
   function pararFalha() {
     clearTimeout(proximaFalha); cancelAnimationFrame(relogioFalha);
@@ -167,7 +169,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     if (falha.width !== W || falha.height !== H) { falha.width = W; falha.height = H; }
     ctx.clearRect(0, 0, W, H);
     const fontes = fontesDaFalha();
-    if (cena || !fontes.length || !W || Math.random() > forca) return;
+    if (cena || !fontes.length || !W || Math.random() > forca) return false;
     const vistas = fontes.map(f => enquadrar(f, W, H));
     if (Math.random() < forca * 0.3) {
       const { f, ox, oy, dw, dh } = sorte(vistas);
@@ -197,6 +199,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       ctx.globalAlpha = 0.7; ctx.fillStyle = sorte(['#ff2a6d', '#05d9e8', '#d1f7ff', '#b4ff39']);
       ctx.fillRect(0, Math.random() * H, W, 1 + Math.random() * 2); ctx.globalAlpha = 1;
     }
+    return true;
   }
 
   function criatura(x, i) {
@@ -368,7 +371,9 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   });
 
   // ---------- Os ecos: frases que atravessam o céu ----------
-  let relogioChegada = 0, relogioEco = 0, vezDoEco = Math.floor(Math.random() * 10);
+  // Cada eco é uma frase (nome) e, se tiver, quem a disse (texto). Uma de cada vez: as palavras acendem uma a uma,
+  // o nome de quem disse vem por último, e a frase fica no céu o tempo de ser lida (mais longa, mais tempo).
+  let relogioChegada = 0, relogioEco = 0, relogioNome = 0, vezDoEco = Math.floor(Math.random() * 10);
   function soltarEco() {
     clearTimeout(relogioEco);
     if (!aberto) return;
@@ -376,18 +381,36 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const frases = dos('eco');
     if (!frases.length || cena || forma || document.hidden || emPassagem()) return;
     const x = frases[vezDoEco++ % frases.length];
-    // De uns sorteios, fica o ponto do céu mais longe dos olhos e do nome.
-    const W = innerWidth, H = innerHeight, W2 = Math.min(W * 0.8, 340);
+    const palavras = x.nome.trim().split(/\s+/), n = palavras.length, autor = String(x.texto || '').trim();
+    const passo = Math.min(0.22, 2.6 / n), dura = 9 + n * 0.35 + (autor ? 1.2 : 0);
+    clearTimeout(relogioEco);
+    relogioEco = setTimeout(soltarEco, dura * 1000 + 2500 + Math.random() * 4000);
+    // De uns sorteios, fica o ponto do céu mais longe dos olhos e do nome, sem a frase sair da tela.
+    // Em tela em pé não sobra céu livre: a frase toma o lugar do nome, que se apaga enquanto ela passa.
+    const W = innerWidth, H = innerHeight, W2 = Math.min(W * 0.84, n > 12 ? 420 : 340), emPe = W < 720;
+    const letra = Math.min(25.6, Math.max(18.4, W * 0.016)), altura = Math.ceil(x.nome.length * letra * 0.44 / W2) * letra * 1.3 + (autor ? letra * 1.6 : 0);
+    const titulo = nome.getBoundingClientRect(), ty = titulo.top + titulo.height / 2;
     let melhor = null;
-    for (let i = 0; i < 40; i++) {
-      const px = W * 0.06 + Math.random() * Math.max(1, W * 0.88 - W2), py = H * (0.1 + Math.random() * 0.76);
-      const perto = Math.min(Math.hypot((px + W2 / 2 - W / 2) * 0.8, (py - H / 2) * 1.6),
-        ...portais.map(p => Math.hypot((px + W2 / 2 - p.x) * 0.75, (py - p.y) * 1.5)));
+    if (emPe) melhor = { px: (W - W2) / 2, py: Math.max(H * 0.06, Math.min(H * 0.92 - altura, ty - altura / 2)) };
+    else for (let i = 0; i < 40; i++) {
+      const px = W * 0.06 + Math.random() * Math.max(1, W * 0.88 - W2), py = H * 0.08 + Math.random() * Math.max(1, H * 0.84 - altura);
+      const cx = px + W2 / 2, cy = py + altura / 2;
+      const perto = Math.min(Math.hypot((cx - W / 2) * 0.8, (cy - ty) * 1.6),
+        ...portais.map(p => Math.hypot((cx - p.x) * 0.75, (cy - p.y) * 1.5)));
       if (!melhor || perto > melhor.perto) melhor = { px, py, perto };
     }
-    const p = h('p', { class: 'sonhar-eco' }, x.nome.split(/\s+/).map((palavra, i) => {
-      const s = h('span', null, palavra + ' '); s.style.setProperty('--i', i); return s;
-    }));
+    if (emPe) {
+      raiz.classList.add('eco-no-nome');
+      clearTimeout(relogioNome);
+      relogioNome = setTimeout(() => raiz.classList.remove('eco-no-nome'), (dura - 1.4) * 1000);
+    }
+    const fala = s => dura - s;   // cada pedaço some junto com o fim da frase
+    const p = h('p', { class: 'sonhar-eco' }, palavras.map((palavra, i) => {
+      const s = h('span', null, palavra + ' '); s.style.setProperty('--atraso', `${(i * passo).toFixed(2)}s`); s.style.setProperty('--fala', `${fala(i * passo).toFixed(2)}s`); return s;
+    }), autor && h('span', { class: 'sonhar-eco-autor' }, `— ${autor}`));
+    const quem = p.querySelector('.sonhar-eco-autor');
+    if (quem) { const a = n * passo + 0.9; quem.style.setProperty('--atraso', `${a.toFixed(2)}s`); quem.style.setProperty('--fala', `${fala(a).toFixed(2)}s`); }
+    p.style.setProperty('--dura', `${dura.toFixed(2)}s`);
     p.style.left = `${melhor.px}px`; p.style.top = `${melhor.py}px`; p.style.width = `${W2}px`;
     p.addEventListener('animationend', e => { if (e.target === p) p.remove(); });
     ecos.append(p);
@@ -608,8 +631,11 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       h('button', { type: 'button', role: 'radio', class: `de-${v}`, 'data-natureza': v, onclick: () => { natureza = v; acertar(); } }, r)));
     // Na hora de criar um eco, a lista dos que já passam no céu, para tirar os que não quer mais.
     const listaEcos = h('div', { class: 'sonhar-campo so-eco sonhar-lista-ecos' });
+    // Num eco, o "texto" é quem disse a frase.
+    const campoAutor = h('input', { type: 'text', maxlength: '80', autocomplete: 'off' });
+    campoAutor.value = x?.tipo === 'eco' ? x.texto || '' : '';
     const desenharEcos = () => listaEcos.replaceChildren(h('span', null, 'Os que já passam no céu'), ...dos('eco').map(e =>
-      h('p', null, e.nome, h('button', { type: 'button', 'aria-label': `Tirar o eco: ${e.nome}`, title: 'Tirar', onclick: async ev => {
+      h('p', null, h('span', null, e.nome, e.texto && h('em', { class: 'sonhar-lista-autor' }, ` — ${e.texto}`)), h('button', { type: 'button', 'aria-label': `Tirar o eco: ${e.nome}`, title: 'Tirar', onclick: async ev => {
         ev.currentTarget.disabled = true;
         try { await api.remover(e.id); await recarregar(); desenharEcos(); } catch (er) { erro.textContent = 'Não consegui tirar: ' + er.message; }
       } }, '×'))));
@@ -640,12 +666,12 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
           campos.natureza = tipo === 'criatura' ? natureza : null;
           if (arquivo) campos.foto = await api.enviarFoto(arquivo, valor);
           else if (tirarFoto) campos.foto = null;
-        }
+        } else campos.texto = campoAutor.value.trim() || null;
         if (x) await api.mudar(x.id, campos);
         else await api.adicionar({ tipo, ordem: dos(tipo).reduce((m, o) => Math.max(m, o.ordem), 0) + 1, ...campos });
         if (x?.foto && 'foto' in campos) await api.apagarFoto(x.foto).catch(() => {});
         await recarregar();
-        if (tipo === 'eco' && !x) { campoNome.value = ''; desenharEcos(); guardar.disabled = false; campoNome.focus(); return; }
+        if (tipo === 'eco' && !x) { campoNome.value = campoAutor.value = ''; desenharEcos(); guardar.disabled = false; campoNome.focus(); return; }
         fecharForma();
         tocarPeso(2);
         if (tipo === 'criatura' && !x && !cena) location.hash = `#sonhar/${SERES}`;
@@ -655,6 +681,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       !x && escolhaTipo,
       escolhaNatureza,
       linha('', rotuloNome, campoNome),
+      linha('so-eco', 'Quem disse', campoAutor),
       linha('sem-eco', 'O que é', campoTexto),
       linha('so-criatura', 'Onde vive', casa),
       h('div', { class: 'sonhar-campo sem-eco' }, rotuloVista, vistas),
