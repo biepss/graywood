@@ -5,11 +5,11 @@
 // Tudo o que aparece vem do banco (tabela "sonhar": tipo lugar, criatura ou eco) e só o dono lê e muda.
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp).
-import { TEMAS } from './temas.js?v=98';
-import { tocarPeso } from './sonho.js?v=98';
-import { emPassagem } from './nevoa.js?v=98';
+import { TEMAS } from './temas.js?v=99';
+import { tocarPeso } from './sonho.js?v=99';
+import { emPassagem } from './nevoa.js?v=99';
 
-const VERSAO = 'v=98';
+const VERSAO = 'v=99';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
