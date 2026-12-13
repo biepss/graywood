@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=103';
-import { pedirTema } from './musica.js?v=103';
+import { desenharTudo } from './render.js?v=104';
+import { pedirTema } from './musica.js?v=104';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -198,6 +198,7 @@ async function buscarTudo() {
 async function mostrar(sessao) {
   $('login').hidden = !!sessao;
   $('sair').hidden = !sessao;
+  $('perguntar').hidden = !sessao;
   $('app').hidden = true;
   $('app').replaceChildren();
   document.body.classList.toggle('na-entrada', !sessao);
