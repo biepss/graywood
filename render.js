@@ -1,19 +1,19 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=112';
-import { montarCalendario, MESES } from './calendario.js?v=112';
-import { montarCompras } from './compras.js?v=112';
-import { painelFichaJogo } from './fichajogo.js?v=112';
-import { painelFinancas } from './financas.js?v=112';
-import * as musica from './musica.js?v=112';
-import { ICONES } from './icones.js?v=112';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=112';
-import { painelMapa } from './mapa.js?v=112';
-import { criarMural } from './mural.js?v=112';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=112';
-import { criarSonhar } from './sonhar.js?v=112';
-import { perguntar, avisarNaTela } from './pergunta.js?v=112';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=113';
+import { montarCalendario, MESES } from './calendario.js?v=113';
+import { montarCompras } from './compras.js?v=113';
+import { painelFichaJogo } from './fichajogo.js?v=113';
+import { painelFinancas } from './financas.js?v=113';
+import * as musica from './musica.js?v=113';
+import { ICONES } from './icones.js?v=113';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=113';
+import { painelMapa } from './mapa.js?v=113';
+import { criarMural } from './mural.js?v=113';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=113';
+import { criarSonhar } from './sonhar.js?v=113';
+import { perguntar, avisarNaTela } from './pergunta.js?v=113';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1359,8 +1359,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=112' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=112' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=113' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=113' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2021,6 +2021,201 @@ function painelObjetivos(d) {
   return painel('objetivos', 'Objetivos', 'O que Vesper quer alcançar. Clique num objetivo para abrir.', caixa);
 }
 
+// ---------- Investigação ----------
+// O quadro de pistas (mural.js): cada pista (tabela investigacao) é um papel pregado, com o fio
+// vermelho (investigacao_fios) até as pessoas, os lugares e as outras pistas que ela envolve.
+// Uma pista é uma dúvida da história ou uma ligação deduzida ("suspeita"). Fica resolvida quando a
+// situação diz "confirmada", ou quando a pendência ligada a ela foi respondida; "descartada" risca o papel.
+// As pistas e os fios são cadastrados pelo Claude; no site o dono abre as pistas e arruma o quadro.
+function painelInvestigacao(d) {
+  const api = estado.investigacao;
+  const caixa = h('div', { class: 'investigacao' });
+  const status = h('p', { class: 'contador objetivos-status', role: 'status' });
+
+  const idDe = x => Number(x.id);
+  const achar = id => d.investigacao.find(p => idDe(p) === id);
+  const pessoaDe = id => d.pessoas.find(p => Number(p.id) === Number(id) && !GRUPOS_OCULTOS.has(p.grupo));
+  const lugarDe = id => d.lugares.find(l => Number(l.id) === Number(id));
+  const pendenciaDe = p => (p.pendencia_id == null ? null : d.pendencias.find(x => Number(x.id) === Number(p.pendencia_id)));
+  const resolvida = p => p.situacao === 'confirmada' || (p.situacao === 'aberta' && !!pendenciaDe(p)?.resolvida);
+  // O que vai escrito no fim do papel (e no selo da janela). Sem nada, a pista está em aberto.
+  const fimDe = p => (p.situacao === 'descartada' ? 'descartada' : resolvida(p) ? (p.tipo === 'ligacao' ? 'confirmada' : 'respondida') : null);
+  const emOrdem = () => [...d.investigacao].sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+
+  const dadosDoQuadro = () => {
+    const papeis = emOrdem().map(p => {
+      const fim = fimDe(p);
+      return { id: idDe(p), titulo: p.titulo, notas: p.notas, cor: p.cor, foco: false, feito: resolvida(p), descartada: p.situacao === 'descartada',
+        marca: !fim && p.tipo === 'ligacao' ? 'suspeita' : null, quando: fim, selo: fim && fim[0].toUpperCase() + fim.slice(1),
+        sub: [], x: p.x, y: p.y };
+    });
+    const pessoas = new Map(), lugares = new Map(), fios = new Map();
+    for (const f of d.investigacao_fios) {
+      const de = achar(Number(f.pista_id));
+      if (!de) continue;
+      const a = `o${idDe(de)}`;
+      let b = null;
+      if (f.pessoa_id != null) {
+        const p = pessoaDe(f.pessoa_id);
+        if (p) { pessoas.set(Number(p.id), p); b = `p${Number(p.id)}`; }
+      } else if (f.lugar_id != null) {
+        const l = lugarDe(f.lugar_id);
+        if (l) { lugares.set(Number(l.id), l); b = `l${Number(l.id)}`; }
+      } else {
+        const outra = achar(Number(f.outra_id));
+        if (outra) b = `o${idDe(outra)}`;
+      }
+      if (b && a !== b) fios.set([a, b].sort().join(' '), [a, b]);
+    }
+    const pregado = (campo, id) => d.investigacao_fotos.find(f => Number(f[campo]) === id);
+    const fotos = [...pessoas].map(([id, p]) => {
+      const lugar = pregado('pessoa_id', id);
+      const situacao = String(p.situacao || '');
+      return { id, nome: nomeNaFoto(p), iniciais: iniciais(p.nome), url: fotosDe(p)[0]?.url || null, href: linkPessoa(p),
+        carimbo: situacao.length <= 24 && CARIMBOS.test(situacao) ? situacao : null, x: lugar?.x ?? null, y: lugar?.y ?? null };
+    });
+    const cartoes = [...lugares].map(([id, l]) => {
+      const lugar = pregado('lugar_id', id);
+      return { id, nome: l.nome, tipo: l.tipo, href: `#lugares/${id}`, x: lugar?.x ?? null, y: lugar?.y ?? null };
+    });
+    return { papeis, fotos, lugares: cartoes, fios: [...fios.values()] };
+  };
+
+  // A pista aberta numa janela por cima do quadro: o que se sabe, a pergunta e o que o fio liga.
+  let janela = null;
+  const fechar = () => {
+    const dlg = janela;
+    janela = null;
+    if (dlg?.open) dlg.close();
+    dlg?.remove();
+  };
+  const ligacoes = p => d.investigacao_fios.filter(f => Number(f.pista_id) === idDe(p) || Number(f.outra_id) === idDe(p)).map(f => {
+    if (f.outra_id != null) {
+      const outra = achar(Number(f.pista_id) === idDe(p) ? Number(f.outra_id) : Number(f.pista_id));
+      return outra && h('li', null, h('button', { type: 'button', class: 'pista-ligada', onclick: () => abrir(idDe(outra)) }, outra.titulo));
+    }
+    if (f.pessoa_id != null) {
+      const x = pessoaDe(f.pessoa_id);
+      return x && h('li', null, h('a', { href: linkPessoa(x) }, x.nome));
+    }
+    const l = lugarDe(f.lugar_id);
+    return l && h('li', null, h('a', { href: `#lugares/${Number(l.id)}` }, l.nome));
+  }).filter(Boolean);
+  const cartao = p => {
+    const pend = pendenciaDe(p), fim = fimDe(p), itens = ligacoes(p);
+    return h('section', { class: 'pista-cartao', tabindex: '-1' },
+      h('div', { class: 'pista-topo' },
+        h('span', { class: `pista-selo${fim ? ` ${fim}` : ''}` }, fim || (p.tipo === 'ligacao' ? 'suspeita' : 'em aberto')),
+        h('button', { type: 'button', class: 'discreto', onclick: fechar }, 'Fechar')),
+      h('h3', null, p.titulo),
+      p.notas && h('p', { class: 'pista-notas' }, p.notas),
+      pend && (pend.pergunta !== p.titulo || (pend.resolvida && pend.resposta)) && h('div', { class: 'pista-pendencia' },
+        h('span', { class: 'cartao-rotulo' }, 'A pergunta'),
+        h('p', null, pend.pergunta),
+        pend.resolvida && pend.resposta && h('p', { class: 'pista-resposta' }, h('b', null, 'Resposta: '), pend.resposta)),
+      itens.length > 0 && h('div', { class: 'cartao-fios' }, h('span', { class: 'cartao-rotulo' }, 'Fio vermelho'), h('ul', null, itens)),
+      fontes(p.fontes));
+  };
+  const abrir = id => {
+    const p = achar(id);
+    if (!p) return;
+    const nova = !janela;
+    fechar();
+    const secao = cartao(p);
+    let baixou = false;
+    const dlg = h('dialog', { class: `mural-janela${nova ? ' nova' : ''}`,
+      oncancel: e => { e.preventDefault(); fechar(); },
+      onpointerdown: e => { baixou = e.target === dlg; },
+      onclick: e => { if (baixou && e.target === dlg) fechar(); } }, secao);
+    janela = dlg;
+    caixa.append(dlg);
+    dlg.showModal();
+    secao.focus({ preventScroll: true });
+  };
+  // Um link da janela (uma ficha, um lugar) leva para outra aba: a janela fecha junto.
+  window.addEventListener('hashchange', () => { if (janela) fechar(); });
+
+  // Onde cada papel, foto e lugar foi pregado. Grava em silêncio, um pedido por vez.
+  let fila = Promise.resolve();
+  const guardarLugar = acao => {
+    botaoArrumar.hidden = false;
+    fila = fila.then(acao).catch(erro => { status.textContent = 'Não deu para guardar o lugar: ' + erro.message; });
+  };
+  const mesmaPeca = (a, b) => (a.pessoa_id != null && Number(a.pessoa_id) === Number(b.pessoa_id))
+    || (a.lugar_id != null && Number(a.lugar_id) === Number(b.lugar_id));
+  const botaoArrumar = h('button', { type: 'button', class: 'discreto', hidden: true, title: 'Devolver tudo ao lugar automático',
+    onclick: async () => {
+      if (!(await perguntar({
+        titulo: 'Devolver tudo ao lugar automático?',
+        texto: 'Os papéis, as fotos e os lugares do quadro saem de onde foram pregados à mão e voltam para o lugar que o site escolhe.',
+        sim: 'Devolver',
+      }))) return;
+      status.textContent = 'Arrumando…';
+      try {
+        await fila;
+        await Promise.all([
+          ...d.investigacao.filter(p => p.x != null).map(p => api.pistas.mudar(p.id, { x: null, y: null })),
+          ...d.investigacao_fotos.filter(f => f.id != null).map(f => api.fotos.remover(f.id)),
+        ]);
+        for (const p of d.investigacao) Object.assign(p, { x: null, y: null });
+        d.investigacao_fotos = await api.fotos.carregar();
+        desenhar('Quadro arrumado.');
+      } catch (erro) {
+        desenhar('Não deu certo: ' + erro.message);
+      }
+    } }, 'Arrumar o quadro');
+
+  // Um quadro com muitas peças: menos tentativas de arrumação, para abrir rápido, e o fio por trás dos papéis.
+  const quadro = criarMural({ h, tentativas: 24, fiosAtras: true, acoes: {
+    abrir,
+    lugares: api && (lista => {
+      const papeis = lista.filter(l => l.tipo === 'papel' && achar(l.id));
+      for (const { id, x, y } of papeis) Object.assign(achar(id), { x, y });
+      const linhas = lista.filter(l => l.tipo !== 'papel').map(({ tipo, id, x, y }) => {
+        const chave = tipo === 'foto' ? { pessoa_id: id, lugar_id: null } : { pessoa_id: null, lugar_id: id };
+        let linha = d.investigacao_fotos.find(f => mesmaPeca(f, chave));
+        if (!linha) d.investigacao_fotos.push(linha = { id: null, ...chave });
+        return Object.assign(linha, { x, y });
+      });
+      guardarLugar(async () => {
+        const novas = linhas.filter(l => l.id == null);
+        await Promise.all([
+          ...papeis.map(({ id, x, y }) => api.pistas.mudar(id, { x, y })),
+          ...linhas.filter(l => l.id != null).map(l => api.fotos.mudar(l.id, { x: l.x, y: l.y })),
+        ]);
+        if (!novas.length) return;
+        await api.fotos.adicionar(novas.map(({ pessoa_id, lugar_id, x, y }) => ({ pessoa_id, lugar_id, x, y })));
+        for (const f of await api.fotos.carregar()) {
+          const linha = d.investigacao_fotos.find(l => mesmaPeca(l, f));
+          if (linha) linha.id = f.id; else d.investigacao_fotos.push(f);
+        }
+      });
+    }),
+  } });
+
+  const desenhar = (mensagem = '') => {
+    status.textContent = mensagem;
+    botaoArrumar.hidden = !api || !(d.investigacao_fotos.length || d.investigacao.some(p => p.x != null));
+    const abertas = d.investigacao.filter(p => !fimDe(p)).length;
+    const fechadas = d.investigacao.length - abertas;
+    caixa.replaceChildren(...[
+      h('div', { class: 'objetivos-barra' },
+        h('ul', { class: 'cores-legenda', 'aria-label': 'Como ler o quadro' },
+          h('li', null, `${abertas} em aberto${fechadas ? ` · ${fechadas} resolvida${fechadas > 1 ? 's' : ''}` : ''}`),
+          h('li', null, 'Carimbo "suspeita": ligação deduzida, ainda sem confirmação'),
+          h('li', null, 'Selo de cera: confirmada ou respondida')),
+        botaoArrumar),
+      d.investigacao.length ? quadro.el : h('p', { class: 'intro' }, 'Nenhuma pista no quadro ainda.'),
+      api ? status : null,
+    ].filter(Boolean));
+    if (d.investigacao.length) quadro.desenhar(dadosDoQuadro());
+  };
+  desenhar();
+
+  return painel('investigacao', 'Investigação',
+    'As dúvidas da história e as ligações que ainda pedem confirmação, presas com o fio vermelho a quem e a onde elas envolvem. Clique num papel para abrir.', caixa);
+}
+
 // ---------- Ficha de jogo ----------
 // Cópia da parte mecânica da ficha do site La Magie (tabelas ficha_*). Só leitura.
 
@@ -2161,7 +2356,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [], despesas: [], despesas_pagamentos: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
-    mural_fios: [], mural_fotos: [], sonhar: [], ...dados,
+    mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_fios: [], investigacao_fotos: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
@@ -2175,6 +2370,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.musicas = opcoes.musicas || null;
   estado.temas = opcoes.temas || null;
   estado.mural = opcoes.muralFios && opcoes.muralFotos ? { fios: opcoes.muralFios, fotos: opcoes.muralFotos } : null;
+  estado.investigacao = opcoes.investigacao || null;   // { pistas, fotos }: o dono arruma o quadro de investigação
   estado.eventos = opcoes.eventos || null;
   // A parte escondida do site (sonhar.js). É montada uma vez por entrada no site.
   estado.sonhar?.fechar();
@@ -2186,7 +2382,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['financas', 'Finanças'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
+    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['financas', 'Finanças'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['investigacao', 'Investigação'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -2211,11 +2407,18 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     eventos: d.eventos,
     // Embaixo do calendário, na mesma coluna: a lista de compras.
     extra: montarCompras({ lista: d.compras || [], api: opcoes.compras || null }),
-    aniversarios: d.pessoas.filter(p => p.aniversario_mes && p.aniversario_dia).map(p => ({
-      nome: p.nome, mes: Number(p.aniversario_mes), dia: Number(p.aniversario_dia),
-      ano: p.nascimento_ano == null ? null : Number(p.nascimento_ano),
-      href: ehProtagonista(p) ? '#visao' : `#pessoa/${p.id}`,
-    })),
+    // Uma ficha que junta mais de uma pessoa (a Penélope, a Calypso e a Kali) guarda as outras datas
+    // na coluna aniversarios_outros: cada uma vira um aniversário com o próprio nome, ligado à mesma ficha.
+    aniversarios: d.pessoas.flatMap(p => {
+      const href = ehProtagonista(p) ? '#visao' : `#pessoa/${p.id}`;
+      const ano = x => (x == null ? null : Number(x));
+      const datas = p.aniversario_mes && p.aniversario_dia
+        ? [{ nome: p.nome, mes: Number(p.aniversario_mes), dia: Number(p.aniversario_dia), ano: ano(p.nascimento_ano), href }] : [];
+      for (const a of Array.isArray(p.aniversarios_outros) ? p.aniversarios_outros : []) {
+        if (a && a.mes && a.dia) datas.push({ nome: String(a.nome || p.nome), mes: Number(a.mes), dia: Number(a.dia), ano: ano(a.ano), href });
+      }
+      return datas;
+    }),
     // O dia de hoje também serve ao mural dos objetivos (o dia em que um foi concluído).
     api: opcoes.calendario && opcoes.lembretes ? { lembretes: opcoes.lembretes, marcarHoje: async dia => {
       await opcoes.calendario.marcarHoje(dia);
@@ -2255,7 +2458,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   });
   // Créditos (ícones de game-icons.net, CC BY 3.0; lua da NASA) ficam em icones.js e fundo.js, não na tela: pedido do usuário.
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, fichaJogo, financas, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
+    nav, botaoSom, ficha, fichaJogo, financas, painelNucleo(d), painelObjetivos(d), painelInvestigacao(d), painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {

@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=112';
-import { pedirTema } from './musica.js?v=112';
+import { desenharTudo } from './render.js?v=113';
+import { pedirTema } from './musica.js?v=113';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -19,6 +19,7 @@ const TABELAS = {
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
   mural_fios: 'id', mural_fotos: 'id', sonhar: 'ordem',
+  investigacao: 'ordem', investigacao_fios: 'id', investigacao_fotos: 'id',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -79,6 +80,8 @@ const despesasPag = editavel('despesas_pagamentos'); // cada conta paga, ligada 
 const musicas = editavel('musicas');
 const temas = editavel('temas');            // a música e o fundo animado de cada pessoa do Núcleo
 const mapaZonas = editavel('mapa_zonas');   // o banco só deixa mudar (nome, tipo, anotações)
+// O quadro de investigação: as pistas (o site só muda onde cada papel foi pregado) e o lugar das fotos e dos cartões.
+const investigacao = { pistas: editavel('investigacao'), fotos: editavel('investigacao_fotos') };
 
 // Calendário: a tabela calendario_estado tem uma linha só (id 1) com o dia atual da história.
 const calendario = {
@@ -239,7 +242,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar, investigacao });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);

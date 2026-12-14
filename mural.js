@@ -1,8 +1,8 @@
-// O mural do investigador (aba Objetivos): cortiça com os objetivos em papéis pregados, as fotos das
-// pessoas envolvidas e o fio vermelho ligando uma coisa à outra.
+// O mural do investigador (abas Objetivos e Investigação): cortiça com papéis pregados, as fotos das
+// pessoas envolvidas, cartões de lugar e o fio vermelho ligando uma coisa à outra.
 // As imagens (cortiça, madeira, papéis, pins, fio e selo de cera) são fotos de domínio público / CC0:
 // cortiça, madeira e papel da foto, ambientCG; papéis antigos, pin, linha e selo, Wikimedia Commons.
-// Este arquivo só cuida do que se vê e do arrastar; quem grava é render.js (painelObjetivos).
+// Este arquivo só cuida do que se vê e do arrastar; quem grava é render.js (painelObjetivos e painelInvestigacao).
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
 const V = 'v=109';
@@ -36,15 +36,17 @@ function contorno(chave) {
 }
 
 // h: o criador de elementos do render.js.
-// acoes: { abrir(id), marcar(id, feito), tempo(id), lugares([{ tipo: 'papel' ou 'foto', id, x, y }]) }.
+// acoes: { abrir(id), marcar(id, feito), tempo(id), lugares([{ tipo: 'papel', 'foto' ou 'lugar', id, x, y }]) }.
 // Sem marcar e sem lugares, o mural é só de leitura.
-export function criarMural({ h, acoes }) {
+// tentativas: quantas arrumações experimentar (um quadro com muitas peças pede menos, para não pesar).
+// fiosAtras: o fio passa por trás dos papéis (num quadro cheio de fios, o texto continua legível).
+export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = false }) {
   const itens = h('div', { class: 'mural-itens' });
   const linhas = h('div', { class: 'mural-fios', 'aria-hidden': 'true' });
   const pinos = h('div', { class: 'mural-pinos', 'aria-hidden': 'true' });
   const luz = h('div', { class: 'mural-luz', 'aria-hidden': 'true' });
   const quadro = h('div', { class: 'mural-quadro' }, itens, linhas, pinos, luz);
-  const el = h('div', { class: 'mural' }, quadro);
+  const el = h('div', { class: `mural${fiosAtras ? ' fios-atras' : ''}` }, quadro);
 
   let nos = [];              // { chave, tipo, id, el, pin, w, h, x, y, salvo, foco, feito }
   let fios = [];             // { a, b, el }
@@ -77,22 +79,32 @@ export function criarMural({ h, acoes }) {
   function papel(p) {
     const folha = h('div', { class: 'papel-folha', style: `background-image: url("${FUNDO}papel-${1 + Math.floor(sorte(p.id, 7) * PAPEIS)}.webp?${V}"); clip-path: ${contorno('p' + p.id)}` });
     return h('article', {
-      class: `m-papel${p.foco ? ' foco' : contar(p.sub) > 5 ? ' largo' : ''}${p.feito ? ' feito' : ''}${p.carimbar ? ' carimbando' : ''}`,
+      class: `m-papel${p.foco ? ' foco' : contar(p.sub) > 5 ? ' largo' : ''}${p.feito ? ' feito' : ''}${p.descartada ? ' descartada' : ''}${p.carimbar ? ' carimbando' : ''}`,
       style: `--giro: ${((sorte(p.id, 1) - .5) * (p.foco ? 2.2 : 4.6)).toFixed(2)}deg`,
       onclick: e => { if (!e.target.closest('button, a, input')) acoes.abrir(p.id); },
     },
       folha,
       h('div', { class: 'papel-texto' },
-        p.foco && h('span', { class: 'papel-andamento' }, 'em andamento'),
+        (p.foco || p.marca) && h('span', { class: 'papel-andamento' }, p.foco ? 'em andamento' : p.marca),
         h('button', { type: 'button', class: 'papel-titulo', onclick: e => { e.stopPropagation(); acoes.abrir(p.id); } }, p.titulo),
         p.notas && h('p', { class: 'papel-notas' }, p.notas),
         p.sub.length > 0 && listaSub(p.sub),
-        p.feito && h('div', { class: 'papel-fim' },
+        (p.feito || p.quando) && h('div', { class: 'papel-fim' },
           p.quando && h('span', { class: 'papel-quando' }, p.quando),
           p.tempo && (p.tempo === 'pôr'
             ? h('button', { type: 'button', class: 'papel-tempo', onclick: e => { e.stopPropagation(); acoes.tempo(p.id); } }, 'Pôr na Linha do tempo')
             : h('a', { class: 'papel-tempo', href: p.tempo }, 'Na Linha do tempo')))),
-      p.feito && h('img', { class: 'papel-selo', src: `${FUNDO}selo.webp?${V}`, alt: 'Concluído', draggable: 'false' }));
+      p.feito && h('img', { class: 'papel-selo', src: `${FUNDO}selo.webp?${V}`, alt: p.selo || 'Concluído', draggable: 'false' }));
+  }
+
+  // Cartão de lugar: uma etiqueta datilografada, como as de arquivo.
+  function etiqueta(l) {
+    return h('a', {
+      class: 'm-lugar', href: l.href, title: `Abrir o lugar: ${l.nome}`, draggable: 'false',
+      style: `--giro: ${((sorte('l' + l.id, 5) - .5) * 7).toFixed(2)}deg`,
+    },
+      h('span', { class: 'm-lugar-tipo' }, l.tipo || 'lugar'),
+      h('span', { class: 'm-lugar-nome' }, l.nome));
   }
 
   function polaroide(f) {
@@ -110,19 +122,22 @@ export function criarMural({ h, acoes }) {
 
   const guardadas = new Map();   // polaroides já prontas, para a foto não piscar a cada mudança
 
-  // dados: { papeis: [{ id, titulo, notas, cor, foco, feito, quando, tempo, carimbar, sub, x, y }],
-  //          fotos: [{ id, nome, iniciais, url, href, carimbo, x, y }], fios: [[chave, chave]] }
-  // As chaves são "o<id>" para objetivo e "p<id>" para pessoa.
-  function desenhar({ papeis, fotos, fios: ligacoes }) {
+  // dados: { papeis: [{ id, titulo, notas, cor, foco, feito, descartada, marca, selo, quando, tempo, carimbar, sub, x, y }],
+  //          fotos: [{ id, nome, iniciais, url, href, carimbo, x, y }], lugares: [{ id, nome, tipo, href, x, y }],
+  //          fios: [[chave, chave]] }
+  // As chaves são "o<id>" para papel, "p<id>" para pessoa e "l<id>" para lugar.
+  function desenhar({ papeis, fotos, lugares = [], fios: ligacoes }) {
     const pin = cor => h('img', { class: 'pino', src: `${FUNDO}pin-${cor || 'vermelho'}.webp?${V}`, alt: '', draggable: 'false' });
+    const salvoDe = x => (x.x != null && x.y != null ? { x: Number(x.x), y: Number(x.y) } : null);
     nos = [
-      // O pin do papel tem a cor do objetivo; o das fotos é vermelho.
-      ...papeis.map(p => ({ chave: `o${p.id}`, tipo: 'papel', id: p.id, el: papel(p), pin: pin(p.cor), salvo: p.x != null && p.y != null ? { x: p.x, y: p.y } : null, foco: p.foco, feito: p.feito })),
+      // O pin do papel tem a cor do papel; o das fotos e dos lugares é vermelho.
+      ...papeis.map(p => ({ chave: `o${p.id}`, tipo: 'papel', id: p.id, el: papel(p), pin: pin(p.cor), salvo: salvoDe(p), foco: p.foco, feito: p.feito })),
       ...fotos.map(f => {
         const marca = JSON.stringify([f.id, f.nome, f.url, f.href, f.carimbo]);
         if (!guardadas.has(marca)) guardadas.set(marca, polaroide(f));
-        return { chave: `p${f.id}`, tipo: 'foto', id: f.id, el: guardadas.get(marca), pin: pin('vermelho'), salvo: f.x != null ? { x: f.x, y: f.y } : null };
+        return { chave: `p${f.id}`, tipo: 'foto', id: f.id, el: guardadas.get(marca), pin: pin('vermelho'), salvo: salvoDe(f) };
       }),
+      ...lugares.map(l => ({ chave: `l${l.id}`, tipo: 'lugar', id: l.id, el: etiqueta(l), pin: pin('vermelho'), salvo: salvoDe(l) })),
     ];
     nos.forEach((n, i) => {
       n.el.dataset.no = n.chave;
@@ -155,7 +170,7 @@ export function criarMural({ h, acoes }) {
       if (visto.has(n)) return;
       visto.add(n); ordem.push(n);
       const v = vizinhos(n);
-      for (const f of v.filter(x => x.tipo === 'foto')) por(f);
+      for (const f of v.filter(x => x.tipo !== 'papel')) por(f);
       for (const o of v.filter(x => x.tipo === 'papel' && !x.feito)) por(o);
     };
     const focos = nos.filter(n => n.foco && !n.feito);
@@ -247,7 +262,7 @@ export function criarMural({ h, acoes }) {
       const p = (y0 - a.y) / dy, q = (y1 - a.y) / dy;
       t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
     }
-    return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) * (n.tipo === 'papel' ? 2 : dela ? .25 : .9) : 0;
+    return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) * (n.tipo !== 'foto' ? 2 : dela ? .25 : .9) : 0;
   }
 
   // O pin fica no meio do papel, a não ser que num dos cantos o fio deixe de riscar o que está escrito.
@@ -275,7 +290,7 @@ export function criarMural({ h, acoes }) {
       escolha = { marca, semente: 0 };
       if (!estreito && !nos.some(n => n.salvo)) {
         let menor = Infinity;
-        for (let semente = 0; semente < TENTATIVAS; semente++) {
+        for (let semente = 0; semente < tentativas; semente++) {
           const nota = encaixar(W, estreito, semente);
           if (nota < menor) { menor = nota; escolha.semente = semente; }
         }
