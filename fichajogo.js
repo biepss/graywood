@@ -254,6 +254,12 @@ export function painelFichaJogo(linha, ctx) {
       return salvarAgora();
     },
     aoMudar: fn => ouvintesBolsa.add(fn),
+    // Para o teste do mês dos negócios: { total, treinada } de uma perícia da lista (ou null).
+    pericia: nome => {
+      if (!ATRIBUTO_DA_PERICIA[nome]) return null;
+      const p = c.pericia(nome);
+      return { total: p.total, treinada: p.treinada };
+    },
   });
 
   // ---- peças de formulário ----

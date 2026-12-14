@@ -42,6 +42,8 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
   let editando = null; // o id da caixinha em edição, 'nova' ou null
   let acao = null;     // { id, tipo }: a caixinha com o formulário de guardar, tirar ou pagar aberto
   let efeito = null;   // { id, tipo: 'entrou' | 'saiu', de, etapaDe }: a caixinha que acabou de mudar (para animar)
+  let editandoMov = null;          // o id do movimento do histórico em edição
+  const historicoTodo = new Set(); // caixinhas com o histórico inteiro aberto
   let ocupado = false;
 
   const redondo = n => Math.round(n * 100) / 100;
@@ -186,6 +188,82 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     avisar(aviso);
   }
 
+  // ---- editar um movimento do histórico (valor, anotação e dia) ----
+  // Mudar o valor acerta a diferença na bolsa da ficha (se o movimento mexeu nela) e, num pagamento,
+  // também o lançamento do livro-caixa.
+  function formMov(c, m) {
+    const valorEl = h('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Valor', autocomplete: 'off' });
+    const descEl = h('input', {
+      type: 'text', maxlength: 300, autocomplete: 'off', 'aria-label': m.tipo === 'gastar' ? 'O que foi pago' : 'Anotação',
+      placeholder: m.tipo === 'gastar' ? 'O que foi pago' : 'Anotação (se quiser)',
+    });
+    const diaEl = h('input', { type: 'number', min: 1, max: 30, class: 'cx-dia', 'aria-label': 'Dia' });
+    const mesEl = h('select', { class: 'fin-select', 'aria-label': 'Mês' }, MESES.map(([nome], i) => h('option', { value: i + 1 }, nome)));
+    const anoEl = h('input', { type: 'number', class: 'cx-ano', 'aria-label': 'Ano' });
+    valorEl.value = numero(m.valor); descEl.value = m.descricao || '';
+    diaEl.value = m.dia ?? ''; mesEl.value = String(m.mes || hoje?.()?.mes || 1); anoEl.value = m.ano ?? '';
+    const msg = h('p', { class: 'cx-msg', role: 'status' });
+    const cancelar = () => { editandoMov = null; avisar(''); desenhar(); };
+    const salvar = () => salvarMov(c, m, { valorEl, descEl, diaEl, mesEl, anoEl, msg });
+    const caixa = h('li', { class: 'cx-mov-edicao' }, h('div', { class: 'cx-acao' },
+      h('p', { class: 'cx-dica' }, `Editar: ${VERBO[m.tipo].toLowerCase()} ${dinheiro(m.valor, c.moeda)}`),
+      h('div', { class: 'fin-junto' }, valorEl, h('span', { class: 'cx-sigla' }, SIGLA[c.moeda])),
+      descEl,
+      h('div', { class: 'fin-junto' }, diaEl, mesEl, anoEl),
+      msg,
+      h('div', { class: 'cx-acao-fim' },
+        h('button', { type: 'button', class: 'discreto', onclick: cancelar }, 'Cancelar'),
+        h('button', { type: 'button', class: 'botao', onclick: salvar }, 'Salvar'))));
+    caixa.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') { ev.preventDefault(); cancelar(); }
+      if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); salvar(); }
+    });
+    requestAnimationFrame(() => valorEl.focus({ preventScroll: true }));
+    return caixa;
+  }
+
+  async function salvarMov(c, m, { valorEl, descEl, diaEl, mesEl, anoEl, msg }) {
+    if (ocupado) return;
+    const valor = lerValor(valorEl.value);
+    if (!(valor > 0)) { msg.textContent = 'Escreva um valor maior que zero.'; valorEl.focus(); return; }
+    const descricao = descEl.value.trim();
+    if (m.tipo === 'gastar' && !descricao) { msg.textContent = 'Escreva o que foi pago.'; descEl.focus(); return; }
+    const semData = diaEl.value === '' && anoEl.value === '';
+    const dia = Number(diaEl.value), mes = Number(mesEl.value), ano = Number(anoEl.value);
+    if (!semData && (diaEl.value === '' || !Number.isInteger(dia) || dia < 1 || dia > 30 || anoEl.value === '' || !Number.isInteger(ano))) {
+      msg.textContent = 'O dia vai de 1 a 30, e o ano precisa estar preenchido. Para deixar sem data, apague o dia e o ano.';
+      diaEl.focus(); return;
+    }
+    const data = semData ? { ano: null, mes: null, dia: null } : { ano, mes, dia };
+    const saldo = saldoDe(c);
+    const diferenca = redondo(valor - num(m.valor));
+    const novoSaldo = redondo(saldo + (m.tipo === 'guardar' ? diferenca : -diferenca));
+    if (novoSaldo < 0) { msg.textContent = `Assim a caixinha ficaria com ${dinheiro(novoSaldo, c.moeda)}: o dinheiro já saiu dela.`; valorEl.focus(); return; }
+    const mexeBolsa = m.tipo !== 'gastar' && m.na_bolsa && !!bolsa && diferenca !== 0;
+    if (mexeBolsa && m.tipo === 'guardar') {
+      const tem = num(bolsa.ler()[c.moeda]);
+      if (tem - diferenca < 0 && !confirm(`A bolsa só tem ${dinheiro(tem, c.moeda)}. Salvar mesmo assim? A ficha vai ficar com ${dinheiro(redondo(tem - diferenca), c.moeda)}.`)) return;
+    }
+    ocupado = true; msg.textContent = 'Salvando…';
+    try { await apiMov.mudar(m.id, { valor, descricao: descricao || null, ...data }); }
+    catch (erro) { msg.textContent = 'Não salvou: ' + erro.message; ocupado = false; return; }
+    let aviso = 'Movimento editado.';
+    if (m.tipo === 'gastar' && m.financa_id) {
+      try { await apiFinancas.mudar(m.financa_id, { valor, descricao: `${descricao} (caixinha ${c.nome})`, ...data }); }
+      catch (erro) { aviso = `Editado na caixinha, mas o livro-caixa não mudou (${erro.message}). Confira por lá.`; }
+    }
+    if (mexeBolsa) {
+      const r = await bolsa.mexer(c.moeda, m.tipo === 'guardar' ? -diferenca : diferenca);
+      if (r !== true) aviso += ` Mas a ficha não salvou (${r?.message || 'erro'}). Confira o dinheiro na aba Ficha.`;
+    }
+    await recarregar(m.tipo === 'gastar', erro => { aviso += ' (Não consegui recarregar: ' + erro.message + ')'; });
+    editandoMov = null;
+    efeito = diferenca ? { id: c.id, tipo: novoSaldo > saldo ? 'entrou' : 'saiu', de: saldo, etapaDe: etapaDe(saldo, c) } : null;
+    ocupado = false;
+    desenhar(); efeito = null;
+    avisar(aviso);
+  }
+
   async function recarregar(livroTambem, seErro) {
     try { movs = await apiMov.carregar(); } catch (erro) { seErro(erro); }
     if (livroTambem) { try { await aoMudarLivro?.(); } catch (erro) { seErro(erro); } }
@@ -267,7 +345,12 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     const meta = num(c.meta);
     const pct = meta > 0 ? Math.round((saldo / meta) * 100) : 0;
     const todos = [...movsDe(c)].sort(maisRecente);
-    const recentes = todos.slice(0, 4);
+    const tudoAberto = historicoTodo.has(c.id) || todos.slice(4).some(m => m.id === editandoMov);
+    const recentes = tudoAberto ? todos : todos.slice(0, 4);
+    const alternarHistorico = () => {
+      if (historicoTodo.has(c.id)) historicoTodo.delete(c.id); else historicoTodo.add(c.id);
+      editandoMov = null; desenhar();
+    };
     return h('article', { class: `cx-cartao cx-etapa-${etapa}${anim ? ` cx-${anim.tipo}` : ''}` },
       h('div', { class: 'cx-foto' },
         h('div', { class: 'cx-quadro' },
@@ -280,7 +363,7 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
           h('h3', null, c.nome),
           pode && h('span', { class: 'cx-editar' },
             h('button', { type: 'button', class: 'discreto', title: 'Editar', 'aria-label': `Editar a caixinha: ${c.nome}`,
-              onclick: () => { editando = c.id; acao = null; avisar(''); desenhar(); } }, '✎'),
+              onclick: () => { editando = c.id; acao = null; editandoMov = null; avisar(''); desenhar(); } }, '✎'),
             h('button', { type: 'button', class: 'discreto', title: 'Apagar', 'aria-label': `Apagar a caixinha: ${c.nome}`, onclick: () => apagar(c) }, '×'))),
         h('p', { class: 'cx-saldo' },
           c.moeda === 't' && h('span', { class: 'cx-sigla' }, 'T$ '), numeroEl, c.moeda !== 't' && h('span', { class: 'cx-sigla' }, ` ${SIGLA[c.moeda]}`)),
@@ -292,16 +375,20 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
         c.notas && h('p', { class: 'cx-notas' }, c.notas),
         pode && h('div', { class: 'cx-botoes' }, BOTOES.map(([t, rotulo]) => h('button', {
           type: 'button', class: `chip cx-b-${t}`, 'aria-pressed': String(acao?.id === c.id && acao.tipo === t),
-          onclick: () => { acao = acao?.id === c.id && acao.tipo === t ? null : { id: c.id, tipo: t }; editando = null; avisar(''); desenhar(); },
+          onclick: () => { acao = acao?.id === c.id && acao.tipo === t ? null : { id: c.id, tipo: t }; editando = null; editandoMov = null; avisar(''); desenhar(); },
         }, rotulo))),
         pode && acao?.id === c.id && formAcao(c, saldo),
-        recentes.length ? h('ul', { class: 'cx-historico' }, recentes.map(m => h('li', null,
-          h('span', { class: 'cx-h-texto' }, `${quando(m)} · ${VERBO[m.tipo]}${m.descricao ? ` · ${m.descricao}` : ''}`),
+        recentes.length ? h('ul', { class: 'cx-historico' }, recentes.map(m => (pode && editandoMov === m.id ? formMov(c, m) : h('li', null,
+          h('span', { class: 'cx-h-texto', title: m.descricao || '' }, `${quando(m)} · ${VERBO[m.tipo]}${m.descricao ? ` · ${m.descricao}` : ''}`),
           h('span', { class: `cx-h-valor cx-h-${m.tipo}` }, `${m.tipo === 'guardar' ? '+' : '−'} ${dinheiro(m.valor, c.moeda)}`),
+          pode && h('button', { type: 'button', class: 'discreto cx-desfazer', title: 'Editar',
+            'aria-label': `Editar: ${VERBO[m.tipo]} ${dinheiro(m.valor, c.moeda)} em ${c.nome}`,
+            onclick: () => { editandoMov = m.id; acao = null; avisar(''); desenhar(); } }, '✎'),
           pode && h('button', { type: 'button', class: 'discreto cx-desfazer', title: 'Desfazer',
-            'aria-label': `Desfazer: ${VERBO[m.tipo]} ${dinheiro(m.valor, c.moeda)} em ${c.nome}`, onclick: () => desfazer(c, m) }, '×'))))
+            'aria-label': `Desfazer: ${VERBO[m.tipo]} ${dinheiro(m.valor, c.moeda)} em ${c.nome}`, onclick: () => desfazer(c, m) }, '×')))))
           : h('p', { class: 'cx-vazio' }, 'Nada guardado ainda.'),
-        todos.length > recentes.length && h('p', { class: 'cx-vazio' }, `E mais ${todos.length - recentes.length} movimentos.`)));
+        todos.length > 4 && h('button', { type: 'button', class: 'discreto cx-ver-tudo', onclick: alternarHistorico },
+          tudoAberto ? 'Mostrar só os últimos' : `Ver o histórico todo (${todos.length})`)));
   }
 
   const grade = h('div', { class: 'cx-grade' });
