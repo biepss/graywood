@@ -9,6 +9,7 @@ const CHAVE = 'graywood-som';
 const ESCALA = [0, 2, 4, 7, 9];      // pentatônica maior: nunca soa "errada"
 const RE = 293.66;                   // a tônica é Ré
 const VOLUME = 0.5;                  // pico em torno de -18 dB: presente, mas baixinho
+const SAIDA = 0.4;                   // volume final de todos os sons, depois do limitador (era 1; estava alto demais)
 
 let ctx = null, mestre = null, eco = null, seco = null;
 let ligado = localStorage.getItem(CHAVE) !== 'nao';
@@ -46,7 +47,9 @@ function preparar() {
   const brilho = ctx.createBiquadFilter();
   brilho.type = 'lowpass'; brilho.frequency.value = 5200;   // tira o "agudo de vidro"
   mestre = ctx.createGain(); mestre.gain.value = VOLUME;
-  mestre.connect(brilho).connect(limite).connect(ctx.destination);
+  // O volume final vem depois do limitador; antes dele, o limitador comeria parte da redução.
+  const saida = ctx.createGain(); saida.gain.value = SAIDA;
+  mestre.connect(brilho).connect(limite).connect(saida).connect(ctx.destination);
   seco = ctx.createGain(); seco.gain.value = 0.45; seco.connect(mestre);
   eco = criarEco(3.4, 2.6);
   const molhado = ctx.createGain(); molhado.gain.value = 0.9;
