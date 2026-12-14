@@ -1855,22 +1855,55 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   --letra-maquina: 'Special Elite', 'Courier New', monospace;
   --letra-mao: 'Caveat Variable', 'Segoe Print', cursive;
   padding: 16px; margin: 0 0 18px; border-radius: 8px;
-  background: #2b1e12 url("fundo/mural/madeira.webp?v=113") 0 0 / 360px;
+  background: #2b1e12 url("fundo/mural/madeira.webp?v=114") 0 0 / 360px;
   box-shadow: 0 22px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 220, 170, .18), inset 0 -2px 4px rgba(0, 0, 0, .6);
 }
 .mural button:disabled, .mural input:disabled { opacity: 1; cursor: progress; }
-.mural-quadro {
+/* A janela do quadro: deitada, quase da altura da tela. A cortiça é o fundo dela e acompanha o andar e o
+   zoom (--cx, --cy, --cz, postos pelo mural.js), para parecer que a mesa continua para todo lado. */
+.mural-vista {
   /* clip, e não hidden: com hidden o navegador rola o quadro por dentro ao levar um papel para a tela. */
-  position: relative; overflow: hidden; overflow: clip; min-height: 420px; border-radius: 3px; isolation: isolate;
-  background: #57402a url("fundo/mural/cortica.webp?v=113") 0 0 / 410px;
+  position: relative; overflow: hidden; overflow: clip; height: clamp(440px, calc(100dvh - 200px), 1100px); border-radius: 3px; isolation: isolate;
+  background: #57402a url("fundo/mural/cortica.webp?v=114") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 160, .12);
-  user-select: none; -webkit-user-select: none;
+  user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; outline: none;
 }
-.mural-quadro::after {
+.mural-vista:focus-visible { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 4px var(--ouro); }
+.mural-vista::after {
   content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none;
   box-shadow: inset 0 0 90px rgba(10, 6, 2, .75), inset 0 6px 18px rgba(0, 0, 0, .6);
 }
+.mural-quadro { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.mural-vista.suave { transition: background-position .4s cubic-bezier(.2, .7, .2, 1), background-size .4s cubic-bezier(.2, .7, .2, 1); }
+.mural-vista.suave .mural-quadro { transition: transform .4s cubic-bezier(.2, .7, .2, 1); }
 .mural-itens, .mural-fios, .mural-pinos { position: absolute; inset: 0; }
+/* Os botões de zoom, num canto, e a dica de como andar (some depois do primeiro uso). */
+.mural-zoom {
+  position: absolute; right: 12px; bottom: 12px; z-index: 7; display: flex; align-items: center; gap: 2px; padding: 4px;
+  border-radius: 999px; background: rgba(22, 16, 11, .8); border: 1px solid rgba(255, 214, 160, .22);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); cursor: default;
+}
+.mural .mural-zoom button {
+  min-width: 36px; height: 36px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent;
+  color: #f1e4cf; font: inherit; font-size: 1.15rem; line-height: 1; cursor: pointer; transition: background .2s;
+}
+.mural .mural-zoom button:hover:not(:disabled) { background: rgba(255, 214, 160, .14); }
+.mural .mural-zoom button:disabled { opacity: .35; cursor: default; }
+.mural .mural-zoom .mural-zoom-tudo { font-size: .82rem; }
+.mural-zoom-nivel { min-width: 44px; text-align: center; font-size: .78rem; color: #d9c8ae; font-variant-numeric: tabular-nums; }
+.mural-dica {
+  position: absolute; left: 12px; bottom: 14px; z-index: 7; max-width: calc(100% - 260px); margin: 0; padding: 6px 12px; border-radius: 999px;
+  background: rgba(22, 16, 11, .72); color: #e9dcc6; font-size: .8rem; pointer-events: none; transition: opacity .8s;
+}
+.mural-vista.usada .mural-dica { opacity: 0; }
+/* No celular, o tocador de música fica sempre à mostra embaixo: os botões de zoom sobem para o alto, e o
+   quadro deixa mais página de fora para o dedo rolar. */
+@media (max-width: 600px) {
+  .mural-vista { height: clamp(380px, calc(100dvh - 250px), 640px); }
+  .mural-dica { display: none; }
+  .mural-zoom { top: 10px; bottom: auto; right: 10px; }
+  .mural .mural-zoom .mural-zoom-tudo { padding: 0 8px; }
+}
 /* De baixo para cima: papéis e fotos, fio, papéis em andamento, pins, luz do lampião e sombra da moldura. */
 .m-papel, .polaroide { z-index: 1; }
 .m-papel.foco { z-index: 3; }
@@ -1884,7 +1917,6 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   transform: translate(var(--lx, calc(var(--w, 900px) / 2)), var(--ly, 320px)) scale(13);
   transition: transform .5s cubic-bezier(.2, .7, .2, 1);
 }
-.mural.estreito .mural-luz { display: none; }
 @media (hover: none), (prefers-reduced-motion: reduce) { .mural-luz { display: none; } }
 
 .m-papel, .polaroide { position: absolute; transform: rotate(var(--giro, 0deg)); transform-origin: 50% 15px; transition: filter .25s, scale .2s; }
@@ -1937,7 +1969,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 
 .polaroide {
   width: 120px; padding: 8px 8px 3px; color: #2c2118; text-decoration: none;
-  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=113") center / cover;
+  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=114") center / cover;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
 .polaroide-foto { display: block; position: relative; height: 116px; overflow: hidden; background: #2a211b; }
@@ -1953,13 +1985,12 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .pino { position: absolute; width: 24px; height: 50px; margin: -50px 0 0 -21px; filter: drop-shadow(4px 5px 2px rgba(0, 0, 0, .45)); }
 .fio-vermelho {
   position: absolute; left: 0; top: 0; height: 10px; margin-top: -5px; transform-origin: 0 50%; transition: opacity .25s;
-  background: url("fundo/mural/fio.webp?v=113") 0 50% / auto 100% repeat-x;
+  background: url("fundo/mural/fio.webp?v=114") 0 50% / auto 100% repeat-x;
 }
 /* Mouse em cima: fica aceso o que o fio liga, o resto recua. */
 .foca .m-papel:not(.acesa), .foca .polaroide:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
 .foca .fio-vermelho:not(.acesa) { opacity: .2; }
 @media (hover: hover) { .m-papel:hover, .polaroide:hover { scale: 1.025; } }
-.mural:not(.estreito) .m-papel, .mural:not(.estreito) .polaroide { touch-action: manipulation; }
 .mural-movendo, .mural-movendo * { cursor: grabbing !important; }
 .m-papel.arrastando, .polaroide.arrastando { z-index: 3; scale: 1.04; transition: none; filter: drop-shadow(10px 22px 16px rgba(0, 0, 0, .5)); }
 
@@ -1970,24 +2001,10 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 @keyframes espeta { from { opacity: 0; transform: translate(-14px, -34px); } }
 @keyframes estica { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px 0 -10px 0); } }
 
-/* Tela estreita: duas colunas de papéis menores; o mural se arruma sozinho. */
-.mural.estreito .m-papel { width: calc((var(--w) - 34px) / 2); }
-.mural.estreito .m-papel.foco { width: calc(var(--w) - 28px); }
-.mural.estreito .papel-texto { padding: 32px 12px 13px; gap: 6px; }
-.mural.estreito .m-papel .papel-titulo { font-size: 14.5px; }
-.mural.estreito .m-papel .papel-item { font-size: 17.5px; }
-.mural.estreito .m-papel.foco .papel-titulo { font-size: 19px; }
-.mural.estreito .m-papel.foco .papel-item { font-size: 20px; }
-.mural.estreito .papel-lista .papel-lista { margin-left: 10px; }
-.mural.estreito .papel-selo { width: 68px; right: -6px; bottom: -12px; }
-.mural.estreito .papel-fim { padding-right: 44px; }
-.mural.estreito .polaroide { width: 102px; padding: 7px 7px 2px; }
-.mural.estreito .polaroide-foto { height: 96px; }
-.mural.estreito .pino { width: 20px; height: 42px; margin: -42px 0 0 -17.5px; }
-.mural.estreito .fio-vermelho { height: 9px; margin-top: -4.5px; }
-.mural.estreito .mural-fios { z-index: 0; }   /* por trás dos papéis, para não passar por cima do texto */
-.mural.estreito .mural-quadro::after { box-shadow: inset 0 0 46px rgba(10, 6, 2, .6), inset 0 4px 12px rgba(0, 0, 0, .6); }
-@media (max-width: 760px) { .mural { padding: 9px; margin: 0 -12px 18px; border-radius: 6px; } }
+@media (max-width: 760px) {
+  .mural { padding: 9px; margin: 0 -12px 18px; border-radius: 6px; }
+  .mural-vista::after { box-shadow: inset 0 0 46px rgba(10, 6, 2, .6), inset 0 4px 12px rgba(0, 0, 0, .6); }
+}
 
 /* O cartão do objetivo, numa janela por cima do mural. */
 .mural-janela {
@@ -2022,7 +2039,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .m-lugar {
   position: absolute; z-index: 1; display: grid; gap: 1px; width: max-content; max-width: 176px; padding: 11px 15px 10px;
   transform: rotate(var(--giro, 0deg)); transform-origin: 50% 15px; transition: filter .25s, scale .2s;
-  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=113") center / cover;
+  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=114") center / cover;
   border-top: 8px solid rgba(140, 34, 27, .82);
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
@@ -2031,12 +2048,8 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .m-lugar:focus-visible { outline: 2px solid #a3201c; outline-offset: 2px; }
 .foca .m-lugar:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
 @media (hover: hover) { .m-lugar:hover { scale: 1.025; } }
-.mural:not(.estreito) .m-lugar { touch-action: manipulation; }
 .m-lugar.arrastando { z-index: 3; scale: 1.04; transition: none; filter: drop-shadow(10px 22px 16px rgba(0, 0, 0, .5)); }
 .chegando .m-lugar { animation: prega .5s calc(var(--i) * 45ms) cubic-bezier(.2, .9, .3, 1.1) both; }
-.mural.estreito .m-lugar { max-width: 132px; padding: 9px 10px 8px; }
-.mural.estreito .m-lugar-nome { font-size: 12.5px; }
-.mural.estreito .m-lugar-tipo { font-size: 14px; }
 /* Quadro cheio de fios: eles passam por trás dos papéis, das fotos e dos cartões. */
 .mural.fios-atras .mural-fios { z-index: 0; }
 /* Pista descartada: o título riscado, como item de lista feito. */
