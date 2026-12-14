@@ -1855,14 +1855,14 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   --letra-maquina: 'Special Elite', 'Courier New', monospace;
   --letra-mao: 'Caveat Variable', 'Segoe Print', cursive;
   padding: 16px; margin: 0 0 18px; border-radius: 8px;
-  background: #2b1e12 url("fundo/mural/madeira.webp?v=107") 0 0 / 360px;
+  background: #2b1e12 url("fundo/mural/madeira.webp?v=108") 0 0 / 360px;
   box-shadow: 0 22px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 220, 170, .18), inset 0 -2px 4px rgba(0, 0, 0, .6);
 }
 .mural button:disabled, .mural input:disabled { opacity: 1; cursor: progress; }
 .mural-quadro {
   /* clip, e não hidden: com hidden o navegador rola o quadro por dentro ao levar um papel para a tela. */
   position: relative; overflow: hidden; overflow: clip; min-height: 420px; border-radius: 3px; isolation: isolate;
-  background: #57402a url("fundo/mural/cortica.webp?v=107") 0 0 / 410px;
+  background: #57402a url("fundo/mural/cortica.webp?v=108") 0 0 / 410px;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 160, .12);
   user-select: none; -webkit-user-select: none;
 }
@@ -1937,7 +1937,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 
 .polaroide {
   width: 120px; padding: 8px 8px 3px; color: #2c2118; text-decoration: none;
-  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=107") center / cover;
+  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=108") center / cover;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
 .polaroide-foto { display: block; position: relative; height: 116px; overflow: hidden; background: #2a211b; }
@@ -1953,7 +1953,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .pino { position: absolute; width: 24px; height: 50px; margin: -50px 0 0 -21px; filter: drop-shadow(4px 5px 2px rgba(0, 0, 0, .45)); }
 .fio-vermelho {
   position: absolute; left: 0; top: 0; height: 10px; margin-top: -5px; transform-origin: 0 50%; transition: opacity .25s;
-  background: url("fundo/mural/fio.webp?v=107") 0 50% / auto 100% repeat-x;
+  background: url("fundo/mural/fio.webp?v=108") 0 50% / auto 100% repeat-x;
 }
 /* Mouse em cima: fica aceso o que o fio liga, o resto recua. */
 .foca .m-papel:not(.acesa), .foca .polaroide:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
@@ -2112,3 +2112,49 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   .fin-moeda { width: 72px; height: 72px; }
   .fin-moeda strong { font-size: 1.05rem; }
 }
+/* Subabas de Finanças (Livro-caixa e Negócios) e os cartões dos negócios. */
+.fin-partes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding-bottom: 12px; border-bottom: 1px solid var(--borda); }
+.fin-partes .chip { padding: 6px 16px; }
+.fin-neg { color: #7a2a22; }
+.fin-novo .fin-negocio { width: 100%; }
+.neg-topo-parte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 6px; }
+.neg-intro { margin: 0; color: var(--suave); max-width: 60ch; }
+.neg-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+.neg-cartao {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 12px; border-radius: var(--raio);
+  background: var(--cartao); border: 1px solid var(--borda); border-top: 3px solid var(--neg-cor, var(--borda));
+}
+.neg-funcionando { --neg-cor: #6f9a7c; }
+.neg-planejado { --neg-cor: var(--ouro); }
+.neg-parado { --neg-cor: #c98a4a; }
+.neg-fechado { --neg-cor: #6b6670; opacity: .75; }
+.neg-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.neg-topo h3 { margin: 0; font-size: 1.15rem; font-weight: normal; color: #ecd3a4; }
+.neg-selo {
+  flex: none; padding: 1px 10px; border-radius: 999px; border: 1px solid var(--neg-cor, var(--borda)); color: var(--neg-cor, var(--suave));
+  font-size: .72rem; letter-spacing: .1em; text-transform: uppercase;
+}
+.neg-planejado .neg-selo { border-style: dashed; }
+.neg-meta { margin: 0; color: var(--suave); font-size: .92rem; }
+.neg-pessoas, .neg-notas { margin: 0; font-size: .95rem; }
+.neg-pessoas span { color: var(--suave); }
+.neg-notas { white-space: pre-line; }
+.neg-caixa { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--borda); font-size: .92rem; }
+.neg-caixa p { margin: 0 0 4px; }
+.neg-caixa .fin-entrada { color: #8fc29d; }
+.neg-caixa .fin-saida { color: #e08a86; }
+.neg-lancamentos { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.neg-lancamentos li { display: flex; justify-content: space-between; gap: 10px; color: var(--suave); }
+.neg-lanc-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.neg-lanc-valor { flex: none; }
+.neg-mais, .neg-vazio { color: var(--suave); font-style: italic; }
+.neg-acoes { display: flex; justify-content: flex-end; gap: 4px; margin-top: auto; padding-top: 4px; }
+.neg-acoes .discreto { border: 0; padding: 4px 8px; }
+.neg-form { grid-column: 1 / -1; margin: 0 0 16px; }
+.neg-form input, .neg-form select, .neg-form textarea { padding: 8px 12px; font-size: .95rem; border-radius: 8px; border: 1px solid var(--borda); background: rgba(20, 19, 23, .55); color: inherit; font-family: inherit; width: 100%; }
+.neg-form input:focus, .neg-form select:focus, .neg-form textarea:focus { outline: none; border-color: rgba(201, 164, 106, .7); }
+.neg-form .fin-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.neg-largo { grid-column: 1 / -1; }
+.neg-notas-campo { resize: vertical; line-height: 1.5; }
+.neg-fim { justify-content: flex-end; }
+@media (max-width: 640px) { .neg-form .fin-campos { grid-template-columns: minmax(0, 1fr); } }
