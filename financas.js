@@ -1,4 +1,4 @@
-// Aba Finanças, com três subabas: o Livro-caixa, os Negócios e as Caixinhas (caixinhas.js).
+// Aba Finanças, com quatro subabas: o Livro-caixa, os Negócios, as Caixinhas (caixinhas.js) e as Despesas (despesas.js).
 // Livro-caixa (tabela financas), com cara do caderno de capas pretas da loja do pai: cada lançamento é uma entrada
 // ou uma saída, com o dia do calendário, o que foi, de quem veio ou para quem foi e, se for o caso, de qual negócio.
 // Com "mexe na bolsa" marcado, o lançamento também soma ou tira as moedas da ficha (ficha_jogo.dados.dinheiro);
@@ -9,9 +9,10 @@
 // O quanto entrou e saiu de cada um é somado dos lançamentos do livro-caixa ligados a ele.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { parteCaixinhas } from './caixinhas.js?v=111';
-import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=111';
-import { perguntar } from './pergunta.js?v=111';
+import { parteCaixinhas } from './caixinhas.js?v=112';
+import { parteDespesas } from './despesas.js?v=112';
+import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=112';
+import { perguntar } from './pergunta.js?v=112';
 
 const MOEDAS = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
 const SIGLA = Object.fromEntries(MOEDAS);
@@ -20,7 +21,7 @@ const NOME_MOEDA = { t: 'tibares', po: 'peças de ouro', pp: 'peças de prata', 
 const SITUACOES = [['funcionando', 'Funcionando'], ['planejado', 'Planejado'], ['parado', 'Parado'], ['fechado', 'Fechado']];
 const NOME_SITUACAO = Object.fromEntries(SITUACOES);
 const ordemSituacao = s => SITUACOES.findIndex(([k]) => k === s);
-const PARTES = [['livro', 'Livro-caixa'], ['negocios', 'Negócios'], ['caixinhas', 'Caixinhas']];
+const PARTES = [['livro', 'Livro-caixa'], ['negocios', 'Negócios'], ['caixinhas', 'Caixinhas'], ['despesas', 'Despesas']];
 
 const num = v => Number(v) || 0;
 // "2,5" e "1.234,50" (jeito brasileiro), "500.000" (milhar) e "2.5" valem.
@@ -48,11 +49,13 @@ const resultadoPorMoeda = lista => {
 // Do mais novo para o mais velho; sem data vai para o fim.
 const maisRecente = (a, b) => (a.ano == null) - (b.ano == null) || num(b.ano) - num(a.ano) || num(b.mes) - num(a.mes) || num(b.dia) - num(a.dia) || b.id - a.id;
 
-// ctx: { h, painel, lista, negocios, meses, caixinhas, movimentos, api, apiNegocios, apiMeses, apiCaixinhas, apiMov, bolsa, pessoas, lugares, hoje, MESES }
+// ctx: { h, painel, lista, negocios, meses, caixinhas, movimentos, despesas, pagamentos, api, apiNegocios, apiMeses,
+//        apiCaixinhas, apiMov, apiDespesas, apiPagamentos, bolsa, pessoas, lugares, hoje, MESES }
 // api: { carregar, adicionar, criar, mudar, remover } (a tabela financas); apiNegocios, apiMeses (negocios_meses),
-// apiCaixinhas e apiMov: { carregar, adicionar, mudar, remover }. Sem api, só mostra. bolsa: { ler, mexer, aoMudar, pericia }
+// apiCaixinhas, apiMov, apiDespesas e apiPagamentos (despesas_pagamentos): { carregar, adicionar, mudar, remover }.
+// Sem api, só mostra. bolsa: { ler, mexer, aoMudar, pericia }
 // vindo da ficha (ou null, se a ficha não estiver no site). hoje(): o dia atual do calendário ({ ano, mes, dia }) ou null.
-export function painelFinancas({ h, painel, lista, negocios: listaNegocios, meses: listaMeses = [], caixinhas = [], movimentos = [], api, apiNegocios, apiMeses, apiCaixinhas, apiMov, bolsa, pessoas = [], lugares = [], hoje, MESES }) {
+export function painelFinancas({ h, painel, lista, negocios: listaNegocios, meses: listaMeses = [], caixinhas = [], movimentos = [], despesas = [], pagamentos = [], api, apiNegocios, apiMeses, apiCaixinhas, apiMov, apiDespesas, apiPagamentos, bolsa, pessoas = [], lugares = [], hoje, MESES }) {
   let itens = lista || [];
   let negocios = listaNegocios || [];
   let meses = listaMeses || [];
@@ -205,6 +208,8 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
     try { itens = await api.carregar(); } catch (erro) { aviso += ' (Não consegui recarregar o livro: ' + erro.message + ')'; }
     ocupado = false;
     desenharLivro(); desenharNegocios();
+    // Se era o pagamento de uma despesa, ele sumiu junto (o banco apaga os dois): o caderno volta a mostrar a conta em aberto.
+    parteDp?.recarregar();
     avisar(aviso);
   }
 
@@ -390,6 +395,12 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
     util: { MOEDAS, dinheiro, lerValor, numero, num },
     aoMudarLivro: async () => { itens = await api.carregar(); desenharLivro(); desenharNegocios(); },
   });
+  // Pagar uma despesa também lança uma saída no livro-caixa.
+  const parteDp = parteDespesas({
+    h, lista: despesas, pagamentos, api: api && apiDespesas, apiPag: api && apiPagamentos, apiFinancas: api, bolsa, hoje, MESES,
+    util: { MOEDAS, dinheiro, lerValor, numero },
+    aoMudarLivro: async () => { itens = await api.carregar(); desenharLivro(); desenharNegocios(); },
+  });
   const botoesParte = PARTES.map(([id, rotulo]) => h('button', {
     type: 'button', class: 'chip', 'data-parte': id,
     onclick: () => {
@@ -405,13 +416,14 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
     parteNegocios.hidden = parte !== 'negocios';
     parteCx.elemento.hidden = parte !== 'caixinhas';
     if (parte === 'caixinhas') parteCx.aoMostrar();
+    parteDp.elemento.hidden = parte !== 'despesas';
   }
   mostrarParte();
 
   const raizPainel = painel('financas', 'Finanças',
-    'O dinheiro do Vesper: o livro-caixa, anotado como ele aprendeu na loja do pai, os negócios dele e as caixinhas.',
+    'O dinheiro do Vesper: o livro-caixa, anotado como ele aprendeu na loja do pai, os negócios dele, as caixinhas e as despesas do mês.',
     h('nav', { class: 'fin-partes', 'aria-label': 'Partes de Finanças' }, botoesParte),
-    parteLivro, parteNegocios, parteCx.elemento);
+    parteLivro, parteNegocios, parteCx.elemento, parteDp.elemento);
   // Chamado pela rota (render.js): #financas/negocio/3 abre a página do negócio 3; #financas volta à lista.
   raizPainel.abrirRota = (alvo, sub) => {
     const id = alvo === 'negocio' && /^\d+$/.test(sub || '') ? Number(sub) : null;

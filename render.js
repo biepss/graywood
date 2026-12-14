@@ -1,19 +1,19 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=111';
-import { montarCalendario, MESES } from './calendario.js?v=111';
-import { montarCompras } from './compras.js?v=111';
-import { painelFichaJogo } from './fichajogo.js?v=111';
-import { painelFinancas } from './financas.js?v=111';
-import * as musica from './musica.js?v=111';
-import { ICONES } from './icones.js?v=111';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=111';
-import { painelMapa } from './mapa.js?v=111';
-import { criarMural } from './mural.js?v=111';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=111';
-import { criarSonhar } from './sonhar.js?v=111';
-import { perguntar, avisarNaTela } from './pergunta.js?v=111';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=112';
+import { montarCalendario, MESES } from './calendario.js?v=112';
+import { montarCompras } from './compras.js?v=112';
+import { painelFichaJogo } from './fichajogo.js?v=112';
+import { painelFinancas } from './financas.js?v=112';
+import * as musica from './musica.js?v=112';
+import { ICONES } from './icones.js?v=112';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=112';
+import { painelMapa } from './mapa.js?v=112';
+import { criarMural } from './mural.js?v=112';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=112';
+import { criarSonhar } from './sonhar.js?v=112';
+import { perguntar, avisarNaTela } from './pergunta.js?v=112';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1359,8 +1359,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=111' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=111' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=112' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=112' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2159,7 +2159,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
-    calendario_estado: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [],
+    calendario_estado: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [], despesas: [], despesas_pagamentos: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
     mural_fios: [], mural_fotos: [], sonhar: [], ...dados,
   };
@@ -2240,13 +2240,15 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     })
     : painelMecanica(d);
   // Aba Finanças: o livro-caixa do Vesper (tabela financas), os negócios dele (tabela negocios)
-  // e as caixinhas (tabelas caixinhas e caixinhas_mov).
+  // as caixinhas (tabelas caixinhas e caixinhas_mov) e as despesas do mês (despesas e despesas_pagamentos).
   const financas = painelFinancas({
     h, painel, MESES, bolsa, lista: d.financas, api: opcoes.financas || null,
     negocios: d.negocios, apiNegocios: opcoes.financas && opcoes.negocios ? opcoes.negocios : null,
     meses: d.negocios_meses, apiMeses: opcoes.negociosMeses || null,
     caixinhas: d.caixinhas, movimentos: d.caixinhas_mov,
     apiCaixinhas: opcoes.caixinhas || null, apiMov: opcoes.caixinhasMov || null,
+    despesas: d.despesas, pagamentos: d.despesas_pagamentos,
+    apiDespesas: opcoes.despesas || null, apiPagamentos: opcoes.despesasPag || null,
     pessoas: d.pessoas.filter(p => !GRUPOS_OCULTOS.has(p.grupo)).map(p => p.nome),
     lugares: d.lugares.map(l => l.nome),
     hoje: () => d.calendario_estado[0] || null,

@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=111';
-import { pedirTema } from './musica.js?v=111';
+import { desenharTudo } from './render.js?v=112';
+import { pedirTema } from './musica.js?v=112';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -15,6 +15,7 @@ const TABELAS = {
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
   calendario_estado: 'id', lembretes: 'id', compras: 'id', financas: 'id', negocios: 'id', negocios_meses: 'id', caixinhas: 'ordem', caixinhas_mov: 'id',
+  despesas: 'id', despesas_pagamentos: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
   mural_fios: 'id', mural_fotos: 'id', sonhar: 'ordem',
@@ -73,6 +74,8 @@ const negocios = editavel('negocios');      // os negócios do Vesper (aba Finan
 const negociosMeses = editavel('negocios_meses'); // os meses fechados de cada negócio (o d20 e o lucro)
 const caixinhas = editavel('caixinhas');    // as caixinhas (aba Finanças, subaba Caixinhas)
 const caixinhasMov = editavel('caixinhas_mov'); // o que entrou e saiu de cada caixinha
+const despesas = editavel('despesas');      // as contas de todo mês (aba Finanças, subaba Despesas)
+const despesasPag = editavel('despesas_pagamentos'); // cada conta paga, ligada ao lançamento no livro-caixa
 const musicas = editavel('musicas');
 const temas = editavel('temas');            // a música e o fundo animado de cada pessoa do Núcleo
 const mapaZonas = editavel('mapa_zonas');   // o banco só deixa mudar (nome, tipo, anotações)
@@ -236,7 +239,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);
