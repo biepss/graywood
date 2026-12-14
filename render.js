@@ -1,17 +1,18 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=106';
-import { montarCalendario, MESES } from './calendario.js?v=106';
-import { montarCompras } from './compras.js?v=106';
-import { painelFichaJogo } from './fichajogo.js?v=106';
-import * as musica from './musica.js?v=106';
-import { ICONES } from './icones.js?v=106';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=106';
-import { painelMapa } from './mapa.js?v=106';
-import { criarMural } from './mural.js?v=106';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=106';
-import { criarSonhar } from './sonhar.js?v=106';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=107';
+import { montarCalendario, MESES } from './calendario.js?v=107';
+import { montarCompras } from './compras.js?v=107';
+import { painelFichaJogo } from './fichajogo.js?v=107';
+import { painelFinancas } from './financas.js?v=107';
+import * as musica from './musica.js?v=107';
+import { ICONES } from './icones.js?v=107';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=107';
+import { painelMapa } from './mapa.js?v=107';
+import { criarMural } from './mural.js?v=107';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=107';
+import { criarSonhar } from './sonhar.js?v=107';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1349,8 +1350,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=106' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=106' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=107' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=107' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2141,7 +2142,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
-    calendario_estado: [], lembretes: [],
+    calendario_estado: [], lembretes: [], financas: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
     mural_fios: [], mural_fotos: [], sonhar: [], ...dados,
   };
@@ -2168,7 +2169,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
+    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['financas', 'Finanças'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -2205,9 +2206,12 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     } } : null,
   });
   // Aba Ficha: a ficha editável (tabela ficha_jogo). Sem ela, a cópia só de leitura (tabelas ficha_*).
+  // A ficha entrega a bolsa (as moedas) para a aba Finanças mexer por ela.
+  let bolsa = null;
   const fichaJogo = d.ficha_jogo[0]
     ? painelFichaJogo(d.ficha_jogo[0], {
       h, painel, textoMarcado, api: opcoes.fichaJogo || null,
+      ligarBolsa: alca => { bolsa = alca; },
       poderes: d.poderes.filter(x => Number(x.pessoa_id) === protagonista()?.id),
       // Filho dos sonhos: a mesma tabela de vínculos da ficha do Vesper, e os vínculos entram nas contas.
       extraPoder: x => x.especial === 'vinculos' && painelVinculos(protagonista()),
@@ -2218,9 +2222,15 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
       aoMudarVinculos: fn => { estado.aoMudarVinculos = fn; },
     })
     : painelMecanica(d);
+  // Aba Finanças: o livro-caixa do Vesper (tabela financas).
+  const financas = painelFinancas({
+    h, painel, MESES, bolsa, lista: d.financas, api: opcoes.financas || null,
+    pessoas: d.pessoas.filter(p => !GRUPOS_OCULTOS.has(p.grupo)).map(p => p.nome),
+    hoje: () => d.calendario_estado[0] || null,
+  });
   // Créditos (ícones de game-icons.net, CC BY 3.0; lua da NASA) ficam em icones.js e fundo.js, não na tela: pedido do usuário.
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, fichaJogo, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
+    nav, botaoSom, ficha, fichaJogo, financas, painelNucleo(d), painelObjetivos(d), painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {

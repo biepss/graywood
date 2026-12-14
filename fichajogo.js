@@ -213,16 +213,20 @@ export function painelFichaJogo(linha, ctx) {
   // ---- salvar ----
   let espera = null;
   let fila = Promise.resolve();
+  // Devolve uma promessa que diz se gravou (true) ou não (false); o erro já aparece no status da ficha.
   const salvarAgora = () => {
     clearTimeout(espera); espera = null;
     const copia = structuredClone(f);
     fila = fila.then(async () => {
-      try { await api.salvar(copia); if (!espera) status.textContent = 'Salvo'; status.classList.remove('erro'); }
-      catch (erro) { status.textContent = `Não salvou: ${erro.message}`; status.classList.add('erro'); }
+      try { await api.salvar(copia); if (!espera) status.textContent = 'Salvo'; status.classList.remove('erro'); return true; }
+      catch (erro) { status.textContent = `Não salvou: ${erro.message}`; status.classList.add('erro'); return erro; }
     });
+    return fila;
   };
+  const ouvintesBolsa = new Set();
   const mudou = (redesenhar = false) => {
     if (redesenhar) desenhar(); else atualizar();
+    for (const fn of ouvintesBolsa) fn({ ...f.dinheiro });
     if (!api) return;
     status.textContent = 'Salvando…'; status.classList.remove('erro');
     clearTimeout(espera);
@@ -235,6 +239,22 @@ export function painelFichaJogo(linha, ctx) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) pendente?.(); });
     ouvindoSaida = true;
   }
+
+  // ---- a bolsa, para a aba Finanças ----
+  // O livro-caixa (financas.js) mexe nas moedas por aqui, e não direto no banco: assim a ficha aberta
+  // nunca grava por cima um valor velho. mexer('po', -3) tira 3 PO e grava na hora.
+  ctx.ligarBolsa?.({
+    ler: () => ({ ...f.dinheiro }),
+    async mexer(moeda, quanto) {
+      f.dinheiro[moeda] = Math.round((num(f.dinheiro[moeda]) + quanto) * 100) / 100;
+      desenhar();
+      for (const fn of ouvintesBolsa) fn({ ...f.dinheiro });
+      if (!api) return new Error('a ficha está só para leitura');
+      status.textContent = 'Salvando…'; status.classList.remove('erro');
+      return salvarAgora();
+    },
+    aoMudar: fn => ouvintesBolsa.add(fn),
+  });
 
   // ---- peças de formulário ----
   const so = !api;

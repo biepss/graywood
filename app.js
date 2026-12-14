@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=106';
-import { pedirTema } from './musica.js?v=106';
+import { desenharTudo } from './render.js?v=107';
+import { pedirTema } from './musica.js?v=107';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -14,7 +14,7 @@ const TABELAS = {
   perfil: 'id', pessoas: 'id', relacoes: 'id', lugares: 'id', eventos: 'ordem',
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
   poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
-  calendario_estado: 'id', lembretes: 'id', compras: 'id',
+  calendario_estado: 'id', lembretes: 'id', compras: 'id', financas: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
   mural_fios: 'id', mural_fotos: 'id', sonhar: 'ordem',
@@ -62,6 +62,7 @@ const muralFotos = editavel('mural_fotos');  // onde cada foto foi pregada
 const eventos = editavel('eventos');         // o banco só deixa ler e criar (botão "Pôr na Linha do tempo")
 const lembretes = editavel('lembretes');
 const compras = editavel('compras');        // a lista de compras, embaixo do calendário
+const financas = editavel('financas');      // o livro-caixa do Vesper (aba Finanças)
 const musicas = editavel('musicas');
 const temas = editavel('temas');            // a música e o fundo animado de cada pessoa do Núcleo
 const mapaZonas = editavel('mapa_zonas');   // o banco só deixa mudar (nome, tipo, anotações)
@@ -225,7 +226,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);
