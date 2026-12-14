@@ -6,6 +6,8 @@
 // Cada caixinha mostra uma foto de verdade que muda com o quanto ela tem (fotos da Unsplash, licença livre,
 // carregadas de lá). Todo texto vindo do banco entra como texto puro.
 
+import { perguntar } from './pergunta.js?v=111';
+
 const FOTO = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&h=540&q=70`;
 // Da caixinha vazia ao tesouro.
 const ETAPAS = [
@@ -124,7 +126,11 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     if (t !== 'guardar' && valor > saldo) { msg.textContent = `A caixinha só tem ${dinheiro(saldo, c.moeda)}.`; valorEl.focus(); return; }
     if (t === 'guardar' && bolsa) {
       const tem = num(bolsa.ler()[c.moeda]);
-      if (tem < valor && !confirm(`A bolsa só tem ${dinheiro(tem, c.moeda)}. Guardar mesmo assim? A ficha vai ficar com ${dinheiro(redondo(tem - valor), c.moeda)}.`)) return;
+      if (tem < valor && !(await perguntar({
+        titulo: 'A bolsa não tem tudo isso',
+        texto: `A bolsa da ficha só tem ${dinheiro(tem, c.moeda)}. Guardando ${dinheiro(valor, c.moeda)} assim mesmo, ela fica com ${dinheiro(redondo(tem - valor), c.moeda)}.`,
+        sim: 'Guardar mesmo assim',
+      }))) return;
     }
     const d = hoje?.() || null;
     const data = d ? { ano: d.ano, mes: d.mes, dia: d.dia } : { ano: null, mes: null, dia: null };
@@ -165,10 +171,14 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     if (m.tipo === 'guardar' && saldo - num(m.valor) < 0) {
       avisar(`Não dá para desfazer: "${c.nome}" ficaria negativa, porque esse dinheiro já saiu dela.`); return;
     }
-    const efeitoTexto = m.tipo === 'gastar' ? ` O pagamento sai do livro-caixa e ${v} voltam para a caixinha.`
-      : !m.na_bolsa ? '' : !bolsa ? ' A ficha não está no site, então a bolsa não muda.'
-      : m.tipo === 'guardar' ? ` ${v} voltam para a bolsa da ficha.` : ` ${v} saem da bolsa da ficha e voltam para a caixinha.`;
-    if (!confirm(`Desfazer "${VERBO[m.tipo]} ${v}" em "${c.nome}"?${efeitoTexto}`)) return;
+    const efeitoTexto = m.tipo === 'gastar' ? `O pagamento sai do livro-caixa e ${v} voltam para a caixinha.`
+      : !m.na_bolsa ? '' : !bolsa ? 'A ficha não está no site, então a bolsa não muda.'
+      : m.tipo === 'guardar' ? `${v} voltam para a bolsa da ficha.` : `${v} saem da bolsa da ficha e voltam para a caixinha.`;
+    if (!(await perguntar({
+      titulo: 'Desfazer este movimento?',
+      texto: [`${VERBO[m.tipo]} ${v}${m.descricao ? ` (${m.descricao})` : ''} em "${c.nome}".`, efeitoTexto],
+      sim: 'Desfazer', perigo: true,
+    }))) return;
     ocupado = true; avisar('Desfazendo…');
     try { await apiMov.remover(m.id); }
     catch (erro) { avisar('Não desfez: ' + erro.message); ocupado = false; return; }
@@ -242,7 +252,11 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     const mexeBolsa = m.tipo !== 'gastar' && m.na_bolsa && !!bolsa && diferenca !== 0;
     if (mexeBolsa && m.tipo === 'guardar') {
       const tem = num(bolsa.ler()[c.moeda]);
-      if (tem - diferenca < 0 && !confirm(`A bolsa só tem ${dinheiro(tem, c.moeda)}. Salvar mesmo assim? A ficha vai ficar com ${dinheiro(redondo(tem - diferenca), c.moeda)}.`)) return;
+      if (tem - diferenca < 0 && !(await perguntar({
+        titulo: 'A bolsa não tem tudo isso',
+        texto: `A bolsa da ficha só tem ${dinheiro(tem, c.moeda)}. Salvando assim mesmo, ela fica com ${dinheiro(redondo(tem - diferenca), c.moeda)}.`,
+        sim: 'Salvar mesmo assim',
+      }))) return;
     }
     ocupado = true; msg.textContent = 'Salvando…';
     try { await apiMov.mudar(m.id, { valor, descricao: descricao || null, ...data }); }
@@ -319,15 +333,15 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     return caixa;
   }
 
-  function apagar(c) {
+  async function apagar(c) {
     const saldo = saldoDe(c);
     const pagos = movsDe(c).some(m => m.tipo === 'gastar');
     const partes = [
       saldo > 0 && (bolsa ? `Os ${dinheiro(saldo, c.moeda)} guardados nela voltam para a bolsa da ficha.`
         : `Ela ainda tem ${dinheiro(saldo, c.moeda)}, e a ficha não está no site para recebê-los.`),
       pagos && 'Os pagamentos feitos com ela continuam no livro-caixa.',
-    ].filter(Boolean);
-    if (!confirm(`Apagar a caixinha "${c.nome}"? ${partes.join(' ')} Não dá para desfazer.`.replace('  ', ' '))) return;
+    ];
+    if (!(await perguntar({ titulo: `Apagar a caixinha "${c.nome}"?`, texto: partes, sim: 'Apagar', perigo: true, irreversivel: true }))) return;
     executar('Apagando…', () => api.remover(c.id), 'Caixinha apagada.', async () => {
       if (saldo > 0 && bolsa) { const r = await bolsa.mexer(c.moeda, saldo); if (r !== true) throw r; }
     });

@@ -1,18 +1,19 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=110';
-import { montarCalendario, MESES } from './calendario.js?v=110';
-import { montarCompras } from './compras.js?v=110';
-import { painelFichaJogo } from './fichajogo.js?v=110';
-import { painelFinancas } from './financas.js?v=110';
-import * as musica from './musica.js?v=110';
-import { ICONES } from './icones.js?v=110';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=110';
-import { painelMapa } from './mapa.js?v=110';
-import { criarMural } from './mural.js?v=110';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=110';
-import { criarSonhar } from './sonhar.js?v=110';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=111';
+import { montarCalendario, MESES } from './calendario.js?v=111';
+import { montarCompras } from './compras.js?v=111';
+import { painelFichaJogo } from './fichajogo.js?v=111';
+import { painelFinancas } from './financas.js?v=111';
+import * as musica from './musica.js?v=111';
+import { ICONES } from './icones.js?v=111';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=111';
+import { painelMapa } from './mapa.js?v=111';
+import { criarMural } from './mural.js?v=111';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=111';
+import { criarSonhar } from './sonhar.js?v=111';
+import { perguntar, avisarNaTela } from './pergunta.js?v=111';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -177,7 +178,7 @@ async function executarFoto(aviso, texto, acao) {
     mostrarRota(false);
   } catch (erro) {
     if (aviso) aviso.textContent = 'Não deu certo: ' + erro.message;
-    else alert('Não deu certo: ' + erro.message);
+    else avisarNaTela('Não deu certo', erro.message);
   }
 }
 
@@ -533,8 +534,10 @@ function painelVinculos(p) {
         executar('Salvando…', () => api.mudar(v.id, { categoria_id: qualCategoria(e.target.value) }), 'Salvo.'), `Categoria de ${v.nome}`)),
       h('td', { class: 'vinculo-beneficio' }, categoria(v.categoria_id)?.beneficio || '—'),
       h('td', null, api && h('button', { type: 'button', class: 'discreto', 'aria-label': `Tirar ${v.nome} da lista`,
-        onclick: () => {
-          if (confirm(`Tirar ${v.nome} da lista de vínculos?`)) executar('Removendo…', () => api.remover(v.id), `${v.nome} saiu da lista.`);
+        onclick: async () => {
+          if (await perguntar({ titulo: `Tirar ${v.nome} da lista de vínculos?`, sim: 'Tirar', perigo: true })) {
+            executar('Removendo…', () => api.remover(v.id), `${v.nome} saiu da lista.`);
+          }
         } }, 'Remover'))));
 
     const novoNome = h('input', { type: 'text', placeholder: 'Nome de alguém', list: idLista, 'aria-label': 'Nome da nova pessoa', maxlength: 120 });
@@ -624,8 +627,10 @@ function secaoFotos(p) {
           f.secao && h('span', { class: 'etiqueta' }, f.secao),
           partes.length > 0 && deQuem(f),
           botaoBaixar(f),
-          h('button', { type: 'button', class: 'discreto', onclick: () => {
-            if (confirm('Apagar esta foto? Não dá para desfazer.')) executarFoto(aviso, 'Apagando…', () => estado.fotos.apagar(f.caminho));
+          h('button', { type: 'button', class: 'discreto', onclick: async () => {
+            if (await perguntar({ titulo: 'Apagar esta foto?', texto: f.legenda || '', sim: 'Apagar', perigo: true, irreversivel: true })) {
+              executarFoto(aviso, 'Apagando…', () => estado.fotos.apagar(f.caminho));
+            }
           } }, 'Apagar'))))))
       : h('p', { class: 'contador' }, parte ? `Nenhuma foto de ${parte.nome} ainda.` : 'Nenhuma foto ainda.'),
   ];
@@ -1063,9 +1068,13 @@ function painelPlaylist(d) {
         m.artista && h('span', null, m.artista)),
       h('a', { class: 'pl-link', href: `https://youtu.be/${m.video_id}`, target: '_blank', rel: 'noopener', title: 'Abrir no YouTube' }, '↗'),
       h('button', { type: 'button', class: 'pl-tirar', 'aria-label': `Tirar ${m.titulo || 'esta música'} da playlist`, title: 'Tirar da playlist',
-        onclick: () => {
+        onclick: async () => {
           if (d.musicas.length <= 1) { status.textContent = 'A playlist precisa de pelo menos uma música.'; return; }
-          if (!confirm(`Tirar "${m.titulo || 'esta música'}" da playlist?`)) return;
+          if (!(await perguntar({
+            titulo: 'Tirar da playlist?',
+            texto: `"${m.titulo || 'Sem título'}"${m.artista ? `, de ${m.artista}` : ''}`,
+            sim: 'Tirar', perigo: true,
+          }))) return;
           executar('Tirando…', () => api.remover(m.id), 'Música tirada da playlist.');
         } }, '×'));
     li.dataset.id = m.id;
@@ -1350,8 +1359,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=110' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=110' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=111' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=111' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1672,8 +1681,12 @@ function painelObjetivos(d) {
     fila = fila.then(acao).catch(erro => { status.textContent = 'Não deu para guardar o lugar: ' + erro.message; });
   };
   const botaoArrumar = h('button', { type: 'button', class: 'discreto', hidden: true, title: 'Devolver tudo ao lugar automático',
-    onclick: () => {
-      if (!confirm('Devolver todos os papéis e fotos ao lugar automático?')) return;
+    onclick: async () => {
+      if (!(await perguntar({
+        titulo: 'Devolver tudo ao lugar automático?',
+        texto: 'Os papéis e as fotos do mural saem de onde foram pregados à mão e voltam para o lugar que o site escolhe.',
+        sim: 'Devolver',
+      }))) return;
       executar('Arrumando…', async () => {
         await fila;
         await Promise.all([
@@ -1823,9 +1836,13 @@ function painelObjetivos(d) {
         h('button', { type: 'button', class: 'discreto', 'aria-label': 'Descer', title: 'Descer', disabled: posicao >= irmaos.length - 1, onclick: () => mover(o, 1) }, '↓'),
         h('button', { type: 'button', class: 'discreto', title: 'Levar este objetivo (com o que está dentro dele) para outro galho',
           onclick: () => comecarMover(id) }, 'Mudar de galho'),
-        h('button', { type: 'button', class: 'discreto perigo', onclick: () => {
-          const aviso = quantos ? `Apagar "${o.titulo}" e os ${quantos} sub-objetivo(s) dentro dele? Não dá para desfazer.` : `Apagar "${o.titulo}"? Não dá para desfazer.`;
-          if (confirm(aviso)) executar('Apagando…', () => api.remover(o.id), 'Apagado.', null);
+        h('button', { type: 'button', class: 'discreto perigo', onclick: async () => {
+          const ok = await perguntar({
+            titulo: `Apagar "${o.titulo}"?`,
+            texto: !quantos ? '' : quantos === 1 ? 'O sub-objetivo dentro dele também some.' : `Os ${quantos} sub-objetivos dentro dele também somem.`,
+            sim: 'Apagar', perigo: true, irreversivel: true,
+          });
+          if (ok) executar('Apagando…', () => api.remover(o.id), 'Apagado.', null);
         } }, 'Apagar')),
       listaSub,
       campoNovo(id, 'Novo sub-objetivo'),

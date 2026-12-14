@@ -9,8 +9,9 @@
 // O quanto entrou e saiu de cada um é somado dos lançamentos do livro-caixa ligados a ele.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { parteCaixinhas } from './caixinhas.js?v=110';
-import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=110';
+import { parteCaixinhas } from './caixinhas.js?v=111';
+import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=111';
+import { perguntar } from './pergunta.js?v=111';
 
 const MOEDAS = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
 const SIGLA = Object.fromEntries(MOEDAS);
@@ -152,7 +153,11 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
     const muda = tipo === 'entrada' ? valor : -valor;
     if (naBolsa && tipo === 'saida') {
       const tem = num(bolsa.ler()[moeda]);
-      if (tem + muda < 0 && !confirm(`A bolsa só tem ${dinheiro(tem, moeda)}. Lançar mesmo assim? A ficha vai ficar com ${dinheiro(tem + muda, moeda)}.`)) return;
+      if (tem + muda < 0 && !(await perguntar({
+        titulo: 'A bolsa não tem tudo isso',
+        texto: `A bolsa da ficha só tem ${dinheiro(tem, moeda)}. Lançando assim mesmo, ela fica com ${dinheiro(tem + muda, moeda)}.`,
+        sim: 'Lançar mesmo assim',
+      }))) return;
     }
     ocupado = true; lancarEl.disabled = true; avisar('Lançando…');
     try {
@@ -182,9 +187,13 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
   async function apagar(l) {
     if (ocupado) return;
     const volta = l.na_bolsa ? (l.tipo === 'entrada' ? -num(l.valor) : num(l.valor)) : 0;
-    const efeito = !volta ? '' : !bolsa ? ' A ficha não está no site, então a bolsa não muda.'
-      : volta > 0 ? ` ${dinheiro(volta, l.moeda)} voltam para a bolsa da ficha.` : ` ${dinheiro(-volta, l.moeda)} saem da bolsa da ficha.`;
-    if (!confirm(`Apagar "${l.descricao}" do livro-caixa?${efeito} Não dá para desfazer.`)) return;
+    const efeito = !volta ? '' : !bolsa ? 'A ficha não está no site, então a bolsa não muda.'
+      : volta > 0 ? `${dinheiro(volta, l.moeda)} voltam para a bolsa da ficha.` : `${dinheiro(-volta, l.moeda)} saem da bolsa da ficha.`;
+    if (!(await perguntar({
+      titulo: 'Apagar do livro-caixa?',
+      texto: [`"${l.descricao}": ${l.tipo === 'entrada' ? 'entrada' : 'saída'} de ${dinheiro(l.valor, l.moeda)}.`, efeito],
+      sim: 'Apagar', perigo: true, irreversivel: true,
+    }))) return;
     ocupado = true; avisar('Apagando…');
     try { await api.remover(l.id); }
     catch (erro) { avisar('Não apagou: ' + erro.message); ocupado = false; return; }
@@ -292,10 +301,14 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
   }
 
   // Apagar o negócio (de dentro da página dele): os lançamentos ficam no livro-caixa, sem o negócio.
-  function apagarNegocio(n, quantos) {
-    const aviso = quantos === 1 ? ' O lançamento dele continua no livro-caixa, só sem o negócio.'
-      : quantos > 1 ? ` Os ${quantos} lançamentos dele continuam no livro-caixa, só sem o negócio.` : '';
-    if (!confirm(`Apagar o negócio "${n.nome}"? Os meses fechados dele também somem.${aviso} Não dá para desfazer.`)) return;
+  async function apagarNegocio(n, quantos) {
+    const aviso = quantos === 1 ? 'O lançamento dele continua no livro-caixa, só sem o negócio.'
+      : quantos > 1 ? `Os ${quantos} lançamentos dele continuam no livro-caixa, só sem o negócio.` : '';
+    if (!(await perguntar({
+      titulo: `Apagar o negócio "${n.nome}"?`,
+      texto: ['Os meses fechados dele também somem.', aviso],
+      sim: 'Apagar', perigo: true, irreversivel: true,
+    }))) return;
     executarNeg('Apagando…', () => apiNegocios.remover(n.id), 'Negócio apagado.').then(() => {
       if (!negocios.some(x => x.id === n.id)) { pagina.fechar(); location.hash = '#financas'; }
     });

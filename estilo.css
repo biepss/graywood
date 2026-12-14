@@ -1855,14 +1855,14 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   --letra-maquina: 'Special Elite', 'Courier New', monospace;
   --letra-mao: 'Caveat Variable', 'Segoe Print', cursive;
   padding: 16px; margin: 0 0 18px; border-radius: 8px;
-  background: #2b1e12 url("fundo/mural/madeira.webp?v=110") 0 0 / 360px;
+  background: #2b1e12 url("fundo/mural/madeira.webp?v=111") 0 0 / 360px;
   box-shadow: 0 22px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 220, 170, .18), inset 0 -2px 4px rgba(0, 0, 0, .6);
 }
 .mural button:disabled, .mural input:disabled { opacity: 1; cursor: progress; }
 .mural-quadro {
   /* clip, e não hidden: com hidden o navegador rola o quadro por dentro ao levar um papel para a tela. */
   position: relative; overflow: hidden; overflow: clip; min-height: 420px; border-radius: 3px; isolation: isolate;
-  background: #57402a url("fundo/mural/cortica.webp?v=110") 0 0 / 410px;
+  background: #57402a url("fundo/mural/cortica.webp?v=111") 0 0 / 410px;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 160, .12);
   user-select: none; -webkit-user-select: none;
 }
@@ -1937,7 +1937,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 
 .polaroide {
   width: 120px; padding: 8px 8px 3px; color: #2c2118; text-decoration: none;
-  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=110") center / cover;
+  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=111") center / cover;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
 .polaroide-foto { display: block; position: relative; height: 116px; overflow: hidden; background: #2a211b; }
@@ -1953,7 +1953,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .pino { position: absolute; width: 24px; height: 50px; margin: -50px 0 0 -21px; filter: drop-shadow(4px 5px 2px rgba(0, 0, 0, .45)); }
 .fio-vermelho {
   position: absolute; left: 0; top: 0; height: 10px; margin-top: -5px; transform-origin: 0 50%; transition: opacity .25s;
-  background: url("fundo/mural/fio.webp?v=110") 0 50% / auto 100% repeat-x;
+  background: url("fundo/mural/fio.webp?v=111") 0 50% / auto 100% repeat-x;
 }
 /* Mouse em cima: fica aceso o que o fio liga, o resto recua. */
 .foca .m-papel:not(.acesa), .foca .polaroide:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
@@ -2448,3 +2448,39 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   .np-hist-texto { order: 3; flex-basis: 100%; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .neg-cartao, .np-fita span { transition: none; } .neg-cartao:hover { transform: none; } }
+
+/* ---------- A caixa de pergunta do site (pergunta.js), no lugar das janelas do navegador ---------- */
+.pergunta {
+  width: min(460px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; overflow: auto;
+  color: var(--texto); border: 1px solid rgba(201, 164, 106, .45); border-radius: 14px;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(201, 164, 106, .13), transparent 62%), #1b1920;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 240, 210, .06);
+  animation: janela-abre .24s cubic-bezier(.2, .8, .2, 1) both;
+}
+.pergunta.perigo { border-color: rgba(192, 96, 90, .5); background: radial-gradient(120% 90% at 50% 0%, rgba(184, 67, 63, .14), transparent 62%), #1b1920; }
+.pergunta::backdrop { background: rgba(8, 6, 10, .66); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: pergunta-fundo .24s ease both; }
+@keyframes pergunta-fundo { from { opacity: 0; } }
+.pergunta-caixa { position: relative; display: grid; gap: 12px; padding: 26px 26px 20px; }
+/* Filete no alto, dourado (ou vermelho quando apaga algo). */
+.pergunta-caixa::before {
+  content: ''; position: absolute; left: 24px; right: 24px; top: 0; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--ouro), transparent);
+}
+.pergunta.perigo .pergunta-caixa::before { background: linear-gradient(90deg, transparent, #c0605a, transparent); }
+.pergunta-titulo { margin: 0; font-size: 1.2rem; line-height: 1.35; letter-spacing: .03em; color: #ecd7ae; overflow-wrap: anywhere; }
+.pergunta-corpo { display: grid; gap: 6px; }
+.pergunta-corpo:empty { display: none; }
+.pergunta-texto { margin: 0; color: #d3cdc4; overflow-wrap: anywhere; }
+.pergunta-aviso { margin: 0; font-style: italic; font-size: .95rem; color: #d58a86; }
+.pergunta-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+.pergunta-botoes button { min-width: 7.5em; font-size: 1rem; }
+.pergunta .pergunta-nao { padding: 10px 16px; border: 1px solid var(--borda); color: var(--texto); }
+.pergunta .pergunta-nao:hover { background: rgba(255, 255, 255, .05); }
+.pergunta .botao.perigo { border-color: #c0605a; color: #fff1ec; background: linear-gradient(180deg, #b8433f, #8e2f2c); }
+.pergunta .botao.perigo:hover { background: linear-gradient(180deg, #c64d48, #9b3431); }
+.pergunta button:focus-visible { outline: 2px solid var(--ouro); outline-offset: 3px; }
+@media (max-width: 480px) {
+  .pergunta-caixa { padding: 22px 18px 16px; }
+  .pergunta-botoes button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .pergunta, .pergunta::backdrop { animation: none; } }

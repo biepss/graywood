@@ -7,6 +7,8 @@
 // nome, desde o próprio dia: é comemorado como um aniversário, no lugar do aniversário comum do dia importante.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
+import { perguntar } from './pergunta.js?v=111';
+
 export const MESES = [
   ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],
   ['Sirravia', 'Verão'], ['Vigília', 'Verão'], ['Prussvia', 'Verão'],
@@ -292,8 +294,8 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
         }, '✎'),
         api && h('button', {
           type: 'button', class: 'discreto', 'aria-label': `Apagar o lembrete: ${l.texto}`, title: 'Apagar',
-          onclick: () => {
-            if (confirm(`Apagar o lembrete "${l.texto}"? Não dá para desfazer.`)) {
+          onclick: async () => {
+            if (await perguntar({ titulo: 'Apagar o lembrete?', texto: `"${l.texto}"`, sim: 'Apagar', perigo: true, irreversivel: true })) {
               executar('Apagando…', () => api.lembretes.remover(l.id), 'Lembrete apagado.');
             }
           },

@@ -6,6 +6,8 @@
 // Tabela negocios_meses: cada mês fechado (o d20, o bônus, a CD, o faturamento e o lucro), ligado ao lançamento
 // que ele fez no livro-caixa. Todo texto vindo do banco entra como texto puro.
 
+import { perguntar } from './pergunta.js?v=111';
+
 const r1 = x => Math.round((Number(x) || 0) * 10) / 10; // a regra arredonda tudo para T$ 0,1
 const num = v => Number(v) || 0;
 const lista = v => (Array.isArray(v) ? v : []);
@@ -585,13 +587,21 @@ export function criarPaginaNegocio(ctx) {
     const data = lerMesAno(msg);
     if (!data) return;
     const repetido = meses.some(m => m.ano === data.ano && m.mes === data.mes);
-    if (repetido && !confirm(`${nomeMes(data.mes)} de ${data.ano} já foi fechado. Fechar de novo?`)) return;
+    if (repetido && !(await perguntar({
+      titulo: `${nomeMes(data.mes)} de ${data.ano} já foi fechado`,
+      texto: 'Fechar de novo anota outro resultado para o mesmo mês, além do que já está lá.',
+      sim: 'Fechar de novo',
+    }))) return;
     const x = c.obra ? null : c.dados[d - 1];
     const valor = c.obra ? -c.aPagar : x.lucro;
     const naBolsa = !!bolsa && ui.naBolsa;
     if (naBolsa && valor < 0) {
       const tem = Number(bolsa.ler().t) || 0;
-      if (tem + valor < 0 && !confirm(`A bolsa só tem ${T(tem)}. Registrar mesmo assim? A ficha vai ficar com ${assinado(r1(tem + valor))}.`)) return;
+      if (tem + valor < 0 && !(await perguntar({
+        titulo: 'A bolsa não tem tudo isso',
+        texto: `A bolsa da ficha só tem ${T(tem)}. Registrando assim mesmo, ela fica com ${assinado(r1(tem + valor))}.`,
+        sim: 'Registrar mesmo assim',
+      }))) return;
     }
     ocupado = true; msg.textContent = 'Registrando…';
     let financa = null;
@@ -638,7 +648,10 @@ export function criarPaginaNegocio(ctx) {
       l && `O lançamento "${l.descricao}" sai do livro-caixa.`,
       volta && bolsa && (volta > 0 ? `${T(volta)} voltam para a bolsa da ficha.` : `${T(-volta)} saem da bolsa da ficha.`),
     ].filter(Boolean);
-    if (!confirm(`Desfazer o fechamento de ${m.mes ? `${nomeMes(m.mes)} de ${m.ano}` : 'este mês'}? ${partes.join(' ')}`.trim())) return;
+    if (!(await perguntar({
+      titulo: `Desfazer o fechamento de ${m.mes ? `${nomeMes(m.mes)} de ${m.ano}` : 'este mês'}?`,
+      texto: partes, sim: 'Desfazer', perigo: true,
+    }))) return;
     ocupado = true; avisar('Desfazendo…');
     try { await apiMeses.remover(m.id); }
     catch (erro) { avisar('Não desfez: ' + erro.message); ocupado = false; return; }

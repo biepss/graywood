@@ -4,6 +4,8 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
+import { perguntar } from './pergunta.js?v=111';
+
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
   ['int', 'INT', 'Inteligência'], ['wis', 'SAB', 'Sabedoria'], ['cha', 'CAR', 'Carisma'],
@@ -317,9 +319,12 @@ export function painelFichaJogo(linha, ctx) {
   const botao = (rotulo, acao, classe = 'discreto', dica) =>
     !so && h('button', { type: 'button', class: classe, title: dica, 'aria-label': dica, onclick: acao }, rotulo);
   const rotulado = (rotulo, ...el) => h('label', { class: 'fj-rotulo' }, h('span', null, rotulo), el);
-  const remover = (lista, item, nome) => () => {
-    if (!confirm(`Apagar ${nome}?`)) return;
-    lista.splice(lista.indexOf(item), 1);
+  // (depois da pergunta, o item pode já ter saído da lista: aí não apaga nada)
+  const remover = (lista, item, nome) => async () => {
+    if (!(await perguntar({ titulo: `Apagar ${String(nome).trim()}?`, sim: 'Apagar', perigo: true }))) return;
+    const i = lista.indexOf(item);
+    if (i < 0) return;
+    lista.splice(i, 1);
     mudou(true);
   };
   const mover = (lista, item, passo) => () => {
@@ -540,7 +545,12 @@ export function painelFichaJogo(linha, ctx) {
       h('div', { class: 'fj-linha' },
         botao('+ fórmula de CA', () => { const m = { id: novoId(), nome: 'Nova fórmula de CA', base: 10, atributos: ['dex'], limites: {}, bonusFixo: 0 }; f.ca.modos.push(m); f.ca.modo = m.id; mudou(true); }),
         modo && !modo.manual && f.ca.modos.filter(m => !m.manual).length > 1 &&
-          botao('Apagar esta fórmula', () => { if (!confirm('Apagar esta fórmula de CA?')) return; f.ca.modos.splice(f.ca.modos.indexOf(modo), 1); f.ca.modo = f.ca.modos[0].id; mudou(true); }, 'discreto perigo')));
+          botao('Apagar esta fórmula', async () => {
+            if (!(await perguntar({ titulo: 'Apagar esta fórmula de CA?', texto: modo.nome ? `"${modo.nome}"` : '', sim: 'Apagar', perigo: true }))) return;
+            const i = f.ca.modos.indexOf(modo);
+            if (i < 0) return;
+            f.ca.modos.splice(i, 1); f.ca.modo = f.ca.modos[0].id; mudou(true);
+          }, 'discreto perigo')));
 
     const recursos = h('div', { class: 'bloco' }, h('h3', null, 'Recursos'),
       h('div', { class: 'fj-recursos' }, f.recursos.map(r => h('div', { class: 'fj-recurso' },
@@ -635,9 +645,15 @@ export function painelFichaJogo(linha, ctx) {
           botao(emEdicao ? 'Pronto' : 'Mudar grupo', () => { emEdicao ? editando.delete(id) : editando.add(id); desenhar(); }),
           emEdicao && botao('↑', mover(f.grupos, g, -1), 'discreto', 'Subir grupo'),
           emEdicao && botao('↓', mover(f.grupos, g, 1), 'discreto', 'Descer grupo'),
-          emEdicao && botao('Apagar grupo', () => {
-            if (g.itens.length && !confirm(`O grupo ${g.nome} tem ${g.itens.length} habilidades. Apagar tudo?`)) return;
-            f.grupos.splice(f.grupos.indexOf(g), 1); mudou(true);
+          emEdicao && botao('Apagar grupo', async () => {
+            if (g.itens.length && !(await perguntar({
+              titulo: `Apagar o grupo ${g.nome}?`,
+              texto: g.itens.length === 1 ? 'A habilidade dentro dele também some.' : `As ${g.itens.length} habilidades dentro dele também somem.`,
+              sim: 'Apagar tudo', perigo: true,
+            }))) return;
+            const i = f.grupos.indexOf(g);
+            if (i < 0) return;
+            f.grupos.splice(i, 1); mudou(true);
           }, 'discreto perigo')),
         h('div', { class: 'mec-habilidades' }, g.itens.map(it => cartaoHabilidade(g, it)), g === grupoRaca && daRaca.map(cartaoPoder)),
         botao(`+ habilidade em ${g.nome}`, () => {

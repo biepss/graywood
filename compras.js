@@ -3,6 +3,8 @@
 // Clicar no item marca ou desmarca; ✎ edita (Enter salva, Esc cancela); × apaga.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
+import { perguntar } from './pergunta.js?v=111';
+
 function h(tag, atributos, ...filhos) {
   const el = document.createElement(tag);
   for (const [nome, valor] of Object.entries(atributos || {})) {
@@ -76,7 +78,11 @@ export function montarCompras({ lista, api }) {
       }, '✎'),
       api && h('button', {
         type: 'button', class: 'discreto', 'aria-label': `Apagar o item: ${c.texto}`, title: 'Apagar',
-        onclick: () => { if (confirm(`Apagar "${c.texto}" da lista? Não dá para desfazer.`)) executar('Apagando…', () => api.remover(c.id), 'Item apagado.', 'compra-novo'); },
+        onclick: async () => {
+          if (await perguntar({ titulo: 'Apagar da lista de compras?', texto: `"${c.texto}"`, sim: 'Apagar', perigo: true, irreversivel: true })) {
+            executar('Apagando…', () => api.remover(c.id), 'Item apagado.', 'compra-novo');
+          }
+        },
       }, '×'));
   }
 
@@ -99,8 +105,11 @@ export function montarCompras({ lista, api }) {
       api && h('div', { class: 'cal-novo' }, entrada, h('button', { type: 'button', class: 'botao', 'data-foco': 'compra-adicionar', onclick: adicionar }, 'Adicionar')),
       api && comprados > 0 && h('button', {
         type: 'button', class: 'discreto compras-limpar', 'data-foco': 'compra-limpar',
-        onclick: () => {
-          if (!confirm(`Tirar da lista ${comprados > 1 ? `os ${comprados} itens comprados` : 'o item comprado'}? Não dá para desfazer.`)) return;
+        onclick: async () => {
+          if (!(await perguntar({
+            titulo: `Tirar da lista ${comprados > 1 ? `os ${comprados} itens comprados` : 'o item comprado'}?`,
+            sim: 'Tirar', perigo: true, irreversivel: true,
+          }))) return;
           executar('Tirando…', () => Promise.all(itens.filter(c => c.comprado).map(c => api.remover(c.id))), 'Os comprados saíram da lista.', 'compra-novo');
         },
       }, comprados > 1 ? `Tirar os ${comprados} comprados` : 'Tirar o comprado'),
