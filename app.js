@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=105';
-import { pedirTema } from './musica.js?v=105';
+import { desenharTudo } from './render.js?v=106';
+import { pedirTema } from './musica.js?v=106';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -24,6 +24,10 @@ const TABELAS = {
 // o texto só é buscado quando a aba Arquivo abre (textosFragmentos).
 const COLUNAS = { fragmentos: 'id,assunto,mencionados,observacoes,processado,criado_em,categoria' };
 
+// Eventos marcados como ocultos ficam no banco só para consulta: não vêm para o site
+// (nem na Linha do tempo, nem no calendário, nem nas fichas).
+const visiveis = (tabela, pedido) => (tabela === 'eventos' ? pedido.eq('oculto', false) : pedido);
+
 async function textosFragmentos() {
   const { data, error } = await banco.from('fragmentos').select('id,conteudo').order('id');
   if (error) throw error;
@@ -42,7 +46,7 @@ async function conferir(pedido) {
 
 const editavel = tabela => ({
   async carregar() {
-    const { data, error } = await banco.from(tabela).select('*').order(TABELAS[tabela]);
+    const { data, error } = await visiveis(tabela, banco.from(tabela).select('*')).order(TABELAS[tabela]);
     if (error) throw error;
     return data;
   },
@@ -188,7 +192,7 @@ const sonhar = {
 
 async function buscarTudo() {
   const pares = await Promise.all(Object.entries(TABELAS).map(async ([tabela, coluna]) => {
-    const { data, error } = await banco.from(tabela).select(COLUNAS[tabela] || '*').order(coluna);
+    const { data, error } = await visiveis(tabela, banco.from(tabela).select(COLUNAS[tabela] || '*')).order(coluna);
     if (error) throw new Error(`${tabela}: ${error.message}`);
     return [tabela, data];
   }));
@@ -198,7 +202,6 @@ async function buscarTudo() {
 async function mostrar(sessao) {
   $('login').hidden = !!sessao;
   $('sair').hidden = !sessao;
-  $('perguntar').hidden = !sessao;
   $('app').hidden = true;
   $('app').replaceChildren();
   document.body.classList.toggle('na-entrada', !sessao);
