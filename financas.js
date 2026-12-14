@@ -1,4 +1,4 @@
-// Aba Finanças, com duas subabas: o Livro-caixa e os Negócios.
+// Aba Finanças, com três subabas: o Livro-caixa, os Negócios e as Caixinhas (caixinhas.js).
 // Livro-caixa (tabela financas), com cara do caderno de capas pretas da loja do pai: cada lançamento é uma entrada
 // ou uma saída, com o dia do calendário, o que foi, de quem veio ou para quem foi e, se for o caso, de qual negócio.
 // Com "mexe na bolsa" marcado, o lançamento também soma ou tira as moedas da ficha (ficha_jogo.dados.dinheiro);
@@ -8,6 +8,8 @@
 // O quanto entrou e saiu de cada um é somado dos lançamentos do livro-caixa ligados a ele.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
+import { parteCaixinhas } from './caixinhas.js?v=109';
+
 const MOEDAS = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
 const SIGLA = Object.fromEntries(MOEDAS);
 const NOME_MOEDA = { t: 'tibares', po: 'peças de ouro', pp: 'peças de prata', pc: 'peças de cobre', pl: 'peças de platina' };
@@ -15,7 +17,7 @@ const NOME_MOEDA = { t: 'tibares', po: 'peças de ouro', pp: 'peças de prata', 
 const SITUACOES = [['funcionando', 'Funcionando'], ['planejado', 'Planejado'], ['parado', 'Parado'], ['fechado', 'Fechado']];
 const NOME_SITUACAO = Object.fromEntries(SITUACOES);
 const ordemSituacao = s => SITUACOES.findIndex(([k]) => k === s);
-const PARTES = [['livro', 'Livro-caixa'], ['negocios', 'Negócios']];
+const PARTES = [['livro', 'Livro-caixa'], ['negocios', 'Negócios'], ['caixinhas', 'Caixinhas']];
 
 const num = v => Number(v) || 0;
 // "2,5" e "1.234,50" (jeito brasileiro), "500.000" (milhar) e "2.5" valem.
@@ -43,16 +45,17 @@ const resultadoPorMoeda = lista => {
 // Do mais novo para o mais velho; sem data vai para o fim.
 const maisRecente = (a, b) => (a.ano == null) - (b.ano == null) || num(b.ano) - num(a.ano) || num(b.mes) - num(a.mes) || num(b.dia) - num(a.dia) || b.id - a.id;
 
-// ctx: { h, painel, lista, negocios, api, apiNegocios, bolsa, pessoas, lugares, hoje, MESES }
-// api: { carregar, adicionar, remover } (a tabela financas); apiNegocios: { carregar, adicionar, mudar, remover }.
-// Sem api, só mostra. bolsa: { ler, mexer, aoMudar } vindo da ficha (ou null, se a ficha não estiver no site).
-// hoje(): o dia atual do calendário ({ ano, mes, dia }) ou null.
-export function painelFinancas({ h, painel, lista, negocios: listaNegocios, api, apiNegocios, bolsa, pessoas = [], lugares = [], hoje, MESES }) {
+// ctx: { h, painel, lista, negocios, caixinhas, movimentos, api, apiNegocios, apiCaixinhas, apiMov, bolsa, pessoas, lugares, hoje, MESES }
+// api: { carregar, adicionar, criar, remover } (a tabela financas); apiNegocios, apiCaixinhas e apiMov:
+// { carregar, adicionar, mudar, remover }. Sem api, só mostra. bolsa: { ler, mexer, aoMudar } vindo da ficha
+// (ou null, se a ficha não estiver no site). hoje(): o dia atual do calendário ({ ano, mes, dia }) ou null.
+export function painelFinancas({ h, painel, lista, negocios: listaNegocios, caixinhas = [], movimentos = [], api, apiNegocios, apiCaixinhas, apiMov, bolsa, pessoas = [], lugares = [], hoje, MESES }) {
   let itens = lista || [];
   let negocios = listaNegocios || [];
   let tipo = 'saida';
   let ocupado = false;
-  let parte = sessionStorage.getItem('fin-parte') === 'negocios' ? 'negocios' : 'livro';
+  const parteSalva = sessionStorage.getItem('fin-parte');
+  let parte = PARTES.some(([id]) => id === parteSalva) ? parteSalva : 'livro';
 
   const nomeMes = m => MESES[m - 1]?.[0] || `Mês ${m}`;
   const nomeNegocio = id => negocios.find(n => Number(n.id) === Number(id))?.nome;
@@ -361,6 +364,12 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, api,
       h('p', { class: 'neg-intro' }, 'Cada negócio soma o que entrou e saiu dele no livro-caixa: é só escolher o negócio ao lançar.'),
       apiNegocios && h('button', { type: 'button', class: 'botao', onclick: () => { editandoNegocio = 'novo'; statusNeg.textContent = ''; desenharNegocios(); } }, '+ Novo negócio')),
     statusNeg, listaLugares, listaNeg);
+  // Pagar com uma caixinha lança uma saída no livro-caixa: o livro e os negócios se redesenham.
+  const parteCx = parteCaixinhas({
+    h, lista: caixinhas, movimentos, api: api && apiCaixinhas, apiMov: api && apiMov, apiFinancas: api, bolsa, hoje, MESES,
+    util: { MOEDAS, dinheiro, lerValor, numero, num },
+    aoMudarLivro: async () => { itens = await api.carregar(); desenharLivro(); desenharNegocios(); },
+  });
   const botoesParte = PARTES.map(([id, rotulo]) => h('button', {
     type: 'button', class: 'chip', 'data-parte': id,
     onclick: () => { parte = id; sessionStorage.setItem('fin-parte', id); mostrarParte(); },
@@ -369,11 +378,13 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, api,
     for (const b of botoesParte) b.setAttribute('aria-pressed', String(b.dataset.parte === parte));
     parteLivro.hidden = parte !== 'livro';
     parteNegocios.hidden = parte !== 'negocios';
+    parteCx.elemento.hidden = parte !== 'caixinhas';
+    if (parte === 'caixinhas') parteCx.aoMostrar();
   }
   mostrarParte();
 
   return painel('financas', 'Finanças',
-    'O dinheiro do Vesper: o livro-caixa, anotado como ele aprendeu na loja do pai, e os negócios dele.',
+    'O dinheiro do Vesper: o livro-caixa, anotado como ele aprendeu na loja do pai, os negócios dele e as caixinhas.',
     h('nav', { class: 'fin-partes', 'aria-label': 'Partes de Finanças' }, botoesParte),
-    parteLivro, parteNegocios);
+    parteLivro, parteNegocios, parteCx.elemento);
 }
