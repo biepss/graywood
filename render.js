@@ -1,19 +1,20 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=114';
-import { montarCalendario, MESES } from './calendario.js?v=114';
-import { montarCompras } from './compras.js?v=114';
-import { painelFichaJogo } from './fichajogo.js?v=114';
-import { painelFinancas } from './financas.js?v=114';
-import * as musica from './musica.js?v=114';
-import { ICONES } from './icones.js?v=114';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=114';
-import { painelMapa } from './mapa.js?v=114';
-import { criarMural } from './mural.js?v=114';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=114';
-import { criarSonhar } from './sonhar.js?v=114';
-import { perguntar, avisarNaTela } from './pergunta.js?v=114';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=115';
+import { montarCalendario, MESES } from './calendario.js?v=115';
+import { montarCompras } from './compras.js?v=115';
+import { painelFichaJogo } from './fichajogo.js?v=115';
+import { painelFinancas } from './financas.js?v=115';
+import * as musica from './musica.js?v=115';
+import { ICONES } from './icones.js?v=115';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=115';
+import { painelMapa } from './mapa.js?v=115';
+import { criarMural } from './mural.js?v=115';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=115';
+import { criarSonhar } from './sonhar.js?v=115';
+import { perguntar, avisarNaTela } from './pergunta.js?v=115';
+import { painelJornais } from './jornais.js?v=115';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1359,8 +1360,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=114' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=114' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=115' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=115' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2356,7 +2357,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [], despesas: [], despesas_pagamentos: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
-    mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_fios: [], investigacao_fotos: [], ...dados,
+    mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_fios: [], investigacao_fotos: [], jornais: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
@@ -2382,7 +2383,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
-    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['financas', 'Finanças'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['investigacao', 'Investigação'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
+    ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['financas', 'Finanças'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['investigacao', 'Investigação'], ['jornais', 'Jornais'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
   ];
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
@@ -2458,7 +2459,10 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   });
   // Créditos (ícones de game-icons.net, CC BY 3.0; lua da NASA) ficam em icones.js e fundo.js, não na tela: pedido do usuário.
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, fichaJogo, financas, painelNucleo(d), painelObjetivos(d), painelInvestigacao(d), painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
+    nav, botaoSom, ficha, fichaJogo, financas, painelNucleo(d), painelObjetivos(d), painelInvestigacao(d),
+    // Aba Jornais (jornais.js): as fotos das páginas e a transcrição ao lado (tabela jornais).
+    painelJornais({ h, painel, lista: d.jornais, api: opcoes.jornais || null, MESES, hoje: () => d.calendario_estado[0] || null }),
+    painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
 
   if (!ouvindo) {
@@ -2659,6 +2663,9 @@ function mostrarRota(rolar) {
     else a.removeAttribute('aria-current');
   }
   moverPilula(rolar);
+  // Jornais: #jornais/<id> abre o jornal; sair da aba salva o que ainda estava por salvar.
+  const pj = document.getElementById('painel-jornais');
+  if (painelAtivo === 'jornais') pj?.abrir?.(alvo); else pj?.sair?.();
   if (painelAtivo === 'arquivo') document.getElementById('painel-arquivo')?.carregarTextos?.();
   // O mapa só é aberto (baixado e decifrado) na primeira vez que a aba abre. #mapa/27 já mostra a zona 27.
   if (painelAtivo === 'mapa') {

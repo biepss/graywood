@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=114';
-import { pedirTema } from './musica.js?v=114';
+import { desenharTudo } from './render.js?v=115';
+import { pedirTema } from './musica.js?v=115';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -19,7 +19,7 @@ const TABELAS = {
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
   mural_fios: 'id', mural_fotos: 'id', sonhar: 'ordem',
-  investigacao: 'ordem', investigacao_fios: 'id', investigacao_fotos: 'id',
+  investigacao: 'ordem', investigacao_fios: 'id', investigacao_fotos: 'id', jornais: 'id',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -113,14 +113,15 @@ function lerNome(nome) {
 const limparNome = nome => String(nome).replace(/\.[^.]+$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
-async function reduzir(arquivo) {
+// lado e qualidade: as páginas de jornal vão maiores e mais nítidas, para as letras pequenas continuarem legíveis.
+async function reduzir(arquivo, lado = LADO_MAXIMO, qualidade = 0.86) {
   const imagem = await createImageBitmap(arquivo);
-  const escala = Math.min(1, LADO_MAXIMO / Math.max(imagem.width, imagem.height));
+  const escala = Math.min(1, lado / Math.max(imagem.width, imagem.height));
   const tela = document.createElement('canvas');
   tela.width = Math.round(imagem.width * escala);
   tela.height = Math.round(imagem.height * escala);
   tela.getContext('2d').drawImage(imagem, 0, 0, tela.width, tela.height);
-  const blob = await new Promise(ok => tela.toBlob(ok, 'image/webp', 0.86));
+  const blob = await new Promise(ok => tela.toBlob(ok, 'image/webp', qualidade));
   if (!blob) throw new Error('não consegui converter a imagem');
   return blob;
 }
@@ -207,6 +208,20 @@ const sonhar = {
   },
 };
 
+// Aba Jornais: as fotos das páginas ficam na pasta "jornais" do mesmo balde; a tabela guarda os caminhos e a transcrição.
+const jornais = {
+  ...editavel('jornais'),
+  async enviarPagina(arquivo) {
+    const blob = await reduzir(arquivo, 3000, 0.9);
+    const caminho = `jornais/${Date.now()}-${limparNome(arquivo.name) || 'pagina'}.${extensao(blob.type)}`;
+    const { error } = await banco.storage.from(BALDE).upload(caminho, blob, { contentType: blob.type, upsert: false });
+    if (error) throw error;
+    return caminho;
+  },
+  apagarPagina: caminho => fotos.apagar(caminho),
+  enderecos: caminhos => sonhar.enderecos(caminhos),
+};
+
 async function buscarTudo() {
   const pares = await Promise.all(Object.entries(TABELAS).map(async ([tabela, coluna]) => {
     const { data, error } = await visiveis(tabela, banco.from(tabela).select(COLUNAS[tabela] || '*')).order(coluna);
@@ -242,7 +257,7 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar, investigacao });
+    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar, investigacao, jornais });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);
