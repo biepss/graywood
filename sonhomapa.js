@@ -9,7 +9,8 @@
 //   as demarcações e os nomes (SVG que responde ao mouse) e a neblina que cerca a borda do mapa.
 // Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 
-import { ligarMarENevoa } from './sonhomar.js?v=120';
+import { ligarMarENevoa } from './sonhomar.js?v=121';
+import { pintarIlha, CAMINHOS_ILHA } from './sonhoilha.js?v=121';
 
 const W = 1600, H = 900;
 const K = W / 1152;          // o esboço tem 1152 × 648
@@ -168,11 +169,55 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   }
 
   // ---------- A câmera ----------
-  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), painel);
+  // ---------- O Jardim das Hespérides de perto (sonhoilha.js) ----------
+  // Ao abrir o Jardim, a câmera mergulha na ilha e a ilha pintada aparece por cima do mapa, com o seu próprio mar.
+  const telaMarIlha = h('canvas', { class: 'sm-agua', 'aria-hidden': 'true' });
+  const telaIlha = h('canvas', { class: 'sm-ilha-desenho', 'aria-hidden': 'true' });
+  const quadroIlha = h('div', { class: 'sm-ilha-quadro' }, telaIlha);
+  const ilha = h('div', { class: 'sm-ilha', 'aria-label': 'O Jardim das Hespérides de perto' }, telaMarIlha, quadroIlha);
+  let ilhaPintada = false, ilhaLigada = false, ilhaVisivel = false, ilhaCheia = false, esperaIlha = 0;
+  function pintarAIlha() {
+    if (ilhaPintada) return;
+    ilhaPintada = true;
+    const largura = Math.min(3000, Math.max(screen.width, screen.height) * Math.min(devicePixelRatio || 1, 2) * 1.15);
+    const k = largura / W;
+    telaIlha.width = Math.round(W * k); telaIlha.height = Math.round(H * k);
+    pintarIlha(telaIlha.getContext('2d'), k);
+  }
+  function mostrarIlha(sim) {
+    clearTimeout(esperaIlha);
+    if (sim) {
+      pintarAIlha();
+      if (!ilhaLigada) {
+        ilhaLigada = true;
+        ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, caminhos: CAMINHOS_ILHA, W, H, ativo: () => ilhaVisivel });
+      }
+      ilhaVisivel = true;
+      esperaIlha = setTimeout(() => {
+        raiz.classList.add('na-ilha');
+        esperaIlha = setTimeout(() => { ilhaCheia = true; }, 1500);
+      }, 650);
+    } else {
+      ilhaCheia = false;
+      raiz.classList.remove('na-ilha');
+      esperaIlha = setTimeout(() => { ilhaVisivel = false; }, 1500);
+    }
+  }
+  ilha.addEventListener('click', e => {
+    // clicar no mar em volta da ilha afasta; clicar na ilha não faz nada
+    const q = quadroIlha.getBoundingClientRect(), x = ((e.clientX - q.left) / q.width) * W, y = ((e.clientY - q.top) / q.height) * H;
+    // (a pintura deixa o canvas sem escala, então os caminhos ficam nas próprias unidades do mapa)
+    const ctx = telaIlha.getContext('2d');
+    if (!CAMINHOS_ILHA.some(d => ctx.isPointInPath(new Path2D(d), x, y))) afastar();
+  });
+
+  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), painel);
+  // a ilha é pintada com folga, quando o navegador está à toa, para o clique não engasgar
+  (window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => { if (raiz.isConnected) pintarAIlha(); });
   const { costa, jardim } = caminhosDaCosta();
   requestAnimationFrame(function ligar() {
     if (!raiz.isConnected) { requestAnimationFrame(ligar); return; }
-    if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, caminhos: [`${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`, jardim], W, H })) raiz.classList.add('sem-webgl');
+    if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, caminhos: [`${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`, jardim], W, H, ativo: () => !ilhaCheia })) raiz.classList.add('sem-webgl');
   });
   let aberta = null;
   const deLado = () => matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches ? 'baixo' : 'lado';
@@ -205,6 +250,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     for (const g of camadas.querySelectorAll('.sm-regiao')) g.classList.toggle('escolhida', g.dataset.chave === chave);
     painel.setAttribute('aria-hidden', 'false');
     mirar(r);
+    mostrarIlha(chave === 'jardim');
   }
   function afastar() {
     if (!aberta) return;
@@ -213,6 +259,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     for (const g of camadas.querySelectorAll('.sm-regiao')) g.classList.remove('escolhida');
     painel.setAttribute('aria-hidden', 'true');
     mirar(null);
+    mostrarIlha(false);
   }
   camadas.addEventListener('click', e => {
     const g = e.target.closest?.('.sm-regiao');

@@ -154,14 +154,15 @@ function mapaDaCosta(caminhos, W, H) {
 
 // Liga o mar e a névoa. telaMar fica atrás do mapa, telaNevoa na frente; mapa é o elemento que se move
 // (a câmera), raiz é o mapa inteiro (quando sai da página, tudo para). Devolve false se não houver WebGL.
-export function ligarMarENevoa({ telaMar, telaNevoa, mapa, raiz, caminhos, W, H }) {
+// telaNevoa é opcional; ativo() diz se vale desenhar agora (um mar escondido atrás de outro não precisa).
+export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos, W, H, ativo = () => true }) {
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const opcoes = { antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false };
   const glMar = telaMar.getContext('webgl', { ...opcoes, alpha: false });
-  const glNevoa = telaNevoa.getContext('webgl', { ...opcoes, alpha: true, premultipliedAlpha: true });
-  if (!glMar || !glNevoa) return false;
+  const glNevoa = telaNevoa ? telaNevoa.getContext('webgl', { ...opcoes, alpha: true, premultipliedAlpha: true }) : null;
+  if (!glMar || (telaNevoa && !glNevoa)) return false;
   let mar, nevoa;
-  try { mar = programa(glMar, MAR); nevoa = programa(glNevoa, NEVOA); } catch (erro) { console.warn('Mar do Sonhar:', erro); return false; }
+  try { mar = programa(glMar, MAR); nevoa = glNevoa ? programa(glNevoa, NEVOA) : null; } catch (erro) { console.warn('Mar do Sonhar:', erro); return false; }
 
   const costa = mapaDaCosta(caminhos, W, H);
   const tex = glMar.createTexture();
@@ -181,14 +182,16 @@ export function ligarMarENevoa({ telaMar, telaNevoa, mapa, raiz, caminhos, W, H 
   };
   const inicio = performance.now();
   function quadro(agora) {
-    if (!raiz.isConnected) { glMar.getExtension('WEBGL_lose_context')?.loseContext(); glNevoa.getExtension('WEBGL_lose_context')?.loseContext(); return; }
+    if (!raiz.isConnected) { glMar.getExtension('WEBGL_lose_context')?.loseContext(); glNevoa?.getExtension('WEBGL_lose_context')?.loseContext(); return; }
     requestAnimationFrame(quadro);
+    if (!ativo()) return;
     const t = parado ? 40 : (agora - inicio) / 1000;
     const { r, k } = medir(telaMar, glMar, 1, 1.6e6), m = mapa.getBoundingClientRect();
     glMar.uniform2f(mar('uTela'), telaMar.width, telaMar.height);
     glMar.uniform4f(mar('uMapa'), (m.left - r.left) * k, (m.top - r.top) * k, m.width * k, m.height * k);
     glMar.uniform1f(mar('uT'), t);
     glMar.drawArrays(glMar.TRIANGLES, 0, 3);
+    if (!glNevoa) return;
     medir(telaNevoa, glNevoa, 0.5, 5e5);
     glNevoa.uniform2f(nevoa('uTela'), telaNevoa.width, telaNevoa.height);
     glNevoa.uniform1f(nevoa('uT'), t);
