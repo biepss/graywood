@@ -134,7 +134,8 @@ function borrar(v, w, h, raio) {
 }
 
 // A terra em três borrões (perto, médio, longe), guardados nas cores de uma imagem pequena.
-function mapaDaCosta(caminhos, W, H) {
+// A terra vem de caminhos (SVG) e de imagens recortadas ({ img, x, y, w, h }, a parte opaca é terra).
+function mapaDaCosta(caminhos, W, H, imagens = []) {
   const w = 400, h = Math.round((400 * H) / W);
   const tela = document.createElement('canvas');
   tela.width = w; tela.height = h;
@@ -142,8 +143,9 @@ function mapaDaCosta(caminhos, W, H) {
   ctx.scale(w / W, h / H);
   ctx.fillStyle = '#fff';
   for (const d of caminhos) ctx.fill(new Path2D(d));
+  for (const { img, x, y, w: iw, h: ih } of imagens) ctx.drawImage(img, x, y, iw, ih);
   const cru = ctx.getImageData(0, 0, w, h).data, base = new Float32Array(w * h);
-  for (let i = 0; i < base.length; i++) base[i] = cru[i * 4] / 255;
+  for (let i = 0; i < base.length; i++) base[i] = cru[i * 4 + 3] / 255;
   const [perto, medio, longe] = [1, 3, 14].map(r => borrar(Float32Array.from(base), w, h, r));
   const pixels = new Uint8Array(w * h * 4);
   for (let i = 0; i < base.length; i++) {
@@ -155,7 +157,7 @@ function mapaDaCosta(caminhos, W, H) {
 // Liga o mar e a névoa. telaMar fica atrás do mapa, telaNevoa na frente; mapa é o elemento que se move
 // (a câmera), raiz é o mapa inteiro (quando sai da página, tudo para). Devolve false se não houver WebGL.
 // telaNevoa é opcional; ativo() diz se vale desenhar agora (um mar escondido atrás de outro não precisa).
-export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos, W, H, ativo = () => true }) {
+export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos, imagens = [], W, H, ativo = () => true }) {
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const opcoes = { antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false };
   const glMar = telaMar.getContext('webgl', { ...opcoes, alpha: false });
@@ -164,7 +166,7 @@ export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos
   let mar, nevoa;
   try { mar = programa(glMar, MAR); nevoa = glNevoa ? programa(glNevoa, NEVOA) : null; } catch (erro) { console.warn('Mar do Sonhar:', erro); return false; }
 
-  const costa = mapaDaCosta(caminhos, W, H);
+  const costa = mapaDaCosta(caminhos, W, H, imagens);
   const tex = glMar.createTexture();
   glMar.bindTexture(glMar.TEXTURE_2D, tex);
   glMar.texImage2D(glMar.TEXTURE_2D, 0, glMar.RGBA, costa.w, costa.h, 0, glMar.RGBA, glMar.UNSIGNED_BYTE, costa.pixels);

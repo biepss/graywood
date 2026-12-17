@@ -9,8 +9,8 @@
 //   as demarcações e os nomes (SVG que responde ao mouse) e a neblina que cerca a borda do mapa.
 // Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 
-import { ligarMarENevoa } from './sonhomar.js?v=121';
-import { pintarIlha, CAMINHOS_ILHA } from './sonhoilha.js?v=121';
+import { ligarMarENevoa } from './sonhomar.js?v=122';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=122';
 
 const W = 1600, H = 900;
 const K = W / 1152;          // o esboço tem 1152 × 648
@@ -41,10 +41,13 @@ const FUNDO = 700 * K;
 // As duas linhas tracejadas do esboço: entre a floresta 4 e a intersecção, e entre a intersecção e a floresta 2.
 const DIVISA_A = P([[350, 254], [362, 290], [363, 350], [345, 400], [335, 460], [355, 515], [375, 545], [370, 600], [372, 700]]);
 const DIVISA_B = P([[826, 520], [838, 548], [830, 575], [827, 605], [831, 635], [836, 700]]);
-// O Jardim das Hespérides: no esboço, um risco pequeno no alto à direita. Aqui um pouco maior, para se ver.
+// O Jardim das Hespérides: no esboço, um risco pequeno no alto à direita. No mapa ele é a própria imagem da ilha
+// (a do Inkarnate), pequenininha; o contorno abaixo só serve para o toque e o realce, do tamanho dela.
 const JARDIM = [878 * K, 84 * K];
+const LARGURA_MINI = 120;
+const MINI = retanguloNoMapa(JARDIM, LARGURA_MINI);
 const CONTORNO_JARDIM = [[-46, 2], [-38, -14], [-18, -22], [6, -20], [26, -24], [44, -14], [50, 2], [40, 16], [18, 20], [-4, 24], [-28, 20], [-42, 12]]
-  .map(([x, y]) => [JARDIM[0] + x, JARDIM[1] + y]);
+  .map(([x, y]) => [JARDIM[0] + x * 1.22, JARDIM[1] + y * 1.3]);
 // Onde o mapa começa numa tela em pé: a intersecção (3), entre as duas florestas.
 const CENTRO = 610 * K;
 
@@ -69,11 +72,11 @@ const filtroCosta = id => `<filter id="${id}" x="-10%" y="-10%" width="120%" hei
 
 // O terreno, parado: a terra pintada, a praia e o contorno (a água é o mar de sonhomar.js, por baixo).
 function svgTerra(n) {
-  const { costa, jardim } = caminhosDaCosta();
+  const { costa } = caminhosDaCosta();
   const terra = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
-  const formas = `<path d="${terra}"/><path d="${jardim}"/>`;
+  const formas = `<path d="${terra}"/>`;   // (o Jardim é a imagem, à parte)
   const linhas = (largura, cor, opacidade, extra = '') =>
-    `<g fill="none" stroke="${cor}" stroke-width="${largura}" stroke-linejoin="round" opacity="${opacidade}" ${extra}><path d="${costa}"/><path d="${jardim}"/></g>`;
+    `<g fill="none" stroke="${cor}" stroke-width="${largura}" stroke-linejoin="round" opacity="${opacidade}" ${extra}><path d="${costa}"/></g>`;
   return `<svg class="sm-camada sm-terra" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
   <defs>
     <clipPath id="sm-so-terra-${n}">${formas}</clipPath>
@@ -136,6 +139,11 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
 
   const camadas = h('div', { class: 'sm-desenho' });
   camadas.innerHTML = svgTerra(n) + svgRegioes(n, nomeDe);
+  // a ilhota do Jardim: a imagem da ilha, pequena, entre o terreno e as demarcações
+  const pct = (v, total) => `${((v / total) * 100).toFixed(3)}%`;
+  const mini = h('img', { class: 'sm-ilha-mini', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
+    style: `left:${pct(MINI.x, W)};top:${pct(MINI.y, H)};width:${pct(MINI.w, W)}` });
+  camadas.insertBefore(mini, camadas.querySelector('.sm-regioes'));
   // O mapa ocupa a tela inteira (corta um pouco o que sobra); a câmera é o que se move ao aproximar.
   const camera = h('div', { class: 'sm-camera' }, camadas);
   const palco = h('div', { class: 'sm-palco' }, camera);
@@ -161,65 +169,137 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
       h('h2', null, nomeDe(r)),
       paragrafos.length ? h('div', { class: 'sm-explica' }, paragrafos.map(t => h('p', null, t)))
         : h('p', { class: 'sm-vazio' }, 'Ainda não há uma explicação para este lugar.'),
-      lista('Estruturas', de('estrutura'), 'Nenhuma estrutura anotada ainda.', x => h('li', null, ligacao(x), x.texto && h('span', { class: 'sm-nota' }, x.texto))),
+      lista('Estruturas', de('estrutura'), 'Nenhuma estrutura anotada ainda.', x => h('li', null,
+        // uma estrutura que tem lugar no desenho da ilha leva até ela
+        PONTOS.some(p => p.chave === x.mapa) ? h('button', { type: 'button', class: 'sm-ir-ponto', 'data-ponto': x.mapa }, x.nome) : ligacao(x),
+        x.texto && h('span', { class: 'sm-nota' }, x.texto))),
       lugares.length > 0 && lista('Lugares', lugares, '', x => h('li', null, ligacao(x))),
       lista('Criaturas', de('criatura'), 'Nenhuma criatura vista aqui ainda.', x => h('li', null, ligacao(x),
         h('span', { class: `sm-natureza de-${x.natureza === 'pesadelo' ? 'pesadelo' : 'sonho'}` }, x.natureza === 'pesadelo' ? 'pesadelo' : 'sonho')))].filter(Boolean));
     conteudo.scrollTop = 0;
   }
+  // Um ponto da ilha (a árvore, o lago): o que se sabe dele e o que vive ali, com a volta para a região.
+  function preencherPonto(p) {
+    const linha = itens.find(x => x.mapa === p.chave) || null;
+    const paragrafos = String(linha?.texto || '').split(/\n\s*\n/).filter(t => t.trim());
+    const daqui = linha ? itens.filter(x => x.tipo === 'criatura' && Number(x.lugar_id) === Number(linha.id)) : [];
+    const ligacao = x => { const href = hrefDe(x); return href ? h('a', { href }, x.nome) : h('span', null, x.nome); };
+    conteudo.replaceChildren(...[
+      h('button', { type: 'button', class: 'sm-voltar' }, `← ${aberta ? nomeDe(aberta) : 'Voltar'}`),
+      h('p', { class: 'sm-painel-tipo' }, aberta ? nomeDe(aberta) : 'Ilha do Sonhar'),
+      h('h2', null, linha?.nome || p.nome),
+      paragrafos.length ? h('div', { class: 'sm-explica' }, paragrafos.map(t => h('p', null, t)))
+        : h('p', { class: 'sm-vazio' }, 'Ainda não há nada anotado sobre este lugar.'),
+      daqui.length > 0 && lista('Criaturas', daqui, '', x => h('li', null, ligacao(x)))].filter(Boolean));
+    conteudo.scrollTop = 0;
+  }
+  conteudo.addEventListener('click', e => {
+    const ir = e.target.closest?.('[data-ponto]');
+    if (ir) { escolherPonto(PONTOS.find(p => p.chave === ir.dataset.ponto)); return; }
+    if (e.target.closest?.('.sm-voltar') && aberta) { pontoEscolhido = null; preencher(aberta); }
+  });
 
-  // ---------- A câmera ----------
   // ---------- O Jardim das Hespérides de perto (sonhoilha.js) ----------
-  // Ao abrir o Jardim, a câmera mergulha na ilha e a ilha pintada aparece por cima do mapa, com o seu próprio mar.
+  // Ao abrir o Jardim, a câmera vai até a ilhota e, no meio do caminho, a ilha de perto sai dela crescendo (é a
+  // mesma imagem, então parece a câmera chegando). Por cima da imagem: as folhas caindo; por cima da hora azul:
+  // a luz da árvore dourada, os brilhos e o realce dos pontos clicáveis.
+  const fotoIlha = h('img', { class: 'sm-ilha-foto', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
+    style: `left:${pct(RETANGULO.x, W)};top:${pct(RETANGULO.y, H)};width:${pct(RETANGULO.w, W)}` });
+  const telaFolhas = h('canvas', { class: 'sm-ilha-vida', 'aria-hidden': 'true' });
+  const telaLuz = h('canvas', { class: 'sm-ilha-vida', 'aria-hidden': 'true' });
+  const quadroIlha = h('div', { class: 'sm-ilha-quadro' }, fotoIlha, telaFolhas);
+  const quadroLuz = h('div', { class: 'sm-ilha-quadro' }, telaLuz);
   const telaMarIlha = h('canvas', { class: 'sm-agua', 'aria-hidden': 'true' });
-  const telaIlha = h('canvas', { class: 'sm-ilha-desenho', 'aria-hidden': 'true' });
-  const quadroIlha = h('div', { class: 'sm-ilha-quadro' }, telaIlha);
   const ilha = h('div', { class: 'sm-ilha', 'aria-label': 'O Jardim das Hespérides de perto' }, telaMarIlha, quadroIlha);
-  let ilhaPintada = false, ilhaLigada = false, ilhaVisivel = false, ilhaCheia = false, esperaIlha = 0;
-  function pintarAIlha() {
-    if (ilhaPintada) return;
-    ilhaPintada = true;
-    const largura = Math.min(3000, Math.max(screen.width, screen.height) * Math.min(devicePixelRatio || 1, 2) * 1.15);
-    const k = largura / W;
-    telaIlha.width = Math.round(W * k); telaIlha.height = Math.round(H * k);
-    pintarIlha(telaIlha.getContext('2d'), k);
+  const ilhaLuz = h('div', { class: 'sm-ilha-luz', 'aria-hidden': 'true' }, quadroLuz);
+  // a imagem carregada uma vez: para o mar saber onde há terra e para as folhas saberem se caíram na água
+  const imgIlha = new Image();
+  imgIlha.src = IMAGEM;
+  const pronta = imgIlha.decode().then(() => true, () => false);
+  let emTerra = () => true;
+  let ilhaVisivel = false, ilhaCheia = false, esperaIlha = 0, esperaCamera = 0, pontoSob = null, pontoEscolhido = null;
+
+  // De onde a ilha de perto sai (ou para onde volta): a ilhota do mapa onde ela fica quando a câmera para
+  // (assim a ilha cresce do mesmo lugar para onde a ilhota está indo, sem as duas se separarem no caminho).
+  function ondeParaAIlhota() {
+    if (!alvoCamera) return mini.getBoundingClientRect();
+    const b = base(), s = b.w / W, { tx, ty, z } = alvoCamera;
+    return { left: b.x + tx + z * MINI.x * s, top: b.y + ty + z * MINI.y * s, width: z * MINI.w * s };
+  }
+  function voo() {
+    const R = raiz.getBoundingClientRect(), S = ondeParaAIlhota();
+    const qx = quadroIlha.offsetLeft, qy = quadroIlha.offsetTop, qw = quadroIlha.offsetWidth, qh = quadroIlha.offsetHeight;
+    const fx = qx + (RETANGULO.x / W) * qw, fy = qy + (RETANGULO.y / H) * qh, fw = (RETANGULO.w / W) * qw;
+    if (!S.width || !fw) return;
+    const s = S.width / fw, tx = S.left - R.left - qx - s * (fx - qx), ty = S.top - R.top - qy - s * (fy - qy);
+    raiz.style.setProperty('--ilha-de', `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${s.toFixed(4)})`);
   }
   function mostrarIlha(sim) {
     clearTimeout(esperaIlha);
     if (sim) {
-      pintarAIlha();
-      if (!ilhaLigada) {
-        ilhaLigada = true;
-        ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, caminhos: CAMINHOS_ILHA, W, H, ativo: () => ilhaVisivel });
-      }
       ilhaVisivel = true;
       esperaIlha = setTimeout(() => {
-        raiz.classList.add('na-ilha');
-        esperaIlha = setTimeout(() => { ilhaCheia = true; }, 1500);
-      }, 650);
+        raiz.classList.remove('voa');
+        voo();
+        void quadroIlha.offsetWidth;            // o navegador guarda o ponto de partida antes de voar
+        raiz.classList.add('voa', 'na-ilha');
+        esperaIlha = setTimeout(() => { ilhaCheia = true; raiz.classList.remove('voa'); }, 1250);
+      }, 950);
     } else {
       ilhaCheia = false;
+      if (!raiz.classList.contains('na-ilha')) { ilhaVisivel = false; return; }
+      voo();
+      raiz.classList.add('voa');
       raiz.classList.remove('na-ilha');
-      esperaIlha = setTimeout(() => { ilhaVisivel = false; }, 1500);
+      esperaIlha = setTimeout(() => { ilhaVisivel = false; raiz.classList.remove('voa'); }, 1150);
     }
   }
+  function escolherPonto(p) {
+    if (!p) return;
+    pontoEscolhido = p;
+    preencherPonto(p);
+  }
+  const naIlha = e => {
+    const q = quadroIlha.getBoundingClientRect();
+    return [((e.clientX - q.left) / q.width) * W, ((e.clientY - q.top) / q.height) * H];
+  };
   ilha.addEventListener('click', e => {
-    // clicar no mar em volta da ilha afasta; clicar na ilha não faz nada
-    const q = quadroIlha.getBoundingClientRect(), x = ((e.clientX - q.left) / q.width) * W, y = ((e.clientY - q.top) / q.height) * H;
-    // (a pintura deixa o canvas sem escala, então os caminhos ficam nas próprias unidades do mapa)
-    const ctx = telaIlha.getContext('2d');
-    if (!CAMINHOS_ILHA.some(d => ctx.isPointInPath(new Path2D(d), x, y))) afastar();
+    // um ponto abre o que se sabe dele; o mar em volta afasta; o resto da ilha não faz nada
+    const [x, y] = naIlha(e), p = pontoEm(x, y);
+    if (p) escolherPonto(p);
+    else if (!emTerra(x, y)) afastar();
   });
+  ilha.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const [x, y] = naIlha(e);
+    pontoSob = pontoEm(x, y);
+    ilha.classList.toggle('sobre-ponto', !!pontoSob);
+  });
+  ilha.addEventListener('pointerleave', () => { pontoSob = null; ilha.classList.remove('sobre-ponto'); });
 
-  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), painel);
-  // a ilha é pintada com folga, quando o navegador está à toa, para o clique não engasgar
-  (window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => { if (raiz.isConnected) pintarAIlha(); });
+  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), ilhaLuz, painel);
   const { costa, jardim } = caminhosDaCosta();
+  const terraFirme = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
   requestAnimationFrame(function ligar() {
     if (!raiz.isConnected) { requestAnimationFrame(ligar); return; }
-    if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, caminhos: [`${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`, jardim], W, H, ativo: () => !ilhaCheia })) raiz.classList.add('sem-webgl');
+    pronta.then(ok => {
+      if (!raiz.isConnected) return;
+      // o mar do mapa grande (a costa e a ilhota) e o mar da ilha de perto (parado até ela aparecer)
+      const ilhota = ok ? { caminhos: [terraFirme], imagens: [{ img: imgIlha, ...MINI }] } : { caminhos: [terraFirme, jardim], imagens: [] };
+      if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, ...ilhota, W, H, ativo: () => !ilhaCheia })) raiz.classList.add('sem-webgl');
+      if (!ok) return;
+      emTerra = criarMascara(imgIlha);
+      ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, caminhos: [], imagens: [{ img: imgIlha, ...RETANGULO }], W, H, ativo: () => ilhaVisivel });
+      animarIlha({ telaBaixo: telaFolhas, telaCima: telaLuz, quadro: quadroIlha, raiz, emTerra: (x, y) => emTerra(x, y), ativo: () => ilhaVisivel,
+        realce: () => {
+          const p = pontoSob || pontoEscolhido;
+          return p ? { ponto: p, nome: itens.find(x => x.mapa === p.chave)?.nome || p.nome } : null;
+        } });
+    });
   });
-  let aberta = null;
+
+  // ---------- A câmera ----------
+  let aberta = null, alvoCamera = null;
   const deLado = () => matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches ? 'baixo' : 'lado';
   // Onde a câmera está sem zoom: a caixa do mapa na tela, sem a transformação.
   function base() {
@@ -227,7 +307,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     return { x: p.left + camera.offsetLeft - palco.scrollLeft, y: p.top + camera.offsetTop - palco.scrollTop, w: camera.offsetWidth, h: camera.offsetHeight };
   }
   function mirar(r) {
-    if (!r) { camera.style.transform = ''; return; }
+    if (!r) { camera.style.transform = ''; alvoCamera = null; return; }
     const b = base(), s = b.w / W, c = caixaDe(r);
     const lado = deLado();
     const area = lado === 'lado'
@@ -239,12 +319,15 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     const p = palco.getBoundingClientRect(), entre = (v, a, b) => Math.min(Math.max(v, a), b);
     const tx = entre((area.x0 + aw / 2) - b.x - z * c.x * s, p.right - b.x - z * b.w, p.left - b.x);
     const ty = entre((area.y0 + ah / 2) - b.y - z * c.y * s, p.bottom - b.y - z * b.h, p.top - b.y);
-    camera.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${z.toFixed(3)})`;
+    alvoCamera = { tx: +tx.toFixed(1), ty: +ty.toFixed(1), z: +z.toFixed(3) };
+    camera.style.transform = `translate(${alvoCamera.tx}px, ${alvoCamera.ty}px) scale(${alvoCamera.z})`;
   }
   function abrir(chave) {
     const r = REGIOES.find(x => x.chave === chave);
     if (!r) return;
+    clearTimeout(esperaCamera);
     aberta = r;
+    pontoEscolhido = null;
     preencher(r);
     raiz.classList.add('perto');
     for (const g of camadas.querySelectorAll('.sm-regiao')) g.classList.toggle('escolhida', g.dataset.chave === chave);
@@ -255,11 +338,14 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   function afastar() {
     if (!aberta) return;
     aberta = null;
-    raiz.classList.remove('perto');
+    pontoEscolhido = null;
     for (const g of camadas.querySelectorAll('.sm-regiao')) g.classList.remove('escolhida');
     painel.setAttribute('aria-hidden', 'true');
-    mirar(null);
+    // da ilha de perto: primeiro ela volta a ser a ilhota, depois a câmera se afasta
+    const daIlha = raiz.classList.contains('na-ilha');
     mostrarIlha(false);
+    clearTimeout(esperaCamera);
+    esperaCamera = setTimeout(() => { raiz.classList.remove('perto'); mirar(null); }, daIlha ? 1000 : 0);
   }
   camadas.addEventListener('click', e => {
     const g = e.target.closest?.('.sm-regiao');
