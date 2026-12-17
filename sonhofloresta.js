@@ -1,12 +1,12 @@
 // A floresta da direita (floresta-2, a leste) de perto. A imagem é um pedaço dela que o usuário montou no Inkarnate
 // (fundo/sonhar/floresta-leste.webp, 2000 × 1336, girada 90° para a direita, como o usuário pediu); a floresta continua para os lados, então as bordas do pedaço
 // somem numa névoa que se mexe, por cima de um fundo borrado da própria floresta. Mais adiante, ligado a ela, há um
-// pântano (ainda por vir, na mesma região).
+// pântano (sonhopantano.js), que usa daqui a preparação da imagem e a névoa das bordas.
 // Aqui fica a vida da cena: pétalas das cerejeiras caindo (as que caem no riacho descem boiando), o brilho da água
 // e a névoa das bordas. A máscara da água (floresta-leste-agua.png, 500 × 334) foi tirada das cores da imagem.
 
-export const IMAGEM_FLORESTA = './fundo/sonhar/floresta-leste.webp?v=127';
-const MASCARA_AGUA = './fundo/sonhar/floresta-leste-agua.png?v=127';
+export const IMAGEM_FLORESTA = './fundo/sonhar/floresta-leste.webp?v=128';
+const MASCARA_AGUA = './fundo/sonhar/floresta-leste-agua.png?v=128';
 export const IW = 2000, IH = 1336;
 
 // As cerejeiras (centro e raio, em pixels da imagem): de onde caem as pétalas.
@@ -16,9 +16,11 @@ const ROSAS = ['#f6cad9', '#eaa8c2', '#fbe0ea', '#dc93b1', '#f2b8cd'];
 
 // Prepara as duas telas paradas, uma vez: o pedaço com as bordas sumindo (transparentes) e o fundo borrado da mata
 // (a imagem bem pequena, esticada: fica borrada sozinha). Feito no canvas, sem máscara nem filtro de CSS.
-export async function prepararFloresta(telaFoto, telaFundo, telaMini = null) {
+// Serve para qualquer pedaço de 2000 × 1336 (a floresta, o pântano); tom é o escurecido do fundo.
+export const prepararFloresta = (telaFoto, telaFundo, telaMini = null) => prepararPedaco(IMAGEM_FLORESTA, telaFoto, telaFundo, telaMini);
+export async function prepararPedaco(endereco, telaFoto, telaFundo, telaMini = null, tom = 'rgba(6,14,10,.42)') {
   const img = new Image();
-  img.src = IMAGEM_FLORESTA;
+  img.src = endereco;
   try { await img.decode(); } catch { return false; }
   telaFoto.width = IW; telaFoto.height = IH;
   const c = telaFoto.getContext('2d');
@@ -51,14 +53,14 @@ export async function prepararFloresta(telaFoto, telaFundo, telaMini = null) {
   telaFundo.width = 50; telaFundo.height = 34;
   const f = telaFundo.getContext('2d');
   f.drawImage(meio, 0, 0, 50, 34);
-  f.fillStyle = 'rgba(6,14,10,.42)'; f.fillRect(0, 0, 50, 34);
+  f.fillStyle = tom; f.fillRect(0, 0, 50, 34);
   return true;
 }
 
 // A água: devolve se um ponto (em pixels da imagem) é água e uma lista de pontos de água para os brilhos.
-export async function carregarAgua() {
+export async function carregarAgua(endereco = MASCARA_AGUA) {
   const img = new Image();
-  img.src = MASCARA_AGUA;
+  img.src = endereco;
   try { await img.decode(); } catch { return { eAgua: () => false, pontos: [] }; }
   const w = img.naturalWidth, h = img.naturalHeight, tela = document.createElement('canvas');
   tela.width = w; tela.height = h;
@@ -77,7 +79,7 @@ export async function carregarAgua() {
 // camada inteira (a névoa das bordas, em pixels da tela, seguindo o quadro onde ele estiver, até no voo).
 export function animarFloresta({ telaPerto, telaNevoa, quadro, camada, raiz, agua, ativo }) {
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cp = telaPerto.getContext('2d'), cn = telaNevoa.getContext('2d');
+  const cp = telaPerto.getContext('2d');
   const acaso = (a, b) => a + Math.random() * (b - a);
   const petalas = [], brilhos = [];
   const novaPetala = () => {
@@ -86,16 +88,7 @@ export function animarFloresta({ telaPerto, telaNevoa, quadro, camada, raiz, agu
       cor: ROSAS[Math.floor(Math.random() * ROSAS.length)], tam: acaso(4.5, 7), vida: 0, chao: null };
   };
   for (let i = 0; i < 50; i++) { const p = novaPetala(); p.z = Math.random(); petalas.push(p); }
-  // a névoa: bolos de névoa espalhados pela beira do quadro, andando devagar ao longo dela
-  const bolos = Array.from({ length: 40 }, (_, i) => ({ t: i / 34 + acaso(-0.01, 0.01), fora: acaso(-0.04, 0.1), r: acaso(0.14, 0.26), v: acaso(-0.004, 0.004), fase: acaso(0, 6.3), a: acaso(0.22, 0.42) }));
-  const naBeira = (t, fora, w, h, m) => {      // um ponto do perímetro (t de 0 a 1), empurrado para fora (fora > 0) ou para dentro
-    t = ((t % 1) + 1) % 1;
-    const per = 2 * (w + h), s = t * per;
-    if (s < w) return [s, -fora * m];
-    if (s < w + h) return [w + fora * m, s - w];
-    if (s < 2 * w + h) return [w - (s - w - h), h + fora * m];
-    return [-fora * m, h - (s - 2 * w - h)];
-  };
+  const nevoa = nevoaDasBordas(telaNevoa, camada, quadro);
 
   let antes = performance.now(), t = 0;
   function quadroDeVida(agora) {
@@ -153,7 +146,27 @@ export function animarFloresta({ telaPerto, telaNevoa, quadro, camada, raiz, agu
     cp.globalAlpha = 1;
     if (!parado && petalas.length < 70 && Math.random() < dt * 9) petalas.push(novaPetala());
 
-    // ---- a névoa das bordas, em pixels da tela, onde o quadro estiver ----
+    nevoa(dt, t);
+  }
+  requestAnimationFrame(quadroDeVida);
+}
+
+// A névoa das bordas de um pedaço de perto: bolos de névoa espalhados pela beira do quadro, andando devagar ao longo
+// dela, em pixels da tela, onde o quadro estiver (até no voo). Devolve a função que desenha um quadro.
+export function nevoaDasBordas(telaNevoa, camada, quadro, cor = [196, 210, 222]) {
+  const cn = telaNevoa.getContext('2d');
+  const acaso = (a, b) => a + Math.random() * (b - a);
+  const bolos = Array.from({ length: 40 }, (_, i) => ({ t: i / 34 + acaso(-0.01, 0.01), fora: acaso(-0.04, 0.1), r: acaso(0.14, 0.26), v: acaso(-0.004, 0.004), fase: acaso(0, 6.3), a: acaso(0.22, 0.42) }));
+  const naBeira = (t, fora, w, h, m) => {      // um ponto do perímetro (t de 0 a 1), empurrado para fora (fora > 0) ou para dentro
+    t = ((t % 1) + 1) % 1;
+    const per = 2 * (w + h), s = t * per;
+    if (s < w) return [s, -fora * m];
+    if (s < w + h) return [w + fora * m, s - w];
+    if (s < 2 * w + h) return [w - (s - w - h), h + fora * m];
+    return [-fora * m, h - (s - 2 * w - h)];
+  };
+  const [r0, g0, b0] = cor, meio = cor.map(v => Math.round(v * 0.9)).join(','), fim = cor.map(v => Math.round(v * 0.82)).join(',');
+  return (dt, t) => {
     const cam = camada.getBoundingClientRect(), q = quadro.getBoundingClientRect();
     const kn = Math.min(devicePixelRatio || 1, 1) * 0.5;      // meia resolução: é névoa, não precisa de nitidez
     const nw = Math.max(1, Math.round(cam.width * kn)), nh = Math.max(1, Math.round(cam.height * kn));
@@ -166,9 +179,8 @@ export function animarFloresta({ telaPerto, telaNevoa, quadro, camada, raiz, agu
       const [x, y] = naBeira(b.t, b.fora + Math.sin(t * 0.25 + b.fase) * 0.03, q.width, q.height, lado);
       const r = b.r * lado * (1 + Math.sin(t * 0.3 + b.fase) * 0.12), a = b.a * (0.85 + Math.sin(t * 0.4 + b.fase * 2) * 0.15);
       const g = cn.createRadialGradient(ox + x, oy + y, 0, ox + x, oy + y, r);
-      g.addColorStop(0, `rgba(196,210,222,${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(176,192,208,${(a * 0.45).toFixed(3)})`); g.addColorStop(1, 'rgba(160,178,196,0)');
+      g.addColorStop(0, `rgba(${r0},${g0},${b0},${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(${meio},${(a * 0.45).toFixed(3)})`); g.addColorStop(1, `rgba(${fim},0)`);
       cn.fillStyle = g; cn.beginPath(); cn.arc(ox + x, oy + y, r, 0, Math.PI * 2); cn.fill();
     }
-  }
-  requestAnimationFrame(quadroDeVida);
+  };
 }

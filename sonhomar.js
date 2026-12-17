@@ -17,6 +17,7 @@ float ruido(vec2 p) {
 const MAR = `precision highp float;
 uniform vec2 uTela;      // tamanho da tela em pixels
 uniform vec4 uMapa;      // onde o mapa está na tela: esquerda, topo, largura, altura (pixels)
+uniform vec2 uTam;       // o tamanho do mapa em unidades do desenho
 uniform float uT;
 uniform sampler2D uCosta; // r: perto da costa, g: um pouco mais longe, b: bem longe (borrões da terra)
 ${RUIDO}
@@ -35,7 +36,7 @@ float altura(vec2 p) {
 }void main() {
   vec2 px = vec2(gl_FragCoord.x, uTela.y - gl_FragCoord.y);
   vec2 m = (px - uMapa.xy) / uMapa.zw;          // 0..1 no mapa
-  vec2 p = m * vec2(1600.0, 900.0);              // unidades do desenho
+  vec2 p = m * uTam;                             // unidades do desenho
   float e = 0.45;
   float h0 = altura(p), hx = altura(p + vec2(e, 0.0)), hy = altura(p + vec2(0.0, e));
   vec3 n = normalize(vec3((h0 - hx) / e * 11.0, (h0 - hy) / e * 11.0, 1.0));
@@ -172,6 +173,7 @@ export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos
   glMar.texImage2D(glMar.TEXTURE_2D, 0, glMar.RGBA, costa.w, costa.h, 0, glMar.RGBA, glMar.UNSIGNED_BYTE, costa.pixels);
   for (const [k, v] of [[glMar.TEXTURE_MIN_FILTER, glMar.LINEAR], [glMar.TEXTURE_MAG_FILTER, glMar.LINEAR], [glMar.TEXTURE_WRAP_S, glMar.CLAMP_TO_EDGE], [glMar.TEXTURE_WRAP_T, glMar.CLAMP_TO_EDGE]]) glMar.texParameteri(glMar.TEXTURE_2D, k, v);
   glMar.uniform1i(mar('uCosta'), 0);
+  glMar.uniform2f(mar('uTam'), W, H);
 
   // Quantos pixels desenhar: nítido, mas sem pesar (o mar até ~1,6 milhão de pixels; a névoa, macia, em metade).
   const medir = (tela, gl, fracao, teto) => {

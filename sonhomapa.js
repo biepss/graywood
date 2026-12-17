@@ -8,12 +8,17 @@
 //   o mar e a corrente (HTML), o terreno (SVG parado), a espuma e o brilho das ondas (SVGs leves, animados),
 //   as demarcações e os nomes (SVG que responde ao mouse) e a neblina que cerca a borda do mapa.
 // Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
+// O mapa é maior que a tela (mais terra ao sul, onde fica o pântano): olha-se em volta arrastando com o mouse ou o
+// dedo, nunca com a rodinha.
 
-import { ligarMarENevoa } from './sonhomar.js?v=127';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=127';
-import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=127';
+import { ligarMarENevoa } from './sonhomar.js?v=128';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=128';
+import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=128';
+import { prepararPantano, carregarAguaDoPantano, animarPantano } from './sonhopantano.js?v=128';
 
-const W = 1600, H = 900;
+// O mapa: 1600 de largura e 1360 de altura (os 900 de cima são o esboço; o resto é a terra que desce para o sul).
+// A ilha de perto continua num quadro de 1600 × 900 (HQ), como a imagem dela foi montada.
+const W = 1600, H = 1360, HQ = 900;
 const K = W / 1152;          // o esboço tem 1152 × 648
 let instancia = 0;           // os ids dos filtros mudam a cada mapa, para dois mapas na tela não se confundirem
 
@@ -38,10 +43,16 @@ const LITORAL = P([[-40, 262], [0, 256], [50, 250], [100, 240], [155, 227], [220
   [350, 254], [372, 263], [392, 276], [440, 276], [490, 290], [522, 294], [548, 304], [572, 320], [588, 346], [584, 378],
   [578, 410], [600, 432], [634, 452], [658, 478], [692, 500], [740, 505], [792, 506], [826, 520], [880, 537], [940, 546],
   [968, 534], [1002, 527], [1034, 532], [1056, 545], [1094, 558], [1122, 582], [1142, 612], [1160, 646], [1190, 700]]);
-const FUNDO = 700 * K;
-// As duas linhas tracejadas do esboço: entre a floresta 4 e a intersecção, e entre a intersecção e a floresta 2.
-const DIVISA_A = P([[350, 254], [362, 290], [363, 350], [345, 400], [335, 460], [355, 515], [375, 545], [370, 600], [372, 700]]);
-const DIVISA_B = P([[826, 520], [838, 548], [830, 575], [827, 605], [831, 635], [836, 700]]);
+// A costa do sul (já em unidades do mapa): a terra desce passando da borda da direita e volta pelo sul até a
+// esquerda, com o mar embaixo. As pontas ficam fora da tela.
+const COSTA_SUL = [[1700, 1090], [1662, 1196], [1588, 1252], [1480, 1244], [1392, 1270], [1296, 1258], [1210, 1226], [1128, 1190],
+  [1046, 1206], [962, 1176], [872, 1146], [790, 1164], [702, 1192], [608, 1178], [522, 1138], [432, 1116], [342, 1134], [252, 1168],
+  [160, 1156], [70, 1126], [-20, 1138], [-100, 1118], [-160, 1060]];
+const FUNDO = H + 70;
+// As duas linhas tracejadas do esboço: entre a floresta 4 e a intersecção, e entre a intersecção e a floresta 2
+// (descem até o mar do sul; o que passa da costa some, porque só se desenha sobre a terra).
+const DIVISA_A = P([[350, 254], [362, 290], [363, 350], [345, 400], [335, 460], [355, 515], [375, 545], [370, 600], [372, 690], [360, 770], [372, 850], [366, FUNDO / K]]);
+const DIVISA_B = P([[826, 520], [838, 548], [830, 575], [827, 605], [831, 635], [836, 700], [828, 770], [840, 850], [834, FUNDO / K]]);
 // O Jardim das Hespérides: no esboço, um risco pequeno no alto à direita. No mapa ele é a própria imagem da ilha
 // (a do Inkarnate), pequenininha; o contorno abaixo só serve para o toque e o realce, do tamanho dela.
 const JARDIM = [878 * K, 84 * K];
@@ -51,6 +62,8 @@ const CONTORNO_JARDIM = [[-46, 2], [-38, -14], [-18, -22], [6, -20], [26, -24], 
   .map(([x, y]) => [JARDIM[0] + x * 1.22, JARDIM[1] + y * 1.3]);
 // O pedaço da floresta da direita (a imagem do Inkarnate) também aparece no mapa, no meio da floresta-2, pequeno.
 const MINI_FLORESTA = { x: 1222, y: 834 - (90 * IH) / IW, w: 180, h: (180 * IH) / IW };
+// E o pântano, ainda na floresta-2, mais para baixo, logo abaixo do pedaço da floresta.
+const MINI_PANTANO = { x: 1232, y: 948, w: 180, h: (180 * IH) / IW };
 // Onde o mapa começa numa tela em pé: a intersecção (3), entre as duas florestas.
 const CENTRO = 610 * K;
 
@@ -61,13 +74,20 @@ const REGIOES = [
   { chave: 'jardim', nome: 'Jardim das Hespérides', forma: CONTORNO_JARDIM, toque: 34, rotulo: [JARDIM[0], JARDIM[1] + 60], foco: [JARDIM[0], JARDIM[1] + 30, 340, 220] },
   { chave: 'floresta-4', nome: 'Floresta', forma: [...costaAte(-Infinity, xA), ...DIVISA_A.slice(1), [-100, FUNDO]], rotulo: P([[170, 420]])[0], foco: [...P([[190, 380]])[0], 520, 380] },
   { chave: 'intersecao', nome: 'A intersecção', forma: [...costaAte(xA, xB), ...DIVISA_B.slice(1), ...[...DIVISA_A].reverse().slice(0, -1)], rotulo: P([[520, 470]])[0], foco: [...P([[560, 440]])[0], 640, 420] },
-  { chave: 'floresta-2', nome: 'Floresta', forma: [...costaAte(xB, Infinity), ...[...DIVISA_B].reverse().slice(0, -1)], rotulo: [1498, 852], foco: [...P([[1000, 610]])[0], 460, 330] },
+  { chave: 'floresta-2', nome: 'Floresta', forma: [...costaAte(xB, Infinity), [1700, FUNDO], ...[...DIVISA_B].reverse().slice(0, -1)], rotulo: [1498, 852], foco: [...P([[1000, 610]])[0], 460, 330] },
+  // o pântano fica dentro da floresta-2: a área dele é o próprio pedaço no mapa (vem depois, para ficar por cima)
+  { chave: 'pantano', nome: 'O Pântano', dentro: 'floresta-2',
+    forma: [[MINI_PANTANO.x + 14, MINI_PANTANO.y + 10], [MINI_PANTANO.x + MINI_PANTANO.w - 14, MINI_PANTANO.y + 10],
+      [MINI_PANTANO.x + MINI_PANTANO.w - 14, MINI_PANTANO.y + MINI_PANTANO.h - 10], [MINI_PANTANO.x + 14, MINI_PANTANO.y + MINI_PANTANO.h - 10]],
+    rotulo: [MINI_PANTANO.x + MINI_PANTANO.w / 2, MINI_PANTANO.y + MINI_PANTANO.h + 30],
+    foco: [MINI_PANTANO.x + MINI_PANTANO.w / 2, MINI_PANTANO.y + MINI_PANTANO.h / 2, 440, 320] },
 ];
 // Para onde a câmera olha em cada região (o centro e o tamanho do recorte): o miolo dela, com um pouco do mar.
 const caixaDe = r => ({ x: r.foco[0], y: r.foco[1], w: r.foco[2], h: r.foco[3] });
 
 // ---------- As camadas do desenho ----------
-const caminhosDaCosta = () => ({ costa: suave(LITORAL, false), jardim: suave(CONTORNO_JARDIM) });
+// a costa inteira: do oeste pelo norte até o leste, descendo e voltando pelo sul (fecha por fora da tela, à esquerda)
+const caminhosDaCosta = () => ({ costa: suave([...LITORAL, ...COSTA_SUL], false), jardim: suave(CONTORNO_JARDIM) });
 const filtroCosta = id => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%">
       <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="4" seed="11" result="r"/>
       <feDisplacementMap in="SourceGraphic" in2="r" scale="16" xChannelSelector="R" yChannelSelector="G"/>
@@ -76,7 +96,7 @@ const filtroCosta = id => `<filter id="${id}" x="-10%" y="-10%" width="120%" hei
 // O terreno, parado: a terra pintada, a praia e o contorno (a água é o mar de sonhomar.js, por baixo).
 function svgTerra(n) {
   const { costa } = caminhosDaCosta();
-  const terra = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
+  const terra = `${costa}Z`;
   const formas = `<path d="${terra}"/>`;   // (o Jardim é a imagem, à parte)
   const linhas = (largura, cor, opacidade, extra = '') =>
     `<g fill="none" stroke="${cor}" stroke-width="${largura}" stroke-linejoin="round" opacity="${opacidade}" ${extra}><path d="${costa}"/></g>`;
@@ -114,13 +134,13 @@ function svgTerra(n) {
 // As demarcações e os nomes: a camada que o mouse toca.
 function svgRegioes(n, nomeDe) {
   const { costa, jardim } = caminhosDaCosta();
-  const terra = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
+  const terra = `${costa}Z`;
   const divisa = pts => `<path d="${suave(pts, false)}" class="sm-divisa-sombra"/><path d="${suave(pts, false)}" class="sm-divisa"/>`;
   const regioes = REGIOES.map(r => {
     const forma = r.chave === 'jardim' ? jardim : reta(r.forma);
     const toque = r.toque ? `<ellipse cx="${JARDIM[0]}" cy="${JARDIM[1] + 12}" rx="${r.toque * 2.4}" ry="${r.toque * 1.9}" class="sm-toque"/>` : '';
     return `<g class="sm-regiao" data-chave="${r.chave}" tabindex="0" role="button" aria-label="${esc(nomeDe(r))}">
-      <path d="${forma}" class="sm-toque"/>${toque}
+      <path d="${forma}" class="sm-toque" ${r.chave === 'jardim' ? '' : `clip-path="url(#sm-so-terra-r-${n})"`}/>${toque}
       <path d="${forma}" class="sm-realce" clip-path="url(#sm-so-terra-r-${n})"/>
       <text x="${r.rotulo[0].toFixed(0)}" y="${r.rotulo[1].toFixed(0)}" text-anchor="middle" class="sm-rotulo">${esc(nomeDe(r))}</text>
     </g>`;
@@ -137,7 +157,8 @@ function svgRegioes(n, nomeDe) {
 // hrefDe(x): para onde leva clicar numa criatura ou num lugar.
 export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) {
   const n = ++instancia;
-  const linhaDe = r => regioes.find(x => x.mapa === r.chave) || null;
+  // (o pântano não é uma região no banco: é o lugar "O Pântano", que tem mapa = 'pantano')
+  const linhaDe = r => regioes.find(x => x.mapa === r.chave) || itens.find(x => x.mapa === r.chave) || null;
   const nomeDe = r => linhaDe(r)?.nome || r.nome;
 
   const camadas = h('div', { class: 'sm-desenho' });
@@ -147,12 +168,9 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   const mini = h('img', { class: 'sm-ilha-mini', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
     style: `left:${pct(MINI.x, W)};top:${pct(MINI.y, H)};width:${pct(MINI.w, W)}` });
   camadas.insertBefore(mini, camadas.querySelector('.sm-regioes'));
-  // e o pedaço da floresta da direita (desenhado quando a imagem carrega, com as bordas sumindo no terreno)
-  const miniFloresta = h('canvas', { class: 'sm-floresta-mini', 'aria-hidden': 'true',
-    style: `left:${pct(MINI_FLORESTA.x, W)};top:${pct(MINI_FLORESTA.y, H)};width:${pct(MINI_FLORESTA.w, W)};height:${pct(MINI_FLORESTA.h, H)}` });
-  camadas.insertBefore(miniFloresta, camadas.querySelector('.sm-regioes'));
-  // O mapa ocupa a tela inteira (corta um pouco o que sobra); a câmera é o que se move ao aproximar.
-  const camera = h('div', { class: 'sm-camera' }, camadas);
+  // (os pedaços da floresta e do pântano entram aqui também, mais abaixo, em criarPedaco)
+  // O mapa cobre a tela inteira e sobra para os lados ou para baixo; a câmera é o que se move ao arrastar e ao aproximar.
+  const camera = h('div', { class: 'sm-camera', style: `aspect-ratio:${W} / ${H}` }, camadas);
   const palco = h('div', { class: 'sm-palco' }, camera);
   // O mar, atrás de tudo, e a névoa só na beirada da tela, na frente do mapa (sonhomar.js).
   const telaMar = h('canvas', { class: 'sm-agua', 'aria-hidden': 'true' });
@@ -172,7 +190,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     const paragrafos = String(linha?.texto || '').split(/\n\s*\n/).filter(t => t.trim());
     const lugares = de('lugar');
     conteudo.replaceChildren(...[
-      h('p', { class: 'sm-painel-tipo' }, r.chave === 'jardim' ? 'Ilha do Sonhar' : 'Região do Sonhar'),
+      h('p', { class: 'sm-painel-tipo' }, r.chave === 'jardim' ? 'Ilha do Sonhar' : r.dentro ? 'Na floresta do leste' : 'Região do Sonhar'),
       h('h2', null, nomeDe(r)),
       paragrafos.length ? h('div', { class: 'sm-explica' }, paragrafos.map(t => h('p', null, t)))
         : h('p', { class: 'sm-vazio' }, 'Ainda não há uma explicação para este lugar.'),
@@ -211,7 +229,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   // mesma imagem, então parece a câmera chegando). Por cima da imagem: as folhas caindo; por cima da hora azul:
   // a luz da árvore dourada, os brilhos e o realce dos pontos clicáveis.
   const fotoIlha = h('img', { class: 'sm-ilha-foto', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
-    style: `left:${pct(RETANGULO.x, W)};top:${pct(RETANGULO.y, H)};width:${pct(RETANGULO.w, W)}` });
+    style: `left:${pct(RETANGULO.x, W)};top:${pct(RETANGULO.y, HQ)};width:${pct(RETANGULO.w, W)}` });
   const telaFolhas = h('canvas', { class: 'sm-ilha-vida', 'aria-hidden': 'true' });
   const telaLuz = h('canvas', { class: 'sm-ilha-vida', 'aria-hidden': 'true' });
   const quadroIlha = h('div', { class: 'sm-ilha-quadro' }, fotoIlha, telaFolhas);
@@ -236,7 +254,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   function voo() {
     const R = raiz.getBoundingClientRect(), S = ondeParaAIlhota();
     const qx = quadroIlha.offsetLeft, qy = quadroIlha.offsetTop, qw = quadroIlha.offsetWidth, qh = quadroIlha.offsetHeight;
-    const fx = qx + (RETANGULO.x / W) * qw, fy = qy + (RETANGULO.y / H) * qh, fw = (RETANGULO.w / W) * qw;
+    const fx = qx + (RETANGULO.x / W) * qw, fy = qy + (RETANGULO.y / HQ) * qh, fw = (RETANGULO.w / W) * qw;
     if (!S.width || !fw) return;
     const s = S.width / fw, tx = S.left - R.left - qx - s * (fx - qx), ty = S.top - R.top - qy - s * (fy - qy);
     raiz.style.setProperty('--ilha-de', `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${s.toFixed(4)})`);
@@ -268,7 +286,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   }
   const naIlha = e => {
     const q = quadroIlha.getBoundingClientRect();
-    return [((e.clientX - q.left) / q.width) * W, ((e.clientY - q.top) / q.height) * H];
+    return [((e.clientX - q.left) / q.width) * W, ((e.clientY - q.top) / q.height) * HQ];
   };
   ilha.addEventListener('click', e => {
     // um ponto abre o que se sabe dele; o mar em volta afasta; o resto da ilha não faz nada
@@ -284,78 +302,90 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   });
   ilha.addEventListener('pointerleave', () => { pontoSob = null; ilha.classList.remove('sobre-ponto'); });
 
-  // ---------- A floresta da direita de perto (sonhofloresta.js) ----------
-  // Ao abrir a floresta-2, a câmera vai até o pedaço que aparece no mapa e ele cresce até a tela de perto, cercado
-  // de névoa (a floresta continua para os lados) e de um fundo borrado da própria mata.
-  const fotoFloresta = h('canvas', { class: 'sm-floresta-foto', 'aria-hidden': 'true' });
-  const fundoFloresta = h('canvas', { class: 'sm-floresta-fundo', 'aria-hidden': 'true' });
-  const telaPetalas = h('canvas', { class: 'sm-ilha-vida', 'aria-hidden': 'true' });
-  const quadroFloresta = h('div', { class: 'sm-floresta-quadro' }, fotoFloresta, telaPetalas);
-  const telaNevoaFloresta = h('canvas', { class: 'sm-floresta-nevoa', 'aria-hidden': 'true' });
-  const floresta = h('div', { class: 'sm-floresta', 'aria-label': 'Um pedaço da floresta do leste, de perto' },
-    fundoFloresta, quadroFloresta, telaNevoaFloresta);
-  let florestaVisivel = false, florestaCheia = false, esperaFloresta = 0, florestaLigada = false;
-  // a floresta é preparada logo que o mapa abre (quando o navegador está à toa), para já estar pronta no clique
-  let florestaPronta = null;
-  const prepararAFloresta = () => (florestaPronta ||= prepararFloresta(fotoFloresta, fundoFloresta, miniFloresta));
-  function vooFloresta() {
-    const R = raiz.getBoundingClientRect();
-    let S;
-    if (alvoCamera) {
-      const b = base(), s = b.w / W, { tx, ty, z } = alvoCamera;
-      S = { left: b.x + tx + z * MINI_FLORESTA.x * s, top: b.y + ty + z * MINI_FLORESTA.y * s, width: z * MINI_FLORESTA.w * s };
-    } else S = miniFloresta.getBoundingClientRect();
-    const qw = quadroFloresta.offsetWidth;
-    if (!qw) return;
-    const s = S.width / qw;
-    raiz.style.setProperty('--floresta-de', `translate(${(S.left - R.left - quadroFloresta.offsetLeft).toFixed(1)}px, ${(S.top - R.top - quadroFloresta.offsetTop).toFixed(1)}px) scale(${s.toFixed(4)})`);
-  }
-  function mostrarFloresta(sim) {
-    clearTimeout(esperaFloresta);
-    if (sim) {
-      if (!florestaLigada) {
-        florestaLigada = true;
-        prepararAFloresta();
-        carregarAgua().then(agua => animarFloresta({ telaPerto: telaPetalas, telaNevoa: telaNevoaFloresta, quadro: quadroFloresta, camada: floresta,
-          raiz, agua, ativo: () => florestaVisivel }));
-      }
-      florestaVisivel = true;
-      esperaFloresta = setTimeout(() => {
-        raiz.classList.remove('voa');
-        vooFloresta();
-        void quadroFloresta.offsetWidth;
-        raiz.classList.add('voa', 'na-floresta');
-        esperaFloresta = setTimeout(() => { florestaCheia = true; raiz.classList.remove('voa'); }, 1250);
-      }, 950);
-    } else {
-      florestaCheia = false;
-      if (!raiz.classList.contains('na-floresta')) { florestaVisivel = false; return; }
-      vooFloresta();
-      raiz.classList.add('voa');
-      raiz.classList.remove('na-floresta');
-      esperaFloresta = setTimeout(() => { florestaVisivel = false; raiz.classList.remove('voa'); }, 1150);
+  // ---------- Os pedaços de perto: a floresta da direita (sonhofloresta.js) e o pântano (sonhopantano.js) ----------
+  // Cada um aparece no mapa, pequeno, com as bordas sumindo no terreno. Ao abrir a região dele, a câmera vai até o
+  // pedaço e ele cresce até a tela de perto, cercado de névoa (a mata continua para os lados) e de um fundo borrado
+  // dele mesmo. Não há pontos para clicar dentro deles.
+  function criarPedaco({ nome, rotulo, ret, preparar, carregarAgua: agua, animar }) {
+    const mini = h('canvas', { class: `sm-pedaco-mini de-${nome}`, 'aria-hidden': 'true',
+      style: `left:${pct(ret.x, W)};top:${pct(ret.y, H)};width:${pct(ret.w, W)};height:${pct(ret.h, H)}` });
+    camadas.insertBefore(mini, camadas.querySelector('.sm-regioes'));
+    const foto = h('canvas', { class: 'sm-pedaco-foto', 'aria-hidden': 'true' });
+    const fundo = h('canvas', { class: 'sm-pedaco-fundo', 'aria-hidden': 'true' });
+    const vida = h('canvas', { class: 'sm-ilha-vida', 'aria-hidden': 'true' });
+    const quadro = h('div', { class: 'sm-pedaco-quadro' }, foto, vida);
+    const telaNevoaPerto = h('canvas', { class: 'sm-pedaco-nevoa', 'aria-hidden': 'true' });
+    const camada = h('div', { class: `sm-pedaco de-${nome}`, 'aria-label': rotulo }, fundo, quadro, telaNevoaPerto);
+    let visivel = false, cheio = false, espera = 0, ligado = false, pronto = null;
+    // preparado logo que o mapa abre, para já aparecer no mapa e estar pronto no clique
+    const prepararJa = () => (pronto ||= preparar(foto, fundo, mini));
+    function voo() {
+      const R = raiz.getBoundingClientRect();
+      let S;
+      if (alvoCamera) {
+        const b = base(), s = b.w / W, { tx, ty, z } = alvoCamera;
+        S = { left: b.x + tx + z * ret.x * s, top: b.y + ty + z * ret.y * s, width: z * ret.w * s };
+      } else S = mini.getBoundingClientRect();
+      const qw = quadro.offsetWidth;
+      if (!qw) return;
+      camada.style.setProperty('--de', `translate(${(S.left - R.left - quadro.offsetLeft).toFixed(1)}px, ${(S.top - R.top - quadro.offsetTop).toFixed(1)}px) scale(${(S.width / qw).toFixed(4)})`);
     }
+    function mostrar(sim) {
+      clearTimeout(espera);
+      if (sim) {
+        if (!ligado) {
+          ligado = true;
+          prepararJa();
+          agua().then(a => animar({ telaPerto: vida, telaNevoa: telaNevoaPerto, quadro, camada, raiz, agua: a, ativo: () => visivel }));
+        }
+        visivel = true;
+        espera = setTimeout(() => {
+          raiz.classList.remove('voa');
+          voo();
+          void quadro.offsetWidth;            // o navegador guarda o ponto de partida antes de voar
+          raiz.classList.add('voa');
+          camada.classList.add('aberto');
+          espera = setTimeout(() => { cheio = true; raiz.classList.remove('voa'); }, 1250);
+        }, 950);
+      } else {
+        cheio = false;
+        if (!camada.classList.contains('aberto')) { visivel = false; return; }
+        voo();
+        raiz.classList.add('voa');
+        camada.classList.remove('aberto');
+        espera = setTimeout(() => { visivel = false; raiz.classList.remove('voa'); }, 1150);
+      }
+    }
+    camada.addEventListener('click', e => {
+      // fora do pedaço (na névoa e na mata borrada) afasta; dentro dele, nada
+      const q = quadro.getBoundingClientRect();
+      if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) afastar();
+    });
+    return { camada, preparar: prepararJa, mostrar, cheio: () => cheio, aberto: () => camada.classList.contains('aberto') };
   }
-  floresta.addEventListener('click', e => {
-    // fora do pedaço (na névoa e na mata borrada) afasta; dentro dele, nada por enquanto
-    const q = quadroFloresta.getBoundingClientRect();
-    if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) afastar();
-  });
+  const PEDACOS = {
+    'floresta-2': criarPedaco({ nome: 'floresta', rotulo: 'Um pedaço da floresta do leste, de perto', ret: MINI_FLORESTA,
+      preparar: prepararFloresta, carregarAgua: () => carregarAgua(), animar: animarFloresta }),
+    pantano: criarPedaco({ nome: 'pantano', rotulo: 'O pântano, de perto', ret: MINI_PANTANO,
+      preparar: prepararPantano, carregarAgua: carregarAguaDoPantano, animar: animarPantano }),
+  };
+  const pedacos = Object.values(PEDACOS);
 
-  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, floresta, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), ilhaLuz, painel);
+  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, ...pedacos.map(p => p.camada), telaNevoa,
+    h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), ilhaLuz, painel);
   const { costa, jardim } = caminhosDaCosta();
-  const terraFirme = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
+  const terraFirme = `${costa}Z`;
   requestAnimationFrame(function ligar() {
     if (!raiz.isConnected) { requestAnimationFrame(ligar); return; }
-    prepararAFloresta();   // já aparece no mapa
+    for (const p of pedacos) p.preparar();   // já aparecem no mapa
     pronta.then(ok => {
       if (!raiz.isConnected) return;
       // o mar do mapa grande (a costa e a ilhota) e o mar da ilha de perto (parado até ela aparecer)
       const ilhota = ok ? { caminhos: [terraFirme], imagens: [{ img: imgIlha, ...MINI }] } : { caminhos: [terraFirme, jardim], imagens: [] };
-      if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, ...ilhota, W, H, ativo: () => !ilhaCheia && !florestaCheia })) raiz.classList.add('sem-webgl');
+      if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, ...ilhota, W, H, ativo: () => !ilhaCheia && !pedacos.some(p => p.cheio()) })) raiz.classList.add('sem-webgl');
       if (!ok) return;
       emTerra = criarMascara(imgIlha);
-      ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, caminhos: [], imagens: [{ img: imgIlha, ...RETANGULO }], W, H, ativo: () => ilhaVisivel });
+      ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, caminhos: [], imagens: [{ img: imgIlha, ...RETANGULO }], W, H: HQ, ativo: () => ilhaVisivel });
       animarIlha({ telaBaixo: telaFolhas, telaCima: telaLuz, quadro: quadroIlha, raiz, emTerra: (x, y) => emTerra(x, y), ativo: () => ilhaVisivel,
         realce: () => {
           const p = pontoSob || pontoEscolhido;
@@ -366,14 +396,35 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
 
   // ---------- A câmera ----------
   let aberta = null, alvoCamera = null;
+  const entre = (v, a, b) => Math.min(Math.max(v, a), b);
   const deLado = () => matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches ? 'baixo' : 'lado';
-  // Onde a câmera está sem zoom: a caixa do mapa na tela, sem a transformação.
+  // Onde a câmera está sem zoom e sem arrastar: a caixa do mapa na tela, sem a transformação.
   function base() {
     const p = palco.getBoundingClientRect();
-    return { x: p.left + camera.offsetLeft - palco.scrollLeft, y: p.top + camera.offsetTop - palco.scrollTop, w: camera.offsetWidth, h: camera.offsetHeight };
+    return { x: p.left + camera.offsetLeft, y: p.top + camera.offsetTop, w: camera.offsetWidth, h: camera.offsetHeight };
   }
+
+  // Para onde o mapa foi arrastado (o canto de cima à esquerda, em pixels; sempre cobrindo a tela).
+  let olhar = null;
+  function prenderOlhar() {
+    olhar.x = entre(olhar.x, Math.min(0, palco.clientWidth - camera.offsetWidth), 0);
+    olhar.y = entre(olhar.y, Math.min(0, palco.clientHeight - camera.offsetHeight), 0);
+  }
+  const mostrarOlhar = () => { if (olhar) camera.style.transform = `translate(${olhar.x.toFixed(1)}px, ${olhar.y.toFixed(1)}px)`; };
+  // Onde começa: a faixa do esboço (os 900 de cima) no meio da tela, como antes; numa tela em pé, na intersecção,
+  // entre as duas florestas.
+  function comecarOlhar() {
+    if (!palco.isConnected || !palco.clientWidth) { requestAnimationFrame(comecarOlhar); return; }
+    const cw = camera.offsetWidth, pw = palco.clientWidth, ph = palco.clientHeight;
+    const emPe = matchMedia('(max-aspect-ratio: 1/1)').matches;
+    olhar = { x: emPe ? pw / 2 - (CENTRO / W) * cw : (pw - cw) / 2, y: (ph - (cw * HQ) / W) / 2 };
+    prenderOlhar();
+    if (!aberta) { camera.style.transition = 'none'; mostrarOlhar(); void camera.offsetWidth; camera.style.transition = ''; }
+  }
+  requestAnimationFrame(comecarOlhar);
+
   function mirar(r) {
-    if (!r) { camera.style.transform = ''; alvoCamera = null; return; }
+    if (!r) { alvoCamera = null; camera.style.transform = ''; mostrarOlhar(); return; }
     const b = base(), s = b.w / W, c = caixaDe(r);
     const lado = deLado();
     const area = lado === 'lado'
@@ -382,7 +433,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     const aw = area.x1 - area.x0, ah = area.y1 - area.y0;
     const z = Math.max(1.3, Math.min(2.8, Math.min((aw * 0.86) / (c.w * s), (ah * 0.86) / (c.h * s))));
     // A câmera não passa da beira do mapa: a tela fica sempre coberta por ele.
-    const p = palco.getBoundingClientRect(), entre = (v, a, b) => Math.min(Math.max(v, a), b);
+    const p = palco.getBoundingClientRect();
     const tx = entre((area.x0 + aw / 2) - b.x - z * c.x * s, p.right - b.x - z * b.w, p.left - b.x);
     const ty = entre((area.y0 + ah / 2) - b.y - z * c.y * s, p.bottom - b.y - z * b.h, p.top - b.y);
     alvoCamera = { tx: +tx.toFixed(1), ty: +ty.toFixed(1), z: +z.toFixed(3) };
@@ -400,7 +451,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     painel.setAttribute('aria-hidden', 'false');
     mirar(r);
     mostrarIlha(chave === 'jardim');
-    mostrarFloresta(chave === 'floresta-2');
+    for (const [k, p] of Object.entries(PEDACOS)) p.mostrar(k === chave);
   }
   function afastar() {
     if (!aberta) return;
@@ -408,12 +459,12 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     pontoEscolhido = null;
     for (const g of camadas.querySelectorAll('.sm-regiao')) g.classList.remove('escolhida');
     painel.setAttribute('aria-hidden', 'true');
-    // da ilha de perto: primeiro ela volta a ser a ilhota, depois a câmera se afasta
-    const daIlha = raiz.classList.contains('na-ilha') || raiz.classList.contains('na-floresta');
+    // de perto: primeiro o pedaço volta a ser o do mapa, depois a câmera se afasta
+    const dePerto = raiz.classList.contains('na-ilha') || pedacos.some(p => p.aberto());
     mostrarIlha(false);
-    mostrarFloresta(false);
+    for (const p of pedacos) p.mostrar(false);
     clearTimeout(esperaCamera);
-    esperaCamera = setTimeout(() => { raiz.classList.remove('perto'); mirar(null); }, daIlha ? 1000 : 0);
+    esperaCamera = setTimeout(() => { raiz.classList.remove('perto'); mirar(null); }, dePerto ? 1000 : 0);
   }
   camadas.addEventListener('click', e => {
     const g = e.target.closest?.('.sm-regiao');
@@ -426,21 +477,49 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   });
   palco.addEventListener('click', e => { if (e.target === palco) afastar(); });
   fechar.addEventListener('click', afastar);
+
+  // ---------- Arrastar para olhar ----------
+  // Segurar e puxar (mouse ou dedo) move o mapa; a rodinha não faz nada. Só depois de andar uns pixels conta como
+  // arrastar, e aí o clique que vem ao soltar não abre a região onde o mouse parou.
+  let puxando = null, acabouDeArrastar = false;
+  palco.addEventListener('pointerdown', e => {
+    if (aberta || !olhar || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    puxando = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: olhar.x, oy: olhar.y, andou: false };
+  });
+  palco.addEventListener('pointermove', e => {
+    if (!puxando || e.pointerId !== puxando.id) return;
+    const dx = e.clientX - puxando.x, dy = e.clientY - puxando.y;
+    if (!puxando.andou) {
+      if (Math.hypot(dx, dy) < 6) return;
+      puxando.andou = true;
+      try { palco.setPointerCapture(e.pointerId); } catch { /* o dedo já saiu */ }
+      raiz.classList.add('arrastando');
+    }
+    olhar.x = puxando.ox + dx; olhar.y = puxando.oy + dy;
+    prenderOlhar(); mostrarOlhar();
+  });
+  const soltar = e => {
+    if (!puxando || e.pointerId !== puxando.id) return;
+    if (puxando.andou) { acabouDeArrastar = true; setTimeout(() => { acabouDeArrastar = false; }, 0); }
+    puxando = null;
+    raiz.classList.remove('arrastando');
+  };
+  palco.addEventListener('pointerup', soltar);
+  palco.addEventListener('pointercancel', soltar);
+  raiz.addEventListener('click', e => { if (acabouDeArrastar) { acabouDeArrastar = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  palco.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+  palco.addEventListener('dragstart', e => e.preventDefault());
+
   // Esc fecha o painel antes de sair do mapa.
   const teclaEsc = e => {
     if (!raiz.isConnected) { document.removeEventListener('keydown', teclaEsc, true); return; }
     if (e.key === 'Escape' && aberta) { e.preventDefault(); e.stopImmediatePropagation(); afastar(); }
   };
   document.addEventListener('keydown', teclaEsc, true);
-  addEventListener('resize', () => { if (aberta && raiz.isConnected) mirar(aberta); });
-
-  // Em tela em pé o mapa rola para os lados: começa na intersecção, entre as duas florestas.
-  const centrar = () => {
-    if (!palco.isConnected) { requestAnimationFrame(centrar); return; }
-    if (!matchMedia('(max-aspect-ratio: 1/1)').matches) return;
-    const sobra = palco.scrollWidth - palco.clientWidth;
-    if (sobra > 0) palco.scrollLeft = Math.max(0, Math.min(sobra, camera.offsetLeft + (CENTRO / W) * camera.offsetWidth - palco.clientWidth / 2));
-  };
-  requestAnimationFrame(centrar);
+  addEventListener('resize', () => {
+    if (!raiz.isConnected) return;
+    if (olhar) prenderOlhar();
+    if (aberta) mirar(aberta); else mostrarOlhar();
+  });
   return raiz;
 }
