@@ -1,22 +1,22 @@
 // A floresta da direita (floresta-2, a leste) de perto. A imagem é um pedaço dela que o usuário montou no Inkarnate
-// (fundo/sonhar/floresta-leste.webp, 1336 × 2000); a floresta continua para os lados, então as bordas do pedaço
+// (fundo/sonhar/floresta-leste.webp, 2000 × 1336, girada 90° para a direita, como o usuário pediu); a floresta continua para os lados, então as bordas do pedaço
 // somem numa névoa que se mexe, por cima de um fundo borrado da própria floresta. Mais adiante, ligado a ela, há um
 // pântano (ainda por vir, na mesma região).
 // Aqui fica a vida da cena: pétalas das cerejeiras caindo (as que caem no riacho descem boiando), o brilho da água
-// e a névoa das bordas. A máscara da água (floresta-leste-agua.png, 334 × 500) foi tirada das cores da imagem.
+// e a névoa das bordas. A máscara da água (floresta-leste-agua.png, 500 × 334) foi tirada das cores da imagem.
 
-export const IMAGEM_FLORESTA = './fundo/sonhar/floresta-leste.webp?v=123';
-const MASCARA_AGUA = './fundo/sonhar/floresta-leste-agua.png?v=123';
-export const IW = 1336, IH = 2000;
+export const IMAGEM_FLORESTA = './fundo/sonhar/floresta-leste.webp?v=124';
+const MASCARA_AGUA = './fundo/sonhar/floresta-leste-agua.png?v=124';
+export const IW = 2000, IH = 1336;
 
 // As cerejeiras (centro e raio, em pixels da imagem): de onde caem as pétalas.
-const CEREJEIRAS = [[1015, 215, 75], [770, 430, 80], [155, 530, 45], [640, 880, 100], [1090, 1060, 70], [595, 1165, 45],
-  [145, 1315, 70], [565, 1565, 50], [1150, 1545, 85], [1065, 1890, 55], [95, 1935, 45]];
+const CEREJEIRAS = [[1785, 1015, 75], [1570, 770, 80], [1470, 155, 45], [1120, 640, 100], [940, 1090, 70], [835, 595, 45],
+  [685, 145, 70], [435, 565, 50], [455, 1150, 85], [110, 1065, 55], [65, 95, 45]];
 const ROSAS = ['#f6cad9', '#eaa8c2', '#fbe0ea', '#dc93b1', '#f2b8cd'];
 
 // Prepara as duas telas paradas, uma vez: o pedaço com as bordas sumindo (transparentes) e o fundo borrado da mata
 // (a imagem bem pequena, esticada: fica borrada sozinha). Feito no canvas, sem máscara nem filtro de CSS.
-export async function prepararFloresta(telaFoto, telaFundo) {
+export async function prepararFloresta(telaFoto, telaFundo, telaMini = null) {
   const img = new Image();
   img.src = IMAGEM_FLORESTA;
   try { await img.decode(); } catch { return false; }
@@ -25,20 +25,33 @@ export async function prepararFloresta(telaFoto, telaFundo) {
   c.drawImage(img, 0, 0, IW, IH);
   c.globalCompositeOperation = 'destination-in';
   const lados = c.createLinearGradient(0, 0, IW, 0);
-  lados.addColorStop(0, 'rgba(0,0,0,0)'); lados.addColorStop(0.09, '#000'); lados.addColorStop(0.91, '#000'); lados.addColorStop(1, 'rgba(0,0,0,0)');
+  lados.addColorStop(0, 'rgba(0,0,0,0)'); lados.addColorStop(0.07, '#000'); lados.addColorStop(0.93, '#000'); lados.addColorStop(1, 'rgba(0,0,0,0)');
   c.fillStyle = lados; c.fillRect(0, 0, IW, IH);
   const pontas = c.createLinearGradient(0, 0, 0, IH);
-  pontas.addColorStop(0, 'rgba(0,0,0,0)'); pontas.addColorStop(0.06, '#000'); pontas.addColorStop(0.94, '#000'); pontas.addColorStop(1, 'rgba(0,0,0,0)');
+  pontas.addColorStop(0, 'rgba(0,0,0,0)'); pontas.addColorStop(0.09, '#000'); pontas.addColorStop(0.91, '#000'); pontas.addColorStop(1, 'rgba(0,0,0,0)');
   c.fillStyle = pontas; c.fillRect(0, 0, IW, IH);
   c.globalCompositeOperation = 'source-over';
+  if (telaMini) {
+    telaMini.width = 800; telaMini.height = Math.round((800 * IH) / IW);
+    // no mapa as bordas somem mais, para o pedaço se misturar ao terreno
+    const m = telaMini.getContext('2d'), mw = telaMini.width, mh = telaMini.height;
+    m.drawImage(img, 0, 0, mw, mh);
+    m.globalCompositeOperation = 'destination-in';
+    for (const [x1, y1] of [[mw, 0], [0, mh]]) {
+      const gr = m.createLinearGradient(0, 0, x1, y1);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.2, '#000'); gr.addColorStop(0.8, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = gr; m.fillRect(0, 0, mw, mh);
+    }
+    m.globalCompositeOperation = 'source-over';
+  }
   // o fundo: reduzido em dois passos (fica liso), escurecido
   const meio = document.createElement('canvas');
-  meio.width = 134; meio.height = 200;
-  meio.getContext('2d').drawImage(img, 0, 0, 134, 200);
-  telaFundo.width = 34; telaFundo.height = 50;
+  meio.width = 200; meio.height = 134;
+  meio.getContext('2d').drawImage(img, 0, 0, 200, 134);
+  telaFundo.width = 50; telaFundo.height = 34;
   const f = telaFundo.getContext('2d');
-  f.drawImage(meio, 0, 0, 34, 50);
-  f.fillStyle = 'rgba(6,14,10,.42)'; f.fillRect(0, 0, 34, 50);
+  f.drawImage(meio, 0, 0, 50, 34);
+  f.fillStyle = 'rgba(6,14,10,.42)'; f.fillRect(0, 0, 50, 34);
   return true;
 }
 
@@ -74,14 +87,14 @@ export function animarFloresta({ telaPerto, telaNevoa, quadro, camada, raiz, agu
   };
   for (let i = 0; i < 50; i++) { const p = novaPetala(); p.z = Math.random(); petalas.push(p); }
   // a névoa: bolos de névoa espalhados pela beira do quadro, andando devagar ao longo dela
-  const bolos = Array.from({ length: 34 }, (_, i) => ({ t: i / 34 + acaso(-0.01, 0.01), fora: acaso(-0.04, 0.1), r: acaso(0.14, 0.26), v: acaso(-0.004, 0.004), fase: acaso(0, 6.3), a: acaso(0.22, 0.42) }));
-  const naBeira = (t, fora, w, h) => {      // um ponto do perímetro (t de 0 a 1), empurrado para fora (fora > 0) ou para dentro
+  const bolos = Array.from({ length: 40 }, (_, i) => ({ t: i / 34 + acaso(-0.01, 0.01), fora: acaso(-0.04, 0.1), r: acaso(0.14, 0.26), v: acaso(-0.004, 0.004), fase: acaso(0, 6.3), a: acaso(0.22, 0.42) }));
+  const naBeira = (t, fora, w, h, m) => {      // um ponto do perímetro (t de 0 a 1), empurrado para fora (fora > 0) ou para dentro
     t = ((t % 1) + 1) % 1;
     const per = 2 * (w + h), s = t * per;
-    if (s < w) return [s, -fora * w];
-    if (s < w + h) return [w + fora * w, s - w];
-    if (s < 2 * w + h) return [w - (s - w - h), h + fora * w];
-    return [-fora * w, h - (s - 2 * w - h)];
+    if (s < w) return [s, -fora * m];
+    if (s < w + h) return [w + fora * m, s - w];
+    if (s < 2 * w + h) return [w - (s - w - h), h + fora * m];
+    return [-fora * m, h - (s - 2 * w - h)];
   };
 
   let antes = performance.now(), t = 0;
@@ -124,8 +137,8 @@ export function animarFloresta({ telaPerto, telaNevoa, quadro, camada, raiz, agu
         p.x += (14 + Math.sin(t * 0.8 + p.giro) * 9) * dt * vento; p.y += (9 + Math.cos(t * 0.6 + p.giro) * 6) * dt * vento;
         if (p.z <= 0) { p.z = 0; p.chao = agua.eAgua(p.x, p.y) ? 'agua' : 'terra'; p.vida = 0; }
       } else if (p.chao === 'agua') {
-        p.x += 7 * dt * vento; p.y += 4 * dt * vento; p.giro += 0.2 * dt * vento;
-        if (!agua.eAgua(p.x, p.y)) { p.x -= 7 * dt * vento; p.y -= 4 * dt * vento; }   // não sobe na margem
+        p.x -= 4 * dt * vento; p.y += 7 * dt * vento; p.giro += 0.2 * dt * vento;
+        if (!agua.eAgua(p.x, p.y)) { p.x += 4 * dt * vento; p.y -= 7 * dt * vento; }   // não sobe na margem
       }
       const some = p.chao === 'terra' ? 1 - p.vida / 6 : p.chao === 'agua' ? 1 - p.vida / 12 : 1;
       if (some <= 0) { petalas.splice(i, 1); continue; }
@@ -147,11 +160,11 @@ export function animarFloresta({ telaPerto, telaNevoa, quadro, camada, raiz, agu
     if (telaNevoa.width !== nw || telaNevoa.height !== nh) { telaNevoa.width = nw; telaNevoa.height = nh; }
     cn.setTransform(kn, 0, 0, kn, 0, 0);
     cn.clearRect(0, 0, cam.width, cam.height);
-    const ox = q.left - cam.left, oy = q.top - cam.top;
+    const ox = q.left - cam.left, oy = q.top - cam.top, lado = Math.min(q.width, q.height) * 1.3;
     for (const b of bolos) {
       b.t += b.v * dt;
-      const [x, y] = naBeira(b.t, b.fora + Math.sin(t * 0.25 + b.fase) * 0.03, q.width, q.height);
-      const r = b.r * q.width * (1 + Math.sin(t * 0.3 + b.fase) * 0.12), a = b.a * (0.85 + Math.sin(t * 0.4 + b.fase * 2) * 0.15);
+      const [x, y] = naBeira(b.t, b.fora + Math.sin(t * 0.25 + b.fase) * 0.03, q.width, q.height, lado);
+      const r = b.r * lado * (1 + Math.sin(t * 0.3 + b.fase) * 0.12), a = b.a * (0.85 + Math.sin(t * 0.4 + b.fase * 2) * 0.15);
       const g = cn.createRadialGradient(ox + x, oy + y, 0, ox + x, oy + y, r);
       g.addColorStop(0, `rgba(196,210,222,${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(176,192,208,${(a * 0.45).toFixed(3)})`); g.addColorStop(1, 'rgba(160,178,196,0)');
       cn.fillStyle = g; cn.beginPath(); cn.arc(ox + x, oy + y, r, 0, Math.PI * 2); cn.fill();

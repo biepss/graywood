@@ -9,9 +9,9 @@
 //   as demarcações e os nomes (SVG que responde ao mouse) e a neblina que cerca a borda do mapa.
 // Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 
-import { ligarMarENevoa } from './sonhomar.js?v=123';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=123';
-import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=123';
+import { ligarMarENevoa } from './sonhomar.js?v=124';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=124';
+import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=124';
 
 const W = 1600, H = 900;
 const K = W / 1152;          // o esboço tem 1152 × 648
@@ -49,6 +49,8 @@ const LARGURA_MINI = 120;
 const MINI = retanguloNoMapa(JARDIM, LARGURA_MINI);
 const CONTORNO_JARDIM = [[-46, 2], [-38, -14], [-18, -22], [6, -20], [26, -24], [44, -14], [50, 2], [40, 16], [18, 20], [-4, 24], [-28, 20], [-42, 12]]
   .map(([x, y]) => [JARDIM[0] + x * 1.22, JARDIM[1] + y * 1.3]);
+// O pedaço da floresta da direita (a imagem do Inkarnate) também aparece no mapa, no meio da floresta-2, pequeno.
+const MINI_FLORESTA = { x: 1222, y: 834 - (90 * IH) / IW, w: 180, h: (180 * IH) / IW };
 // Onde o mapa começa numa tela em pé: a intersecção (3), entre as duas florestas.
 const CENTRO = 610 * K;
 
@@ -59,7 +61,7 @@ const REGIOES = [
   { chave: 'jardim', nome: 'Jardim das Hespérides', forma: CONTORNO_JARDIM, toque: 34, rotulo: [JARDIM[0], JARDIM[1] + 60], foco: [JARDIM[0], JARDIM[1] + 30, 340, 220] },
   { chave: 'floresta-4', nome: 'Floresta', forma: [...costaAte(-Infinity, xA), ...DIVISA_A.slice(1), [-100, FUNDO]], rotulo: P([[170, 420]])[0], foco: [...P([[190, 380]])[0], 520, 380] },
   { chave: 'intersecao', nome: 'A intersecção', forma: [...costaAte(xA, xB), ...DIVISA_B.slice(1), ...[...DIVISA_A].reverse().slice(0, -1)], rotulo: P([[520, 470]])[0], foco: [...P([[560, 440]])[0], 640, 420] },
-  { chave: 'floresta-2', nome: 'Floresta', forma: [...costaAte(xB, Infinity), ...[...DIVISA_B].reverse().slice(0, -1)], rotulo: P([[990, 610]])[0], foco: [...P([[1000, 610]])[0], 460, 330] },
+  { chave: 'floresta-2', nome: 'Floresta', forma: [...costaAte(xB, Infinity), ...[...DIVISA_B].reverse().slice(0, -1)], rotulo: [1498, 852], foco: [...P([[1000, 610]])[0], 460, 330] },
 ];
 // Para onde a câmera olha em cada região (o centro e o tamanho do recorte): o miolo dela, com um pouco do mar.
 const caixaDe = r => ({ x: r.foco[0], y: r.foco[1], w: r.foco[2], h: r.foco[3] });
@@ -145,6 +147,10 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   const mini = h('img', { class: 'sm-ilha-mini', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
     style: `left:${pct(MINI.x, W)};top:${pct(MINI.y, H)};width:${pct(MINI.w, W)}` });
   camadas.insertBefore(mini, camadas.querySelector('.sm-regioes'));
+  // e o pedaço da floresta da direita (desenhado quando a imagem carrega, com as bordas sumindo no terreno)
+  const miniFloresta = h('canvas', { class: 'sm-floresta-mini', 'aria-hidden': 'true',
+    style: `left:${pct(MINI_FLORESTA.x, W)};top:${pct(MINI_FLORESTA.y, H)};width:${pct(MINI_FLORESTA.w, W)};height:${pct(MINI_FLORESTA.h, H)}` });
+  camadas.insertBefore(miniFloresta, camadas.querySelector('.sm-regioes'));
   // O mapa ocupa a tela inteira (corta um pouco o que sobra); a câmera é o que se move ao aproximar.
   const camera = h('div', { class: 'sm-camera' }, camadas);
   const palco = h('div', { class: 'sm-palco' }, camera);
@@ -279,7 +285,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   ilha.addEventListener('pointerleave', () => { pontoSob = null; ilha.classList.remove('sobre-ponto'); });
 
   // ---------- A floresta da direita de perto (sonhofloresta.js) ----------
-  // Ao abrir a floresta-2, a câmera vai até ela e o pedaço que o usuário montou cresce do meio da floresta, cercado
+  // Ao abrir a floresta-2, a câmera vai até o pedaço que aparece no mapa e ele cresce até a tela de perto, cercado
   // de névoa (a floresta continua para os lados) e de um fundo borrado da própria mata.
   const fotoFloresta = h('canvas', { class: 'sm-floresta-foto', 'aria-hidden': 'true' });
   const fundoFloresta = h('canvas', { class: 'sm-floresta-fundo', 'aria-hidden': 'true' });
@@ -291,16 +297,14 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   let florestaVisivel = false, florestaCheia = false, esperaFloresta = 0, florestaLigada = false;
   // a floresta é preparada logo que o mapa abre (quando o navegador está à toa), para já estar pronta no clique
   let florestaPronta = null;
-  const prepararAFloresta = () => (florestaPronta ||= prepararFloresta(fotoFloresta, fundoFloresta));
-  // onde, no meio da floresta do mapa, fica o pedaço (para ele crescer dali)
-  const PEDACO = { x: 1380 - 26, y: 815 - 26 * (IH / IW), w: 52 };
+  const prepararAFloresta = () => (florestaPronta ||= prepararFloresta(fotoFloresta, fundoFloresta, miniFloresta));
   function vooFloresta() {
     const R = raiz.getBoundingClientRect();
     let S;
     if (alvoCamera) {
       const b = base(), s = b.w / W, { tx, ty, z } = alvoCamera;
-      S = { left: b.x + tx + z * PEDACO.x * s, top: b.y + ty + z * PEDACO.y * s, width: z * PEDACO.w * s };
-    } else S = { left: R.left + R.width / 2, top: R.top + R.height / 2, width: 40 };
+      S = { left: b.x + tx + z * MINI_FLORESTA.x * s, top: b.y + ty + z * MINI_FLORESTA.y * s, width: z * MINI_FLORESTA.w * s };
+    } else S = miniFloresta.getBoundingClientRect();
     const qw = quadroFloresta.offsetWidth;
     if (!qw) return;
     const s = S.width / qw;
@@ -343,7 +347,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   const terraFirme = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
   requestAnimationFrame(function ligar() {
     if (!raiz.isConnected) { requestAnimationFrame(ligar); return; }
-    (window.requestIdleCallback || (f => setTimeout(f, 800)))(() => { if (raiz.isConnected) prepararAFloresta(); });
+    prepararAFloresta();   // já aparece no mapa
     pronta.then(ok => {
       if (!raiz.isConnected) return;
       // o mar do mapa grande (a costa e a ilhota) e o mar da ilha de perto (parado até ela aparecer)
