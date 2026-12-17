@@ -7,7 +7,7 @@
 // nome, desde o próprio dia: é comemorado como um aniversário, no lugar do aniversário comum do dia importante.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { perguntar } from './pergunta.js?v=119';
+import { perguntar } from './pergunta.js?v=120';
 
 export const MESES = [
   ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],

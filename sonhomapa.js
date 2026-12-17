@@ -9,23 +9,14 @@
 //   as demarcações e os nomes (SVG que responde ao mouse) e a neblina que cerca a borda do mapa.
 // Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 
+import { ligarMarENevoa } from './sonhomar.js?v=120';
+
 const W = 1600, H = 900;
 const K = W / 1152;          // o esboço tem 1152 × 648
 let instancia = 0;           // os ids dos filtros mudam a cada mapa, para dois mapas na tela não se confundirem
 
 const P = pts => pts.map(([x, y]) => [x * K, y * K]);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-function sorteio(semente) {
-  let a = semente >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // Uma curva suave que passa por todos os pontos (Catmull-Rom virando curvas de Bézier).
 function suave(pts, fechada = true) {
@@ -39,15 +30,6 @@ function suave(pts, fechada = true) {
 }
 const reta = pts => `M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
 
-function dentro([x, y], poli) {
-  let sim = false;
-  for (let i = 0, j = poli.length - 1; i < poli.length; j = i++) {
-    const [xi, yi] = poli[i], [xj, yj] = poli[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) sim = !sim;
-  }
-  return sim;
-}
-
 // ---------- A geografia (do esboço) ----------
 // O litoral, ponto a ponto como no esboço (da esquerda para a direita); a terra fica embaixo dele.
 const LITORAL = P([[-40, 262], [0, 256], [50, 250], [100, 240], [155, 227], [220, 218], [270, 223], [310, 224], [335, 234],
@@ -55,7 +37,6 @@ const LITORAL = P([[-40, 262], [0, 256], [50, 250], [100, 240], [155, 227], [220
   [578, 410], [600, 432], [634, 452], [658, 478], [692, 500], [740, 505], [792, 506], [826, 520], [880, 537], [940, 546],
   [968, 534], [1002, 527], [1034, 532], [1056, 545], [1094, 558], [1122, 582], [1142, 612], [1160, 646], [1190, 700]]);
 const FUNDO = 700 * K;
-const TERRA = [...LITORAL, [1700, FUNDO], [-100, FUNDO], [-100, LITORAL[0][1]]];
 // As duas linhas tracejadas do esboço: entre a floresta 4 e a intersecção, e entre a intersecção e a floresta 2.
 const DIVISA_A = P([[350, 254], [362, 290], [363, 350], [345, 400], [335, 460], [355, 515], [375, 545], [370, 600], [372, 700]]);
 const DIVISA_B = P([[826, 520], [838, 548], [830, 575], [827, 605], [831, 635], [836, 700]]);
@@ -85,7 +66,7 @@ const filtroCosta = id => `<filter id="${id}" x="-10%" y="-10%" width="120%" hei
       <feDisplacementMap in="SourceGraphic" in2="r" scale="16" xChannelSelector="R" yChannelSelector="G"/>
     </filter>`;
 
-// O terreno, parado: água rasa, a terra pintada, a praia e o contorno.
+// O terreno, parado: a terra pintada, a praia e o contorno (a água é o mar de sonhomar.js, por baixo).
 function svgTerra(n) {
   const { costa, jardim } = caminhosDaCosta();
   const terra = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
@@ -109,14 +90,10 @@ function svgTerra(n) {
       <feComposite in="final" in2="SourceGraphic" operator="in"/>
     </filter>
     ${filtroCosta(`sm-costa-${n}`)}
-    <filter id="sm-borra-g-${n}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
     <filter id="sm-borra-m-${n}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
     <filter id="sm-borra-p-${n}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>
   </defs>
   <g filter="url(#sm-costa-${n})">
-    ${linhas(170, '#3f7fa8', '.22', `filter="url(#sm-borra-g-${n})"`)}
-    ${linhas(80, '#5a9cbf', '.28', `filter="url(#sm-borra-g-${n})"`)}
-    ${linhas(26, '#8cc3d8', '.35', `filter="url(#sm-borra-m-${n})"`)}
     <g filter="url(#sm-terreno-${n})" fill="#000">${formas}</g>
     <g clip-path="url(#sm-so-terra-${n})">
       ${linhas(30, '#1d2a1b', '.4', `filter="url(#sm-borra-m-${n})"`)}
@@ -124,31 +101,6 @@ function svgTerra(n) {
     </g>
     ${linhas(1.6, '#2b2a22', '.75')}
   </g>
-</svg>`;
-}
-
-// A espuma na beira, sozinha numa camada: ela "respira" sem mexer no terreno.
-function svgEspuma(n) {
-  const { costa, jardim } = caminhosDaCosta();
-  return `<svg class="sm-camada sm-espuma" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-  <defs>${filtroCosta(`sm-costa-e-${n}`)}<filter id="sm-borra-e-${n}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
-  <g filter="url(#sm-costa-e-${n})"><g fill="none" stroke="#eef7f8" stroke-width="5.5" stroke-linejoin="round" filter="url(#sm-borra-e-${n})">
-    <path d="${costa}"/><path d="${jardim}"/></g></g>
-</svg>`;
-}
-
-// O brilho das ondas: riscos curtos no mar aberto que acendem e somem, cada um no seu tempo.
-function svgOndas() {
-  const rnd = sorteio(5001), riscos = [];
-  for (let i = 0; riscos.length < 70 && i < 2000; i++) {
-    const x = rnd() * W, y = rnd() * H;
-    if ([[0, 0], [0, 70], [60, 40], [-60, 40]].some(([dx, dy]) => dentro([x + dx, y + dy], TERRA))) continue;
-    if (Math.hypot(x - JARDIM[0], y - JARDIM[1]) < 110) continue;
-    const l = 10 + rnd() * 18, tempo = 5 + rnd() * 6;
-    riscos.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)}q${(l / 2).toFixed(1)} -${(l / 6).toFixed(1)} ${l.toFixed(1)} 0" style="animation-duration:${tempo.toFixed(1)}s;animation-delay:-${(rnd() * tempo).toFixed(1)}s"/>`);
-  }
-  return `<svg class="sm-camada sm-ondas" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-  <g fill="none" stroke="#d6e6ff" stroke-width="1.6" stroke-linecap="round">${riscos.join('')}</g>
 </svg>`;
 }
 
@@ -173,21 +125,6 @@ function svgRegioes(n, nomeDe) {
 </svg>`;
 }
 
-// A borda do mundo: um anel de neblina em volta do mapa, de beirada irregular, que avança um pouco sobre ele.
-// A caixa da neblina é 220% do mapa (sobra 60% de cada lado), por isso a vista vai de -60% a 160%.
-function svgLimite(n) {
-  const [x0, y0, w, h] = [-0.6 * W, -0.6 * H, 2.2 * W, 2.2 * H];
-  return `<svg viewBox="${x0} ${y0} ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-  <defs><filter id="sm-beira-${n}" filterUnits="userSpaceOnUse" x="${x0}" y="${y0}" width="${w}" height="${h}">
-    <feTurbulence type="fractalNoise" baseFrequency=".0045 .006" numOctaves="4" seed="21" result="r"/>
-    <feDisplacementMap in="SourceGraphic" in2="r" scale="150" xChannelSelector="R" yChannelSelector="G" result="torto"/>
-    <feGaussianBlur in="torto" stdDeviation="26"/>
-  </filter></defs>
-  <path filter="url(#sm-beira-${n})" fill-rule="evenodd" fill="#9aaad2"
-    d="M${x0} ${y0}h${w}v${h}h${-w}Z M70 55h${W - 140}v${H - 110}h${-(W - 140)}Z"/>
-</svg>`;
-}
-
 // ---------- O mapa ----------
 // regioes: as linhas tipo regiao do banco; itens: todo o Sonhar (para achar o que mora em cada região);
 // hrefDe(x): para onde leva clicar numa criatura ou num lugar.
@@ -197,15 +134,13 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   const nomeDe = r => linhaDe(r)?.nome || r.nome;
 
   const camadas = h('div', { class: 'sm-desenho' });
-  camadas.innerHTML = svgTerra(n) + svgEspuma(n) + svgOndas() + svgRegioes(n, nomeDe);
-  const camera = h('div', { class: 'sm-camera' },
-    h('div', { class: 'sm-mar', 'aria-hidden': 'true' }, h('div', { class: 'sm-corrente' }), h('div', { class: 'sm-corrente sm-corrente-2' })),
-    camadas,
-    // A neblina que cerca a borda do mapa: o mundo acaba ali.
-    h('div', { class: 'sm-limite', 'aria-hidden': 'true' }, h('div', { class: 'sm-limite-anel' }),
-      h('div', { class: 'sm-limite-nuvens' }, h('div', { class: 'sm-limite-a' }), h('div', { class: 'sm-limite-b' }))));
-  camera.querySelector('.sm-limite-anel').innerHTML = svgLimite(n);
+  camadas.innerHTML = svgTerra(n) + svgRegioes(n, nomeDe);
+  // O mapa ocupa a tela inteira (corta um pouco o que sobra); a câmera é o que se move ao aproximar.
+  const camera = h('div', { class: 'sm-camera' }, camadas);
   const palco = h('div', { class: 'sm-palco' }, camera);
+  // O mar, atrás de tudo, e a névoa só na beirada da tela, na frente do mapa (sonhomar.js).
+  const telaMar = h('canvas', { class: 'sm-agua', 'aria-hidden': 'true' });
+  const telaNevoa = h('canvas', { class: 'sm-nevoa', 'aria-hidden': 'true' });
 
   // ---------- O painel do lado ----------
   const fechar = h('button', { type: 'button', class: 'sm-fechar', 'aria-label': 'Fechar e afastar o mapa' }, '×');
@@ -233,7 +168,12 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   }
 
   // ---------- A câmera ----------
-  const raiz = h('div', { class: 'sm-mapa' }, palco, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), painel);
+  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), painel);
+  const { costa, jardim } = caminhosDaCosta();
+  requestAnimationFrame(function ligar() {
+    if (!raiz.isConnected) { requestAnimationFrame(ligar); return; }
+    if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, caminhos: [`${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`, jardim], W, H })) raiz.classList.add('sem-webgl');
+  });
   let aberta = null;
   const deLado = () => matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)').matches ? 'baixo' : 'lado';
   // Onde a câmera está sem zoom: a caixa do mapa na tela, sem a transformação.
@@ -250,7 +190,10 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
       : { x0: 0, x1: innerWidth, y0: 56, y1: innerHeight - painel.offsetHeight };
     const aw = area.x1 - area.x0, ah = area.y1 - area.y0;
     const z = Math.max(1.3, Math.min(2.8, Math.min((aw * 0.86) / (c.w * s), (ah * 0.86) / (c.h * s))));
-    const tx = (area.x0 + aw / 2) - b.x - z * c.x * s, ty = (area.y0 + ah / 2) - b.y - z * c.y * s;
+    // A câmera não passa da beira do mapa: a tela fica sempre coberta por ele.
+    const p = palco.getBoundingClientRect(), entre = (v, a, b) => Math.min(Math.max(v, a), b);
+    const tx = entre((area.x0 + aw / 2) - b.x - z * c.x * s, p.right - b.x - z * b.w, p.left - b.x);
+    const ty = entre((area.y0 + ah / 2) - b.y - z * c.y * s, p.bottom - b.y - z * b.h, p.top - b.y);
     camera.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${z.toFixed(3)})`;
   }
   function abrir(chave) {
@@ -280,7 +223,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     const g = e.target.closest?.('.sm-regiao');
     if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(g.dataset.chave); }
   });
-  palco.addEventListener('click', e => { if (e.target === palco || e.target.closest?.('.sm-mar, .sm-limite')) afastar(); });
+  palco.addEventListener('click', e => { if (e.target === palco) afastar(); });
   fechar.addEventListener('click', afastar);
   // Esc fecha o painel antes de sair do mapa.
   const teclaEsc = e => {
@@ -293,6 +236,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   // Em tela em pé o mapa rola para os lados: começa na intersecção, entre as duas florestas.
   const centrar = () => {
     if (!palco.isConnected) { requestAnimationFrame(centrar); return; }
+    if (!matchMedia('(max-aspect-ratio: 1/1)').matches) return;
     const sobra = palco.scrollWidth - palco.clientWidth;
     if (sobra > 0) palco.scrollLeft = Math.max(0, Math.min(sobra, camera.offsetLeft + (CENTRO / W) * camera.offsetWidth - palco.clientWidth / 2));
   };
