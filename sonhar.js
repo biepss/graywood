@@ -10,11 +10,11 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=125';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=125';
-import { tocarPeso, tocarFalha } from './sonho.js?v=125';
-import { emPassagem } from './nevoa.js?v=125';
-import { criarMapa } from './sonhomapa.js?v=125';
+import { TEMAS } from './temas.js?v=126';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=126';
+import { tocarPeso, tocarFalha } from './sonho.js?v=126';
+import { emPassagem } from './nevoa.js?v=126';
+import { criarMapa } from './sonhomapa.js?v=126';
 
 const VERSAO = 'v=109';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -96,9 +96,17 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   const passo = lado => h('a', { class: `sonhar-passo ${lado < 0 ? 'antes' : 'depois'}`, hidden: true, onclick: () => { entrada = lado; } },
     h('span', { class: 'sonhar-seta', 'aria-hidden': 'true' }, lado < 0 ? '‹' : '›'), h('span', { class: 'sonhar-passo-nome', 'aria-hidden': 'true' }));
   const passos = [passo(-1), passo(1)];
+  // No alto: o Mapa (um link) e duas gavetas, Criaturas e Estruturas, que se abrem logo embaixo, por cima do mapa,
+  // sem sair dele (v126, pedido do usuário). As telas grandes antigas (#sonhar/criaturas e #sonhar/estruturas)
+  // ainda abrem por link, mas nada leva a elas.
+  const gaveta = h('div', { class: 'sonhar-gaveta', id: 'sonhar-gaveta', hidden: true });
+  let gavetaAberta = null;
   const abasTopo = h('nav', { class: 'sonhar-abas', 'aria-label': 'Partes do Sonhar' },
-    ABAS.map(([id, rotulo, href]) => h('a', { class: 'sonhar-aba', href, 'data-aba': id }, rotulo)));
-  const raiz = h('div', { class: 'sonhar', hidden: true, tabindex: '-1' }, alto, palco, passos, voltar, abasTopo,
+    h('a', { class: 'sonhar-aba', href: '#sonhar', 'data-aba': MAPA, onclick: () => fecharGaveta() }, 'Mapa'),
+    [[SERES, 'Criaturas'], [ESTRUTURAS, 'Estruturas']].map(([id, rotulo]) =>
+      h('button', { type: 'button', class: 'sonhar-aba', 'data-aba': id, 'aria-expanded': 'false', 'aria-controls': 'sonhar-gaveta',
+        onclick: () => (gavetaAberta === id ? fecharGaveta() : abrirGaveta(id)) }, rotulo, h('span', { class: 'sonhar-aba-seta', 'aria-hidden': 'true' }, '⌄'))));
+  const raiz = h('div', { class: 'sonhar', hidden: true, tabindex: '-1' }, alto, palco, passos, voltar, abasTopo, gaveta,
     h('button', { type: 'button', class: 'sonhar-link sonhar-acordar', onclick: () => acordar() }, 'acordar'),
     h('div', { class: 'sonhar-baixo' }, mais, mudar));
   document.body.append(raiz);
@@ -447,7 +455,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     return anim.finished.then(() => { if (!fechar) el.classList.remove('com-rasgo'); });
   }
   const origemDe = id => {
-    const p = portais.find(x => x.id === id) || vagantes.find(v => v.el.getAttribute('href') === `#sonhar/${id}`);
+    if (deIcone?.href === `#sonhar/${id}`) { const o = deIcone; deIcone = null; return o; }
+    const p =portais.find(x => x.id === id) || vagantes.find(v => v.el.getAttribute('href') === `#sonhar/${id}`);
     const bolha = !p && cena?.el.querySelector(`.sonhar-ser[href="#sonhar/${id}"] .sonhar-bolha`)?.getBoundingClientRect();
     if (bolha?.width) return { x: bolha.left + bolha.width / 2, y: bolha.top + bolha.height / 2, w: bolha.width };
     return p && p.el.isConnected ? { x: p.x, y: p.y, w: portais.includes(p) ? largura : 110, rasgo: p.rasgo } : { x: innerWidth / 2, y: innerHeight / 2, w: 200 };
@@ -468,8 +477,9 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     // A criatura volta para de onde se chegou nela: o lugar onde vive ou a tela das criaturas.
     const volta = cena?.id === x.id ? cena.volta
       : casa && cena?.id === casa.id ? { href: `#sonhar/${casa.id}`, nome: casa.nome }
-      : deCriatura ? { href: `#sonhar/${SERES}`, nome: 'Criaturas' }
-      : x.tipo === 'estrutura' ? { href: `#sonhar/${ESTRUTURAS}`, nome: 'Estruturas' } : { href: '#sonhar', nome: 'voltar ao mapa' };
+      : cena?.id === SERES ? { href: `#sonhar/${SERES}`, nome: 'Criaturas' }
+      : cena?.id === ESTRUTURAS ? { href: `#sonhar/${ESTRUTURAS}`, nome: 'Estruturas' }
+      : { href: `#sonhar/${MAPA}`, nome: 'voltar ao mapa' };
     const nova = { id: x.id, el: null, volta };
     const vivem = x.tipo === 'lugar' ? dos('criatura').filter(c => c.lugar_id === x.id) : [];
     const soltos = vivem.map((c, i) => ({ ...criatura(c, i), onde: nova }));
@@ -482,8 +492,9 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       soltos.map(v => v.el),
       h('div', { class: 'sonhar-texto' },
         (deCriatura || x.tipo === 'estrutura') && h('div', { class: 'sonhar-origem' },
-          deCriatura ? h('a', { href: `#sonhar/${SERES}` }, naturezaDe(x) === 'pesadelo' ? 'Pesadelo' : 'Sonho') : h('a', { href: `#sonhar/${ESTRUTURAS}` }, 'Estrutura'),
-          casa && (casa.tipo === 'regiao' ? h('a', { href: '#sonhar' }, casa.nome) : h('a', { href: `#sonhar/${casa.id}` }, casa.nome)),
+          h('button', { type: 'button', class: 'sonhar-origem-tipo', onclick: () => abrirGaveta(deCriatura ? SERES : ESTRUTURAS) },
+            deCriatura ? (naturezaDe(x) === 'pesadelo' ? 'Pesadelo' : 'Sonho') : 'Estrutura'),
+          casa && (casa.tipo === 'regiao' ? h('a', { href: `#sonhar/${MAPA}` }, regiaoComLado(casa)) : h('a', { href: `#sonhar/${casa.id}` }, casa.nome)),
           x.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado')),
         h('h2', null, x.nome),
         relato));
@@ -590,9 +601,84 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     // O "+" de baixo só fica dentro de um lugar (nasce uma criatura nele); nas abas cada tela tem o seu "+".
     if (mais) { rotuloMais.textContent = 'nova criatura'; mais.hidden = x?.tipo !== 'lugar'; }
     for (const a of abasTopo.children) {
-      if (cena && a.dataset.aba === cena.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      const aqui = a.tagName === 'A' ? cena?.id === MAPA && !gavetaAberta : gavetaAberta === a.dataset.aba;
+      if (aqui) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      if (a.tagName === 'BUTTON') a.setAttribute('aria-expanded', String(gavetaAberta === a.dataset.aba));
     }
   }
+
+  // ---------- As gavetas do alto ----------
+  // Criaturas: os ícones, sonhos de um lado e pesadelos do outro. Estruturas: os nomes, juntos pela região onde ficam.
+  const regiaoComLado = r => {
+    const regioes = dos('regiao');
+    return r.nome + (r.tipo === 'regiao' && regioes.filter(o => o.nome === r.nome).length > 1 ? ({ 'floresta-4': ' (oeste)', 'floresta-2': ' (leste)' }[r.mapa] || '') : '');
+  };
+  function encherGaveta(qual) {
+    const novo = (rotulo, fazer) => api && h('button', { type: 'button', class: 'sonhar-gaveta-mais', title: rotulo, 'aria-label': rotulo, onclick: () => { fecharGaveta(); fazer(); } }, '+');
+    if (qual === SERES) {
+      gaveta.replaceChildren(...LADOS.slice().reverse().map(l => {
+        const seres = dos('criatura').filter(c => naturezaDe(c) === l.natureza);
+        return h('section', { class: `sonhar-gaveta-grupo de-${l.natureza}` },
+          h('h3', null, l.nome, novo(l.novo, () => abrirForma(null, l.natureza))),
+          seres.length ? h('div', { class: 'sonhar-icones' }, seres.map((c, i) => {
+            const a = h('a', { class: `sonhar-icone de-${l.natureza}`, href: `#sonhar/${c.id}`, title: c.planejado ? `${c.nome} (planejado)` : c.nome },
+              h('span', { class: 'sonhar-bolha' }, imagem(capaDe(c), fotoDe(c) ? null : paisagem(c.fundo)?.foco)),
+              h('span', { class: 'sonhar-icone-nome' }, c.nome),
+              c.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado'));
+            a.style.setProperty('--i', i);
+            return a;
+          })) : h('p', { class: 'sonhar-vazio' }, l.vazio));
+      }));
+    } else {
+      const grupos = [];
+      for (const x of dos('estrutura')) {
+        const casa = x.lugar_id ? por(x.lugar_id) : null, chave = casa?.id ?? 0;
+        let g = grupos.find(o => o.chave === chave);
+        if (!g) grupos.push(g = { chave, casa, itens: [] });
+        g.itens.push(x);
+      }
+      grupos.sort((a, b) => (a.chave === 0) - (b.chave === 0) || (a.casa?.ordem ?? 0) - (b.casa?.ordem ?? 0));
+      gaveta.replaceChildren(h('section', { class: 'sonhar-gaveta-grupo de-obras' },
+        h('h3', null, 'Estruturas', novo('Nova estrutura', () => abrirForma(null, null, 'estrutura'))),
+        grupos.length ? grupos.map(g => h('div', { class: 'sonhar-obras' },
+          h('h4', null, g.casa ? regiaoComLado(g.casa) : 'Em nenhum lugar certo'),
+          g.itens.map(x => h('a', { class: 'sonhar-obra', href: `#sonhar/${x.id}` }, h('span', null, x.nome), x.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado')))))
+          : h('p', { class: 'sonhar-vazio' }, 'Nenhuma estrutura anotada ainda.')));
+    }
+  }
+  function abrirGaveta(qual) {
+    gavetaAberta = qual;
+    encherGaveta(qual);
+    gaveta.dataset.qual = qual;
+    gaveta.hidden = false;
+    gaveta.classList.remove('abrindo'); void gaveta.offsetWidth; gaveta.classList.add('abrindo');
+    acertarCantos();
+  }
+  function fecharGaveta() {
+    if (!gavetaAberta) return false;
+    gavetaAberta = null;
+    gaveta.hidden = true;
+    gaveta.replaceChildren();
+    acertarCantos();
+    return true;
+  }
+  // Escolher algo, ou clicar fora da gaveta (e fora das abas), fecha a gaveta.
+  // O rasgo da criatura escolhida se abre de onde estava o ícone dela (guardado antes de a gaveta fechar).
+  let deIcone = null;
+  gaveta.addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (!a) return;
+    const r = (a.querySelector('.sonhar-bolha') || a).getBoundingClientRect();
+    deIcone = { href: a.getAttribute('href'), x: r.left + r.width / 2, y: r.top + r.height / 2, w: Math.max(80, r.width) };
+    fecharGaveta();
+  });
+  // Esse clique de fora só fecha a gaveta: não chega ao mapa (não aproxima uma região sem querer).
+  let engolir = false;
+  raiz.addEventListener('pointerdown', e => {
+    if (gavetaAberta && !gaveta.contains(e.target) && !abasTopo.contains(e.target) && !forma?.contains(e.target)) { fecharGaveta(); engolir = true; }
+  });
+  raiz.addEventListener('click', e => { if (engolir) { engolir = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  raiz.addEventListener('pointerup', () => setTimeout(() => { engolir = false; }, 0));
   function seguir(lado) {
     const a = passos[lado < 0 ? 0 : 1];
     if (a.hidden) return false;
@@ -609,7 +695,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const revelar = revelarAgora;
     revelarAgora = false;
     const velha = cena;
-    const recua = !jaEsta && velha && por(velha.id)?.tipo === 'criatura' && velha.volta.href === `#sonhar/${nova.id}`;
+    const recua = !jaEsta && velha && ['criatura', 'estrutura'].includes(por(velha.id)?.tipo) && velha.volta.href === `#sonhar/${nova.id}`;
     const de = entrada && velha ? doLado(entrada, nova.id) : origemDe(nova.id);
     entrada = 0;
     cena = nova;
@@ -733,7 +819,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
         if (x.foto) await api.apagarFoto(x.foto).catch(() => {});
         await recarregar();
         fecharForma();
-        location.hash = x.tipo === 'criatura' ? `#sonhar/${SERES}` : x.tipo === 'estrutura' ? `#sonhar/${ESTRUTURAS}` : '#sonhar';
+        location.hash = '#sonhar';
       } catch (er) { apagar.disabled = false; erro.textContent = 'Não consegui apagar: ' + er.message; }
     } }, 'Apagar');
 
@@ -762,8 +848,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
         if (tipo === 'eco' && !x) { campoNome.value = campoAutor.value = ''; desenharEcos(); guardar.disabled = false; campoNome.focus(); return; }
         fecharForma();
         tocarPeso(2);
-        if (tipo === 'criatura' && !x && cena?.id !== SERES && por(cena?.id)?.tipo !== 'lugar') location.hash = `#sonhar/${SERES}`;
-        if (tipo === 'estrutura' && !x && cena?.id !== ESTRUTURAS) location.hash = `#sonhar/${ESTRUTURAS}`;
+        // Criando de uma gaveta, ela se abre de novo já com a novidade.
+        if (!x && (tipo === 'criatura' || tipo === 'estrutura') && cena?.id !== SERES && cena?.id !== ESTRUTURAS && por(cena?.id)?.tipo !== 'lugar') abrirGaveta(tipo === 'criatura' ? SERES : ESTRUTURAS);
       } catch (er) { guardar.disabled = false; erro.textContent = 'Não consegui guardar: ' + er.message; }
     } },
       titulo,
@@ -809,6 +895,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const id = cena?.id;
     vagantes = [];
     desenharCeu();
+    if (gavetaAberta) encherGaveta(gavetaAberta);
     if (id == null) return;
     if (id === SERES) { abrirSeres(true); return; }
     if (id === ESTRUTURAS) { abrirEstruturas(true); return; }
@@ -859,7 +946,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   function fechar() {
     if (!aberto) return;
     aberto = false;
-    fecharForma(); fecharCena(true);
+    fecharForma(); fecharGaveta(); fecharCena(true);
     pararFalha();
     clearTimeout(relogioEco);
     ecos.replaceChildren();
@@ -886,6 +973,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     if (e.key === 'Tab') { prender(e); return; }
     if (e.key === 'Escape') {
       if (forma) fecharForma();
+      else if (fecharGaveta()) { /* a gaveta fecha antes de tudo */ }
       else if (cena && !noTopo(cena.id)) location.hash = voltar.getAttribute('href');
       else acordar();
       return;
