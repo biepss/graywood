@@ -10,11 +10,11 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=126';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=126';
-import { tocarPeso, tocarFalha } from './sonho.js?v=126';
-import { emPassagem } from './nevoa.js?v=126';
-import { criarMapa } from './sonhomapa.js?v=126';
+import { TEMAS } from './temas.js?v=127';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=127';
+import { tocarPeso, tocarFalha } from './sonho.js?v=127';
+import { emPassagem } from './nevoa.js?v=127';
+import { criarMapa } from './sonhomapa.js?v=127';
 
 const VERSAO = 'v=109';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -497,6 +497,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
           casa && (casa.tipo === 'regiao' ? h('a', { href: `#sonhar/${MAPA}` }, regiaoComLado(casa)) : h('a', { href: `#sonhar/${casa.id}` }, casa.nome)),
           x.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado')),
         h('h2', null, x.nome),
+        // De qual mitologia ela vem (coluna mitologia): logo abaixo do nome.
+        x.mitologia && h('p', { class: 'sonhar-mitologia' }, x.mitologia),
         relato));
     vagantes.push(...soltos);
     trocarCena(nova, jaEsta);
@@ -758,6 +760,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     let natureza = queNatureza || naturezaDe(x || aqui || {});
     let tipo = x?.tipo || queTipo || 'criatura', fundo = x?.fundo || null, arquivo = null, tirarFoto = false;
     // Planejado: ainda não existe no Sonhar. Uma criatura nova já nasce planejada.
+    const campoMitologia = h('input', { type: 'text', maxlength: '120', autocomplete: 'off', placeholder: 'ex.: Mitologia nórdica' });
+    campoMitologia.value = x?.mitologia || '';
     const campoPlanejado = h('input', { type: 'checkbox' });
     campoPlanejado.checked = x ? !!x.planejado : true;
     const campoNome = h('input', { type: 'text', maxlength: '160', autocomplete: 'off' });
@@ -837,6 +841,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
           // Num lugar ou região antigos, a casa fica como estava.
           if (temCasa) campos.lugar_id = casa.value ? Number(casa.value) : null;
           campos.natureza = tipo === 'criatura' ? natureza : null;
+          if (tipo === 'criatura') campos.mitologia = campoMitologia.value.trim() || null;
           if (temCasa) campos.planejado = campoPlanejado.checked;
           if (arquivo) campos.foto = await api.enviarFoto(arquivo, valor);
           else if (tirarFoto) campos.foto = null;
@@ -857,6 +862,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       escolhaNatureza,
       linha('', rotuloNome, campoNome),
       linha('so-eco', 'Quem disse', campoAutor),
+      linha('so-criatura', 'Mitologia', campoMitologia),
       linha('sem-eco', 'O que é', campoTexto),
       linha('com-casa', rotuloCasa, casa),
       h('label', { class: 'sonhar-campo com-casa sonhar-marca' }, campoPlanejado, h('span', null, 'Planejado (ainda não existe no Sonhar)')),

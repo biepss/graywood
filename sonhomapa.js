@@ -9,9 +9,9 @@
 //   as demarcações e os nomes (SVG que responde ao mouse) e a neblina que cerca a borda do mapa.
 // Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 
-import { ligarMarENevoa } from './sonhomar.js?v=126';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=126';
-import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=126';
+import { ligarMarENevoa } from './sonhomar.js?v=127';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=127';
+import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=127';
 
 const W = 1600, H = 900;
 const K = W / 1152;          // o esboço tem 1152 × 648

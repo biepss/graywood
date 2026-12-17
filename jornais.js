@@ -4,7 +4,7 @@
 // Rotas: #jornais (todos) e #jornais/<id> (um aberto). O que se escreve salva sozinho, pouco depois de parar.
 // Clicar na página aproxima (e arrastar anda por ela). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=126';
+import { perguntar } from './pergunta.js?v=127';
 
 const ESPERA = 1200; // tempo parado de escrever até salvar (ms)
 
