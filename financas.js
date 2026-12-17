@@ -9,10 +9,10 @@
 // O quanto entrou e saiu de cada um é somado dos lançamentos do livro-caixa ligados a ele.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { parteCaixinhas } from './caixinhas.js?v=131';
-import { parteDespesas } from './despesas.js?v=131';
-import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=131';
-import { perguntar } from './pergunta.js?v=131';
+import { parteCaixinhas } from './caixinhas.js?v=132';
+import { parteDespesas } from './despesas.js?v=132';
+import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=132';
+import { perguntar } from './pergunta.js?v=132';
 
 const MOEDAS = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
 const SIGLA = Object.fromEntries(MOEDAS);

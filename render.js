@@ -1,20 +1,20 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=131';
-import { montarCalendario, MESES } from './calendario.js?v=131';
-import { montarCompras } from './compras.js?v=131';
-import { painelFichaJogo } from './fichajogo.js?v=131';
-import { painelFinancas } from './financas.js?v=131';
-import * as musica from './musica.js?v=131';
-import { ICONES } from './icones.js?v=131';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=131';
-import { painelMapa } from './mapa.js?v=131';
-import { criarMural } from './mural.js?v=131';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=131';
-import { criarSonhar } from './sonhar.js?v=131';
-import { perguntar, avisarNaTela } from './pergunta.js?v=131';
-import { painelJornais } from './jornais.js?v=131';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=132';
+import { montarCalendario, MESES } from './calendario.js?v=132';
+import { montarCompras } from './compras.js?v=132';
+import { painelFichaJogo } from './fichajogo.js?v=132';
+import { painelFinancas } from './financas.js?v=132';
+import * as musica from './musica.js?v=132';
+import { ICONES } from './icones.js?v=132';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=132';
+import { painelMapa } from './mapa.js?v=132';
+import { criarMural } from './mural.js?v=132';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=132';
+import { criarSonhar } from './sonhar.js?v=132';
+import { perguntar, avisarNaTela } from './pergunta.js?v=132';
+import { painelJornais } from './jornais.js?v=132';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1360,8 +1360,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=131' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=131' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=132' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=132' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2352,9 +2352,17 @@ const ABAS_OCULTAS = new Set(['obsidianas', 'arquivo', 'duvidas', 'conclusoes'])
 // Investigação e Jornais moram dentro de Objetivos (pedido do usuário): no menu só aparece Objetivos,
 // e as três se trocam pelas subabas no alto do painel. Os links (#investigacao, #jornais/3) seguem iguais.
 const SUBABAS_OBJETIVOS = [['objetivos', 'Objetivos'], ['investigacao', 'Investigação'], ['jornais', 'Jornais']];
-const abaNoMenu = id => (SUBABAS_OBJETIVOS.some(([s]) => s === id) ? 'objetivos' : id);
-const subabasObjetivos = atual => h('nav', { class: 'fin-partes obj-partes', 'aria-label': 'Partes de Objetivos' },
-  SUBABAS_OBJETIVOS.map(([id, rotulo]) => h('a', { href: `#${id}`, class: 'chip', 'aria-current': id === atual ? 'page' : null }, rotulo)));
+// v132 (pedido do usuário): do mesmo jeito, a Ficha mora dentro da aba do Vesper e Lugares dentro de Mapa.
+// O rótulo null é o nome do protagonista. Os links (#mecanica, #lugares/...) seguem iguais.
+const SUBABAS = {
+  visao: [['visao', null], ['mecanica', 'Ficha']],
+  objetivos: SUBABAS_OBJETIVOS,
+  mapa: [['mapa', 'Mapa'], ['lugares', 'Lugares']],
+};
+const abaNoMenu = id => Object.keys(SUBABAS).find(g => SUBABAS[g].some(([s]) => s === id)) || id;
+const subabas = (grupo, atual) => h('nav', { class: 'fin-partes obj-partes', 'aria-label': 'Partes da aba' },
+  SUBABAS[grupo].map(([id, rotulo]) => h('a', { href: `#${id}`, class: 'chip', 'aria-current': id === atual ? 'page' : null },
+    rotulo || protagonista()?.nome.split(' ')[0] || 'Visão geral')));
 
 export function desenharTudo(dados, raiz, opcoes = {}) {
   const d = {
@@ -2470,8 +2478,17 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     painelJornais({ h, painel, lista: d.jornais, api: opcoes.jornais || null, MESES, hoje: () => d.calendario_estado[0] || null }),
     painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
     painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
-  // As subabas de Objetivos ficam logo abaixo do título de cada uma das três.
-  for (const [id] of SUBABAS_OBJETIVOS) raiz.querySelector(`#painel-${id} > h2`)?.after(subabasObjetivos(id));
+  // As subabas ficam logo abaixo do título de cada parte (ou no alto, se ela não tem título). A página do Vesper
+  // é refeita a cada vez que abre, então as subabas dela entram em mostrarRota.
+  for (const [grupo, partes] of Object.entries(SUBABAS)) {
+    for (const [id] of partes) {
+      if (id === 'visao') continue;
+      const p = raiz.querySelector(`#painel-${id}`);
+      if (!p) continue;
+      const titulo = p.querySelector(':scope > h2');
+      if (titulo) titulo.after(subabas(grupo, id)); else p.prepend(subabas(grupo, id));
+    }
+  }
 
   if (!ouvindo) {
     window.addEventListener('hashchange', trocarRota);
@@ -2653,6 +2670,8 @@ function mostrarRota(rolar) {
       mesmaFicha = estado.fichaAberta === pessoa.id && !ficha.hidden;
       estado.fichaAberta = pessoa.id;
       ficha.replaceChildren(...paginaPessoa(pessoa, aba === 'pessoa' ? sub : alvo, base).filter(Boolean));
+      // Na página do Vesper, as subabas (ele e a Ficha) no alto.
+      if (ehProtagonista(pessoa)) ficha.prepend(subabas('visao', 'visao'));
     } else {
       ficha.replaceChildren(h('p', { class: 'intro' }, 'Pessoa não encontrada.'), h('a', { href: '#pessoas' }, '← Pessoas'));
     }
