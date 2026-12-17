@@ -86,7 +86,7 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 .sonhar-aro { position: absolute; inset: 0; filter: drop-shadow(0 0 3px rgba(226, 196, 255, .75)) drop-shadow(0 0 16px rgba(160, 100, 255, .6)); }
 .sonhar-olho {
   position: absolute; inset: 0; overflow: hidden; background: #0a0414; filter: brightness(1.12) saturate(1.1);
-  -webkit-mask: url(fundo/sonhar/mancha.webp?v=130) center / 100% 100% no-repeat; mask: url(fundo/sonhar/mancha.webp?v=130) center / 100% 100% no-repeat;
+  -webkit-mask: url(fundo/sonhar/mancha.webp?v=131) center / 100% 100% no-repeat; mask: url(fundo/sonhar/mancha.webp?v=131) center / 100% 100% no-repeat;
   animation: sonhar-pisca 13s var(--pisca, 0s) infinite; transition: transform 1s cubic-bezier(.2, .7, .2, 1), filter 1s;
 }
 .sonhar-olho img, .sonhar-olho video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 4s cubic-bezier(.2, .6, .2, 1), opacity 1.4s; }
@@ -115,9 +115,9 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 }
 @keyframes sonhar-acende { from { opacity: 0; } }
 /* Os lugares são rasgos na névoa: a beira é fumaça de verdade (três formas), e respira devagar. */
-.sonhar-portal:not(.de-olhos) .sonhar-olho { -webkit-mask-image: url(fundo/sonhar/rasgo-1.webp?v=130); mask-image: url(fundo/sonhar/rasgo-1.webp?v=130); animation: sonhar-respira-rasgo 7s var(--pisca, 0s) ease-in-out infinite alternate; }
-.sonhar-portal.rasgo-2 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-2 { -webkit-mask-image: url(fundo/sonhar/rasgo-2.webp?v=130); mask-image: url(fundo/sonhar/rasgo-2.webp?v=130); }
-.sonhar-portal.rasgo-3 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-3 { -webkit-mask-image: url(fundo/sonhar/rasgo-3.webp?v=130); mask-image: url(fundo/sonhar/rasgo-3.webp?v=130); }
+.sonhar-portal:not(.de-olhos) .sonhar-olho { -webkit-mask-image: url(fundo/sonhar/rasgo-1.webp?v=131); mask-image: url(fundo/sonhar/rasgo-1.webp?v=131); animation: sonhar-respira-rasgo 7s var(--pisca, 0s) ease-in-out infinite alternate; }
+.sonhar-portal.rasgo-2 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-2 { -webkit-mask-image: url(fundo/sonhar/rasgo-2.webp?v=131); mask-image: url(fundo/sonhar/rasgo-2.webp?v=131); }
+.sonhar-portal.rasgo-3 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-3 { -webkit-mask-image: url(fundo/sonhar/rasgo-3.webp?v=131); mask-image: url(fundo/sonhar/rasgo-3.webp?v=131); }
 .chegando .sonhar-portal:not(.de-olhos) .sonhar-olho { animation: sonhar-rasga 1.9s calc(var(--chegada) + 1.2s + var(--i, 0) * .45s) cubic-bezier(.3, 0, .2, 1) backwards, sonhar-respira-rasgo 7s var(--pisca, 0s) ease-in-out infinite alternate; }
 @keyframes sonhar-respira-rasgo { from { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; } to { -webkit-mask-size: 107% 112%; mask-size: 107% 112%; } }
 /* Com o céu vivo, a luz da beira vem do próprio céu; por dentro, o rasgo tem fundo: as beiras escurecem como um
@@ -175,8 +175,8 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 /* A beira do vermelho é fumaça de verdade (fenda.webp). O vídeo de dentro desliza ao contrário, para ficar parado. */
 .sonhar-metade.de-pesadelo {
   --f: 26vw; left: -8%; right: calc(50% - 13vw); transform: translateX(var(--empurra));
-  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=130) right / var(--f) 100% no-repeat;
-  mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=130) right / var(--f) 100% no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=131) right / var(--f) 100% no-repeat;
+  mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=131) right / var(--f) 100% no-repeat;
 }
 .sonhar-metade-dentro { position: absolute; inset: 0; filter: var(--luz, none); }
 .de-pesadelo > .sonhar-metade-dentro { --luz: brightness(.82) contrast(1.08); }
@@ -231,7 +231,7 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 /* ---------- Dentro de um lugar ---------- */
 .sonhar-palco { position: absolute; inset: 0; pointer-events: none; }
 .sonhar-cena { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #04020a; touch-action: pan-y; }
-.sonhar-cena.com-rasgo { -webkit-mask: url(fundo/sonhar/rasgo-1.webp?v=130) center / 0 0 no-repeat; mask: url(fundo/sonhar/rasgo-1.webp?v=130) center / 0 0 no-repeat; }
+.sonhar-cena.com-rasgo { -webkit-mask: url(fundo/sonhar/rasgo-1.webp?v=131) center / 0 0 no-repeat; mask: url(fundo/sonhar/rasgo-1.webp?v=131) center / 0 0 no-repeat; }
 .sonhar-cena-fundo { position: absolute; inset: 0; animation: sonhar-respira 26s ease-in-out infinite alternate; }
 @keyframes sonhar-respira { to { transform: scale(1.07); } }
 .sonhar-cena-veu {
@@ -383,8 +383,8 @@ html.no-sonhar:has(.sonhar-forma) .musica-controle { display: none; }
   .sonhar-metade.de-sonho { left: 0; top: 0; bottom: 34%; }
   .sonhar-metade.de-pesadelo {
     --f: 24vh; left: 0; right: 0; top: calc(50% - 16vh); bottom: 0; transform: none;
-    -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=130) top / 100% var(--f) no-repeat;
-    mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=130) top / 100% var(--f) no-repeat;
+    -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=131) top / 100% var(--f) no-repeat;
+    mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=131) top / 100% var(--f) no-repeat;
   }
   .de-pesadelo .sonhar-metade-dentro { inset: 0; transform: none; }
   .sonhar-lado, .sonhar-lado.de-sonho, .sonhar-lado.de-pesadelo { left: 0; right: 0; width: auto; padding-left: 12px; padding-right: 12px; }
@@ -588,8 +588,10 @@ button.sonhar-aba { background: none; border: none; border-bottom: 1px solid tra
 .sm-pedaco-quadro { opacity: 0; transition: opacity .45s; }
 .sm-pedaco.aberto .sm-pedaco-quadro { opacity: 1; }
 .sm-pedaco-fundo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none; }
-.sm-pedaco-quadro { --larg: min(64cqw, 138cqh); position: absolute; width: var(--larg); height: calc(var(--larg) * .668);
-  left: calc(37cqw - var(--larg) / 2); top: calc(50cqh - var(--larg) * .334); transform-origin: 0 0; }
+/* v131 (pedido do usuário): o pedaço ocupa todo o espaço à esquerda do painel (--livre), até a altura da tela */
+.sm-pedaco-quadro { --livre: calc(100cqw - min(400px, 36cqw) - 46px); --larg: min(var(--livre), 149cqh); position: absolute;
+  width: var(--larg); height: calc(var(--larg) * .668);
+  left: calc((var(--livre) - var(--larg)) / 2 + 10px); top: calc(50cqh - var(--larg) * .334); transform-origin: 0 0; }
 .sm-pedaco-foto { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none;
   filter: saturate(.95) brightness(.98); }
 .sm-pedaco-mini { position: absolute; display: block; pointer-events: none; filter: saturate(.9) brightness(.95); }
@@ -641,3 +643,35 @@ button.sonhar-aba { background: none; border: none; border-bottom: 1px solid tra
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
   .sm-painel { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 46dvh; transform: translateY(calc(100% + 40px)); }
 }
+
+/* ---------- v131: as letras do Sonhar (pedido do usuário) ----------
+   Letra de livro antigo de contos (IM Fell English: a versão em versaletes nos nomes, títulos, abas e botões; a comum,
+   em itálico, no texto) e cor de luz de lampião, amarelada, com brilho quente. O fundo, os painéis e a névoa seguem
+   azuis: o dourado é a luz acesa no meio da hora azul. As cores próprias das criaturas (--brilho) continuam. */
+.sonhar {
+  --letra: #f1deb0; --ouro-sonho: #f6d58a; --brilho-quente: 255, 204, 120;
+  font-family: 'IM Fell English', 'Cormorant Garamond Variable', Georgia, serif; font-style: italic; font-weight: 400;
+}
+.sonhar h1, .sonhar h2, .sonhar-nome, .sonhar-link, .sonhar-mais, .sonhar-criar-rotulo, .sonhar-passo-nome, .sonhar-vista-nome, .sonhar-eco-autor,
+.sonhar-aba, .sonhar-grupo h3, .sonhar-obras h4, .sonhar-texto > .sonhar-mitologia, .sonhar-gaveta-grupo h3,
+.sm-rotulo, .sm-painel-tipo, .sm-painel h2, .sm-secao h3, .sm-natureza {
+  font-family: 'IM Fell English SC', 'IM Fell English', 'Cormorant Garamond Variable', Georgia, serif; font-style: normal; font-weight: 400;
+}
+.sonhar-titulo { color: var(--ouro-sonho);
+  text-shadow: 0 0 34px rgba(var(--brilho-quente), .5), 0 0 80px rgba(120, 150, 255, .35), 0 2px 18px #04020a; }
+.sonhar-link:hover, .sonhar-link:focus-visible, .sonhar-aba:hover, .sonhar-aba:focus-visible {
+  color: var(--ouro-sonho); text-shadow: 0 0 16px rgba(var(--brilho-quente), .8), 0 0 10px #04020a; }
+.sonhar-aba[aria-current] { color: var(--ouro-sonho); border-color: rgba(var(--brilho-quente), .75);
+  text-shadow: 0 0 14px rgba(var(--brilho-quente), .7), 0 0 10px #04020a; }
+.sonhar-aba, .sonhar-link { letter-spacing: .16em; }
+.sm-rotulo { fill: #f3dca2; stroke: rgba(8, 14, 40, .8); letter-spacing: .14em; font-size: 29px; }
+.sm-regiao:hover .sm-rotulo, .sm-regiao:focus-visible .sm-rotulo, .sm-regiao.escolhida .sm-rotulo { fill: #ffe7a8; letter-spacing: .2em; }
+.sm-painel { color: #efe1bd; }
+.sm-painel h2 { color: var(--ouro-sonho); letter-spacing: .03em; text-shadow: 0 0 22px rgba(var(--brilho-quente), .35); }
+.sm-painel-tipo { color: #d9c9a0; letter-spacing: .22em; }
+.sm-secao h3 { color: #f0d595; letter-spacing: .12em; border-bottom-color: rgba(var(--brilho-quente), .25); }
+.sm-secao a { color: #f7e6b8; border-bottom-color: rgba(var(--brilho-quente), .35); }
+.sm-secao a:hover, .sm-secao a:focus-visible { border-bottom-color: var(--ouro-sonho); }
+.sm-explica p { font-size: 1.08rem; }
+.sm-natureza.de-pesadelo { color: #ff9a8a; }
+.sm-natureza.de-sonho { color: #a6f2bf; }
