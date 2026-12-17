@@ -10,11 +10,11 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=128';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=128';
-import { tocarPeso, tocarFalha } from './sonho.js?v=128';
-import { emPassagem } from './nevoa.js?v=128';
-import { criarMapa } from './sonhomapa.js?v=128';
+import { TEMAS } from './temas.js?v=129';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=129';
+import { tocarPeso, tocarFalha } from './sonho.js?v=129';
+import { emPassagem } from './nevoa.js?v=129';
+import { criarMapa } from './sonhomapa.js?v=129';
 
 const VERSAO = 'v=109';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -85,7 +85,12 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   const roda = h('nav', { class: 'sonhar-roda', 'aria-label': titulo });
   const alto = h('div', { class: 'sonhar-alto' }, ceu, ecos, nome, roda);
   const palco = h('div', { class: 'sonhar-palco' });
-  const voltar = h('a', { class: 'sonhar-link sonhar-voltar', href: '#sonhar', hidden: true }, 'voltar ao céu');
+  // O "voltar" fica no alto à direita (o "acordar", à esquerda). Numa criatura ou estrutura leva ao mapa; no mapa,
+  // aparece quando uma região está aberta e dá um passo para trás nela (v129, pedido do usuário).
+  let mapaVivo = null;
+  const voltar = h('a', { class: 'sonhar-link sonhar-voltar', href: '#sonhar', hidden: true, onclick: e => {
+    if (cena?.id === MAPA && mapaVivo) { e.preventDefault(); mapaVivo.voltar(); }
+  } }, 'voltar ao céu');
   const mudar = h('button', { type: 'button', class: 'sonhar-link sonhar-mudar', hidden: true, onclick: () => abrirForma(por(cena?.id)) }, 'mudar');
   // O "+" diz o que vai nascer ali: um lugar no céu, uma criatura dentro de um lugar.
   const rotuloMais = h('span', { class: 'sonhar-criar-rotulo' }, 'novo lugar');
@@ -585,7 +590,14 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
 
   // O mapa (sonhomapa.js): as regiões são as linhas tipo regiao; clicar numa aproxima e mostra o que mora nela.
   function abrirMapa(jaEsta) {
-    const mapa = criarMapa({ h, regioes: dos('regiao'), itens, hrefDe: x => (['lugar', 'criatura', 'estrutura'].includes(x.tipo) ? `#sonhar/${x.id}` : null) });
+    const mapa = criarMapa({ h, regioes: dos('regiao'), itens, hrefDe: x => (['lugar', 'criatura', 'estrutura'].includes(x.tipo) ? `#sonhar/${x.id}` : null),
+      aoMudar: aberto => {
+        if (cena?.id !== MAPA || mapaVivo !== mapa) return;
+        voltar.hidden = !aberto;
+        voltar.textContent = 'voltar';
+        voltar.setAttribute('href', '#sonhar');
+      } });
+    mapaVivo = mapa;
     const el = h('section', { class: 'sonhar-cena de-mapa', 'aria-label': 'Mapa do Sonhar' }, mapa);
     trocarCena({ id: MAPA, el, volta: { href: '#sonhar', nome: 'voltar ao mapa' } }, jaEsta);
   }

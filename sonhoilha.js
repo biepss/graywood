@@ -4,7 +4,7 @@
 //   árvores e indo parar no chão ou na água, os brilhos em volta da árvore e os pontos clicáveis (árvore, lago).
 // Unidades: as mesmas do mapa (1600 × 900). A imagem tem 2000 × 1336; a ilha ocupa nela x 278..1835, y 270..1158.
 
-export const IMAGEM = './fundo/sonhar/jardim-hesperides.webp?v=128';
+export const IMAGEM = './fundo/sonhar/jardim-hesperides.webp?v=129';
 const W = 1600, H = 900;
 
 // Onde a imagem fica no quadro de perto: a ilha um pouco à esquerda (o painel fica à direita).
