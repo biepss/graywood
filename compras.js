@@ -3,7 +3,7 @@
 // Clicar no item marca ou desmarca; ✎ edita (Enter salva, Esc cancela); × apaga.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { perguntar } from './pergunta.js?v=116';
+import { perguntar } from './pergunta.js?v=117';
 
 function h(tag, atributos, ...filhos) {
   const el = document.createElement(tag);

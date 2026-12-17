@@ -6,10 +6,11 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=116';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=116';
-import { tocarPeso, tocarFalha } from './sonho.js?v=116';
-import { emPassagem } from './nevoa.js?v=116';
+import { TEMAS } from './temas.js?v=117';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=117';
+import { tocarPeso, tocarFalha } from './sonho.js?v=117';
+import { emPassagem } from './nevoa.js?v=117';
+import { criarMapa } from './sonhomapa.js?v=117';
 
 const VERSAO = 'v=109';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,6 +34,8 @@ function paisagem(nome) {
 
 // As criaturas: de que lado cada uma fica. A ordem é a da tela (o vermelho à esquerda, como na névoa).
 const SERES = 'criaturas';
+// O mapa do Sonhar (sonhomapa.js): #sonhar/mapa, com a entrada no canto do céu.
+const MAPA = 'mapa';
 const LADOS = [
   { natureza: 'pesadelo', nome: 'Pesadelos', vazio: 'Nada à espreita, por enquanto.', novo: 'Dar forma a um pesadelo' },
   { natureza: 'sonho', nome: 'Sonhos', vazio: 'Ninguém por aqui, por enquanto.', novo: 'Dar forma a um sonho' },
@@ -85,7 +88,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   const passo = lado => h('a', { class: `sonhar-passo ${lado < 0 ? 'antes' : 'depois'}`, hidden: true, onclick: () => { entrada = lado; } },
     h('span', { class: 'sonhar-seta', 'aria-hidden': 'true' }, lado < 0 ? '‹' : '›'), h('span', { class: 'sonhar-passo-nome', 'aria-hidden': 'true' }));
   const passos = [passo(-1), passo(1)];
-  const raiz = h('div', { class: 'sonhar', hidden: true, tabindex: '-1' }, alto, palco, passos, voltar,
+  const irMapa = h('a', { class: 'sonhar-link sonhar-ir-mapa', href: `#sonhar/${MAPA}` }, 'mapa');
+  const raiz = h('div', { class: 'sonhar', hidden: true, tabindex: '-1' }, alto, palco, passos, voltar, irMapa,
     h('button', { type: 'button', class: 'sonhar-link sonhar-acordar', onclick: () => acordar() }, 'acordar'),
     h('div', { class: 'sonhar-baixo' }, mais, mudar));
   document.body.append(raiz);
@@ -528,6 +532,16 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     trocarCena({ id: SERES, el, volta: { href: '#sonhar', nome: 'voltar ao céu' } }, jaEsta);
   }
 
+  // O mapa: a ilha, a terra firme, a neblina nas beiradas e a hora azul. O Pântano leva para dentro dele.
+  function abrirMapa(jaEsta) {
+    const hrefDe = chave => {
+      const l = chave === 'pantano' && dos('lugar').find(x => /p[âa]ntano/i.test(x.nome));
+      return l ? `#sonhar/${l.id}` : null;
+    };
+    const el = h('section', { class: 'sonhar-cena de-mapa', 'aria-label': 'Mapa do Sonhar' }, criarMapa({ h, hrefDe }));
+    trocarCena({ id: MAPA, el, volta: { href: '#sonhar', nome: 'voltar ao céu' } }, jaEsta);
+  }
+
   // Os vizinhos do lugar aberto (na ordem dos lugares, dando a volta), e o que diz o "+".
   function acertarCantos() {
     const x = cena && por(cena.id), lugares = dos('lugar'), n = lugares.length, i = x?.tipo === 'lugar' ? lugares.indexOf(x) : -1;
@@ -565,7 +579,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     voltar.hidden = false;
     voltar.textContent = nova.volta.nome;
     voltar.setAttribute('href', nova.volta.href);
-    mudar.hidden = !api || nova.id === SERES;
+    mudar.hidden = !api || nova.id === SERES || nova.id === MAPA;
     acertarCantos();
     const abriu = jaEsta || recua ? Promise.resolve() : rasgar(nova.el, de, false);
     if (velha) soltarCena(velha, recua ? rasgar(velha.el, origemDe(velha.id), true) : abriu);
@@ -720,13 +734,14 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     desenharCeu();
     if (id == null) return;
     if (id === SERES) { abrirSeres(true); return; }
+    if (id === MAPA) { abrirMapa(true); return; }
     const x = por(id);
     if (x) abrirCena(x, true); else fecharCena(true);
   }
 
   // ---------- Abrir e fechar ----------
   function abrir(alvo) {
-    const seres = alvo === SERES, x = alvo && !seres ? por(alvo) : null;
+    const seres = alvo === SERES, mapa = alvo === MAPA, x = alvo && !seres && !mapa ? por(alvo) : null;
     if (!aberto) {
       aberto = true;
       preparar();
@@ -748,11 +763,13 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       relogioEco = setTimeout(soltarEco, emPassagem() ? 7000 : 3500);
       raiz.focus({ preventScroll: true });
       if (seres) abrirSeres(true);
+      else if (mapa) abrirMapa(true);
       else if (x && (x.tipo === 'lugar' || x.tipo === 'criatura')) abrirCena(x, true);
       return;
     }
     fecharForma();
     if (seres) { if (cena?.id !== SERES) { tocarPeso(5); abrirSeres(false); } }
+    else if (mapa) { if (cena?.id !== MAPA) { tocarPeso(4); abrirMapa(false); } }
     else if (x && (x.tipo === 'lugar' || x.tipo === 'criatura')) { if (cena?.id !== x.id) { tocarPeso(Math.max(0, dos(x.tipo).indexOf(x))); abrirCena(x, false); } }
     else fecharCena(false);
   }
