@@ -6,11 +6,11 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=118';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=118';
-import { tocarPeso, tocarFalha } from './sonho.js?v=118';
-import { emPassagem } from './nevoa.js?v=118';
-import { criarMapa } from './sonhomapa.js?v=118';
+import { TEMAS } from './temas.js?v=119';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=119';
+import { tocarPeso, tocarFalha } from './sonho.js?v=119';
+import { emPassagem } from './nevoa.js?v=119';
+import { criarMapa } from './sonhomapa.js?v=119';
 
 const VERSAO = 'v=109';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -532,16 +532,12 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     trocarCena({ id: SERES, el, volta: { href: '#sonhar', nome: 'voltar ao céu' } }, jaEsta);
   }
 
-  // O mapa: a ilha, a terra firme, a neblina nas beiradas e a hora azul. O Pântano leva para dentro dele.
+  // O mapa (sonhomapa.js): as regiões são as linhas tipo regiao; clicar numa aproxima e mostra o que mora nela.
   function abrirMapa(jaEsta) {
-    const hrefDe = chave => {
-      const l = chave === 'pantano' && dos('lugar').find(x => /p[âa]ntano/i.test(x.nome));
-      return l ? `#sonhar/${l.id}` : null;
-    };
-    const el = h('section', { class: 'sonhar-cena de-mapa', 'aria-label': 'Mapa do Sonhar' }, criarMapa({ h, hrefDe }));
+    const mapa = criarMapa({ h, regioes: dos('regiao'), itens, hrefDe: x => (x.tipo === 'lugar' || x.tipo === 'criatura' ? `#sonhar/${x.id}` : null) });
+    const el = h('section', { class: 'sonhar-cena de-mapa', 'aria-label': 'Mapa do Sonhar' }, mapa);
     trocarCena({ id: MAPA, el, volta: { href: '#sonhar', nome: 'voltar ao céu' } }, jaEsta);
   }
-
   // Os vizinhos do lugar aberto (na ordem dos lugares, dando a volta), e o que diz o "+".
   function acertarCantos() {
     const x = cena && por(cena.id), lugares = dos('lugar'), n = lugares.length, i = x?.tipo === 'lugar' ? lugares.indexOf(x) : -1;
@@ -612,7 +608,10 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const rotuloNome = h('span', null, 'Nome');
     const campoTexto = h('textarea', { rows: '3', maxlength: '4000' });
     campoTexto.value = x?.texto || '';
-    const casa = h('select', null, h('option', { value: '' }, 'Em nenhum lugar certo'), dos('lugar').map(l => h('option', { value: String(l.id) }, l.nome)));
+    // A casa pode ser um lugar do céu ou uma região do mapa (as duas florestas levam o lado para não se confundirem).
+    const regioes = dos('regiao'), lado = r => (regioes.filter(o => o.nome === r.nome).length > 1 ? ({ 'floresta-4': ' (oeste)', 'floresta-2': ' (leste)' }[r.mapa] || '') : '');
+    const casa = h('select', null, h('option', { value: '' }, 'Em nenhum lugar certo'), dos('lugar').map(l => h('option', { value: String(l.id) }, l.nome)),
+      regioes.length > 0 && h('optgroup', { label: 'No mapa' }, regioes.map(r => h('option', { value: String(r.id) }, r.nome + lado(r)))));
     casa.value = String((x ? x.lugar_id : casaInicial) ?? '');
     // Todas as paisagens à vista, cada uma com o nome; a escolhida aparece no rótulo.
     const rotuloVista = h('span', null, 'Paisagem');

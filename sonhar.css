@@ -86,7 +86,7 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 .sonhar-aro { position: absolute; inset: 0; filter: drop-shadow(0 0 3px rgba(226, 196, 255, .75)) drop-shadow(0 0 16px rgba(160, 100, 255, .6)); }
 .sonhar-olho {
   position: absolute; inset: 0; overflow: hidden; background: #0a0414; filter: brightness(1.12) saturate(1.1);
-  -webkit-mask: url(fundo/sonhar/mancha.webp?v=118) center / 100% 100% no-repeat; mask: url(fundo/sonhar/mancha.webp?v=118) center / 100% 100% no-repeat;
+  -webkit-mask: url(fundo/sonhar/mancha.webp?v=119) center / 100% 100% no-repeat; mask: url(fundo/sonhar/mancha.webp?v=119) center / 100% 100% no-repeat;
   animation: sonhar-pisca 13s var(--pisca, 0s) infinite; transition: transform 1s cubic-bezier(.2, .7, .2, 1), filter 1s;
 }
 .sonhar-olho img, .sonhar-olho video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 4s cubic-bezier(.2, .6, .2, 1), opacity 1.4s; }
@@ -115,9 +115,9 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 }
 @keyframes sonhar-acende { from { opacity: 0; } }
 /* Os lugares são rasgos na névoa: a beira é fumaça de verdade (três formas), e respira devagar. */
-.sonhar-portal:not(.de-olhos) .sonhar-olho { -webkit-mask-image: url(fundo/sonhar/rasgo-1.webp?v=118); mask-image: url(fundo/sonhar/rasgo-1.webp?v=118); animation: sonhar-respira-rasgo 7s var(--pisca, 0s) ease-in-out infinite alternate; }
-.sonhar-portal.rasgo-2 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-2 { -webkit-mask-image: url(fundo/sonhar/rasgo-2.webp?v=118); mask-image: url(fundo/sonhar/rasgo-2.webp?v=118); }
-.sonhar-portal.rasgo-3 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-3 { -webkit-mask-image: url(fundo/sonhar/rasgo-3.webp?v=118); mask-image: url(fundo/sonhar/rasgo-3.webp?v=118); }
+.sonhar-portal:not(.de-olhos) .sonhar-olho { -webkit-mask-image: url(fundo/sonhar/rasgo-1.webp?v=119); mask-image: url(fundo/sonhar/rasgo-1.webp?v=119); animation: sonhar-respira-rasgo 7s var(--pisca, 0s) ease-in-out infinite alternate; }
+.sonhar-portal.rasgo-2 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-2 { -webkit-mask-image: url(fundo/sonhar/rasgo-2.webp?v=119); mask-image: url(fundo/sonhar/rasgo-2.webp?v=119); }
+.sonhar-portal.rasgo-3 .sonhar-olho, .sonhar-cena.com-rasgo.rasgo-3 { -webkit-mask-image: url(fundo/sonhar/rasgo-3.webp?v=119); mask-image: url(fundo/sonhar/rasgo-3.webp?v=119); }
 .chegando .sonhar-portal:not(.de-olhos) .sonhar-olho { animation: sonhar-rasga 1.9s calc(var(--chegada) + 1.2s + var(--i, 0) * .45s) cubic-bezier(.3, 0, .2, 1) backwards, sonhar-respira-rasgo 7s var(--pisca, 0s) ease-in-out infinite alternate; }
 @keyframes sonhar-respira-rasgo { from { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; } to { -webkit-mask-size: 107% 112%; mask-size: 107% 112%; } }
 /* Com o céu vivo, a luz da beira vem do próprio céu; por dentro, o rasgo tem fundo: as beiras escurecem como um
@@ -175,8 +175,8 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 /* A beira do vermelho é fumaça de verdade (fenda.webp). O vídeo de dentro desliza ao contrário, para ficar parado. */
 .sonhar-metade.de-pesadelo {
   --f: 26vw; left: -8%; right: calc(50% - 13vw); transform: translateX(var(--empurra));
-  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=118) right / var(--f) 100% no-repeat;
-  mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=118) right / var(--f) 100% no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=119) right / var(--f) 100% no-repeat;
+  mask: linear-gradient(#000 0 0) left / calc(100% - var(--f) + 1px) 100% no-repeat, url(fundo/sonhar/fenda.webp?v=119) right / var(--f) 100% no-repeat;
 }
 .sonhar-metade-dentro { position: absolute; inset: 0; filter: var(--luz, none); }
 .de-pesadelo > .sonhar-metade-dentro { --luz: brightness(.82) contrast(1.08); }
@@ -231,7 +231,7 @@ html.no-sonhar body > .topo, html.no-sonhar body > main, html.no-sonhar .fundo-s
 /* ---------- Dentro de um lugar ---------- */
 .sonhar-palco { position: absolute; inset: 0; pointer-events: none; }
 .sonhar-cena { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #04020a; touch-action: pan-y; }
-.sonhar-cena.com-rasgo { -webkit-mask: url(fundo/sonhar/rasgo-1.webp?v=118) center / 0 0 no-repeat; mask: url(fundo/sonhar/rasgo-1.webp?v=118) center / 0 0 no-repeat; }
+.sonhar-cena.com-rasgo { -webkit-mask: url(fundo/sonhar/rasgo-1.webp?v=119) center / 0 0 no-repeat; mask: url(fundo/sonhar/rasgo-1.webp?v=119) center / 0 0 no-repeat; }
 .sonhar-cena-fundo { position: absolute; inset: 0; animation: sonhar-respira 26s ease-in-out infinite alternate; }
 @keyframes sonhar-respira { to { transform: scale(1.07); } }
 .sonhar-cena-veu {
@@ -375,8 +375,8 @@ html.no-sonhar:has(.sonhar-forma) .musica-controle { display: none; }
   .sonhar-metade.de-sonho { left: 0; top: 0; bottom: 34%; }
   .sonhar-metade.de-pesadelo {
     --f: 24vh; left: 0; right: 0; top: calc(50% - 16vh); bottom: 0; transform: none;
-    -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=118) top / 100% var(--f) no-repeat;
-    mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=118) top / 100% var(--f) no-repeat;
+    -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=119) top / 100% var(--f) no-repeat;
+    mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--f) + 1px) no-repeat, url(fundo/sonhar/fenda-deitada.webp?v=119) top / 100% var(--f) no-repeat;
   }
   .de-pesadelo .sonhar-metade-dentro { inset: 0; transform: none; }
   .sonhar-lado, .sonhar-lado.de-sonho, .sonhar-lado.de-pesadelo { left: 0; right: 0; width: auto; padding-left: 12px; padding-right: 12px; }
@@ -397,50 +397,103 @@ html.no-sonhar:has(.sonhar-forma) .musica-controle { display: none; }
 /* ---------- O mapa do Sonhar (sonhomapa.js) ---------- */
 .sonhar-ir-mapa { position: absolute; top: max(20px, env(safe-area-inset-top)); left: 24px; z-index: 6; }
 .em-cena > .sonhar-ir-mapa { display: none; }
-.de-mapa { background: #0b1636; touch-action: manipulation; }
-.sm-mapa { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 40% 35%, #1a2c5c, #0b1636 70%); }
-.sm-desenho, .sm-desenho .sm-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* A hora azul começa no próprio desenho: cores mais frias, menos vivas e um pouco mais escuras. */
-.sm-desenho .sm-svg { filter: saturate(.62) brightness(.8) contrast(1.06) hue-rotate(-6deg); }
+.sonhar:has(.sm-mapa.perto) .sonhar-baixo { opacity: 0; pointer-events: none; }
+.de-mapa { background: #93a3cb; touch-action: manipulation; }
+.sm-mapa { position: absolute; inset: 0; overflow: hidden; background: #93a3cb; }
+.sm-palco { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* A câmera: o mapa e a neblina da borda andam juntos quando se aproxima de uma região. */
+.sm-camera { position: relative; flex: none; width: min(90vw, calc(84dvh * 16 / 9)); aspect-ratio: 16 / 9; transform-origin: 0 0;
+  transition: transform 1.6s cubic-bezier(.62, 0, .2, 1); }
+.sm-mar { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#1a3d66, #20507c 60%, #245a86); }
+.sm-corrente { position: absolute; inset: -12%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='700'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0025 .011' numOctaves='4' seed='14' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6  0 0 0 0 .8  0 0 0 0 1  0 0 0 2 -.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 1100px 700px repeat; opacity: .17; animation: sm-corre 55s ease-in-out infinite alternate; }
+.sm-corrente-2 { background-size: 1600px 1000px; opacity: .1; animation-duration: 80s; animation-direction: alternate-reverse; }
+@keyframes sm-corre { from { transform: translate(-4%, -1%); } to { transform: translate(4%, 1.5%); } }
+.sm-desenho { position: absolute; inset: 0; overflow: hidden; }
+.sm-camada { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.sm-terra, .sm-espuma, .sm-ondas { pointer-events: none; }
+/* A hora azul começa no próprio terreno: cores mais frias, menos vivas e um pouco mais escuras. */
+.sm-terra { filter: saturate(.62) brightness(.8) contrast(1.06) hue-rotate(-6deg); }
+.sm-espuma { opacity: .45; will-change: opacity; animation: sm-respira 6.5s ease-in-out infinite alternate; }
+@keyframes sm-respira { from { opacity: .22; } to { opacity: .62; } }
+.sm-ondas { will-change: transform; }
+.sm-ondas path { opacity: 0; transform-box: fill-box; animation: sm-brilha 7s ease-in-out infinite; }
+@keyframes sm-brilha { 0%, 100% { opacity: 0; transform: translateX(-5px); } 50% { opacity: .5; transform: translateX(5px); } }
+
+/* As regiões: as divisas tracejadas, o realce ao passar o mouse e os nomes. */
+.sm-divisa, .sm-divisa-sombra { fill: none; stroke-dasharray: 14 10; stroke-linecap: round; }
+.sm-divisa { stroke: #efe4c4; stroke-width: 2.6; opacity: .72; }
+.sm-divisa-sombra { stroke: rgba(12, 16, 10, .5); stroke-width: 5.5; }
+.sm-regiao { cursor: pointer; outline: none; }
+.sm-toque { fill: transparent; stroke: none; }
+.sm-realce { fill: rgba(220, 232, 255, 0); stroke: none; pointer-events: none; transition: fill .6s; }
+.sm-regiao:hover .sm-realce, .sm-regiao:focus-visible .sm-realce { fill: rgba(220, 232, 255, .1); }
+.sm-regiao.escolhida .sm-realce { fill: rgba(225, 236, 255, .15); }
 .sm-rotulo {
   font-family: 'Italiana', 'Cormorant Garamond Variable', Georgia, serif; font-size: 27px; letter-spacing: .22em;
   fill: #e2e9ff; paint-order: stroke; stroke: rgba(8, 14, 40, .75); stroke-width: 5px; stroke-linejoin: round;
+  transition: fill .5s, letter-spacing .8s;
 }
-.sm-ir { cursor: pointer; }
-.sm-ir .sm-rotulo { transition: fill .5s, letter-spacing .8s; }
-.sm-ir:hover .sm-rotulo, .sm-ir:focus-visible .sm-rotulo { fill: #fff; letter-spacing: .3em; }
-.sm-ir:focus { outline: none; }
-.sm-ir:focus-visible .sm-rotulo { stroke: rgba(160, 120, 255, .8); }
-.sm-janela { animation: sm-vela 4.2s ease-in-out infinite alternate; }
-.sm-brilho { mix-blend-mode: screen; animation: sm-vela 4.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-.sm-fumaca { animation: sm-sobe 9s ease-in-out infinite alternate; }
-@keyframes sm-vela { 0% { opacity: .78; } 35% { opacity: 1; } 60% { opacity: .86; } 100% { opacity: .97; } }
-@keyframes sm-sobe { to { transform: translate(5px, -6px); opacity: .2; } }
+.sm-regiao:hover .sm-rotulo, .sm-regiao:focus-visible .sm-rotulo, .sm-regiao.escolhida .sm-rotulo { fill: #fff; letter-spacing: .3em; }
+.sm-regiao:focus-visible .sm-rotulo { stroke: rgba(160, 120, 255, .8); }
 
-/* A hora azul: o mapa inteiro na luz fria de logo depois do pôr do sol, com um resto de claridade no alto. */
+/* A borda do mundo: em volta do mapa só há neblina, que avança um pouco por cima das beiradas. */
+.sm-limite { position: absolute; inset: -60%; pointer-events: none; }
+.sm-limite-anel, .sm-limite-anel svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* As nuvens que andam: só na faixa da borda, entrando um pouco no mapa. */
+.sm-limite-nuvens { position: absolute; inset: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 24%, transparent 33.5%, transparent 66.5%, #000 76%), linear-gradient(to bottom, #000 24%, transparent 33.5%, transparent 66.5%, #000 76%);
+  mask-image: linear-gradient(to right, #000 24%, transparent 33.5%, transparent 66.5%, #000 76%), linear-gradient(to bottom, #000 24%, transparent 33.5%, transparent 66.5%, #000 76%);
+  -webkit-mask-composite: source-over; mask-composite: add; }
+.sm-limite-a, .sm-limite-b { position: absolute; inset: 0 -30%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .007' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .86  0 0 0 0 .9  0 0 0 0 1  0 0 0 2.2 -.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 900px 600px repeat; opacity: .85; }
+.sm-limite-a { animation: sm-deriva 70s linear infinite; }
+.sm-limite-b { animation: sm-deriva 110s linear infinite reverse; opacity: .55 !important; background-size: 1300px 870px !important; filter: brightness(.82); }
+@keyframes sm-deriva { to { transform: translateX(-900px); } }
+
+/* A hora azul: a cena inteira na luz fria de logo depois do pôr do sol, com um resto de claridade no alto. */
 .sm-hora-azul { position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 70% 55% at 22% 8%, rgba(150, 175, 255, .22), transparent 70%),
     linear-gradient(170deg, rgba(64, 92, 196, .38), rgba(24, 34, 104, .42) 60%, rgba(10, 14, 52, .55));
   mix-blend-mode: soft-light; }
 .sm-hora-azul::after { content: ''; position: absolute; inset: 0; background: linear-gradient(170deg, rgba(70, 96, 190, .34), rgba(26, 36, 110, .42)); mix-blend-mode: multiply; }
 
-/* A neblina: só nas beiradas, andando devagar; o meio do mapa fica limpo. */
-.sm-neblina { position: absolute; inset: 0; pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 62%, #000 100%);
-  mask-image: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 62%, #000 100%); }
-.sm-neblina > div { position: absolute; inset: -30% -60%; opacity: .9;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .007' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .78  0 0 0 0 .83  0 0 0 0 .97  0 0 0 2.4 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 900px 600px repeat; }
-.sm-neblina-a { animation: sm-deriva 70s linear infinite; }
-.sm-neblina-b { animation: sm-deriva 110s linear infinite reverse; opacity: .6 !important; background-size: 1300px 870px !important; }
-@keyframes sm-deriva { to { transform: translateX(-900px); } }
-.sm-borda { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse 76% 74% at 50% 50%, transparent 66%, rgba(150, 166, 212, .42) 90%, rgba(176, 190, 228, .85) 100%); }
-/* Em tela em pé, o mapa ocupa a altura toda e anda para os lados: arrasta-se da ilha até a terra. */
+/* O painel da região: entra pela direita quando a câmera chega perto. */
+.sm-painel { position: absolute; top: 70px; right: 18px; bottom: 90px; width: min(400px, 36vw); z-index: 4; display: flex; flex-direction: column;
+  background: linear-gradient(160deg, rgba(22, 28, 62, .82), rgba(8, 10, 30, .86)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(190, 205, 255, .18); border-radius: 14px; box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .8);
+  color: #e3e8fb; opacity: 0; visibility: hidden; transform: translateX(calc(100% + 40px));
+  transition: transform .9s cubic-bezier(.62, 0, .2, 1), opacity .6s, visibility 0s .9s; }
+.sm-painel[aria-hidden="false"] { opacity: 1; visibility: visible; transform: none; transition: transform 1s cubic-bezier(.3, 0, .2, 1) .45s, opacity .7s .45s, visibility 0s; }
+.sm-painel-dentro { overflow: auto; padding: 28px 28px 30px; overscroll-behavior: contain; }
+.sm-fechar { position: absolute; top: 10px; right: 12px; width: 38px; height: 38px; border: none; background: none; color: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer; opacity: .6; transition: opacity .3s; }
+.sm-fechar:hover, .sm-fechar:focus-visible { opacity: 1; }
+.sm-painel-tipo { margin: 0 0 4px; font-size: .78rem; letter-spacing: .3em; text-transform: uppercase; opacity: .6; font-style: normal; }
+.sm-painel h2 { margin: 0 34px 16px 0; font-size: 2.1rem; line-height: 1.1; letter-spacing: .06em; color: #fff; }
+.sm-explica p { margin: 0 0 .8em; font-size: 1.12rem; line-height: 1.55; }
+.sm-secao { margin-top: 22px; }
+.sm-secao h3 { margin: 0 0 10px; padding-bottom: 6px; font-size: 1.2rem; letter-spacing: .18em; border-bottom: 1px solid rgba(190, 205, 255, .18); }
+.sm-secao ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sm-secao li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 1.1rem; }
+.sm-secao a { color: #f1f4ff; text-decoration: none; border-bottom: 1px solid rgba(190, 205, 255, .3); }
+.sm-secao a:hover, .sm-secao a:focus-visible { border-bottom-color: #fff; }
+.sm-nota { font-size: .95rem; opacity: .7; }
+.sm-vazio { margin: 0; opacity: .55; font-size: 1.02rem; }
+.sm-natureza { font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; font-style: normal; opacity: .8; }
+.sm-natureza.de-pesadelo { color: #ff8a8a; }
+.sm-natureza.de-sonho { color: #8dffb4; }
+
+/* Em tela em pé, o mapa ocupa a altura e anda para os lados (arrasta-se da intersecção até o Jardim);
+   o painel sobe de baixo. */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .sm-painel { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 46dvh; transform: translateY(calc(100% + 40px)); }
+}
 @media (max-aspect-ratio: 1/1) {
-  .sm-desenho { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
-  .sm-desenho::-webkit-scrollbar { display: none; }
-  .sm-desenho .sm-svg { position: relative; width: auto; height: 100%; aspect-ratio: 1600 / 900; max-width: none; }
+  .sm-palco { justify-content: flex-start; overflow-x: auto; overflow-y: hidden; padding: 0 22vw; scrollbar-width: none; overscroll-behavior: contain; }
+  .sm-palco::-webkit-scrollbar { display: none; }
+  .sm-camera { width: auto; height: 82dvh; }
+  .sm-mapa.perto .sm-palco { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sm-neblina > div, .sm-janela, .sm-brilho, .sm-fumaca { animation: none; }
+  .sm-corrente, .sm-limite-a, .sm-limite-b, .sm-espuma, .sm-ondas path { animation: none; }
+  .sm-ondas path { opacity: .25; }
+  .sm-camera { transition-duration: .01s; }
 }
