@@ -11,10 +11,10 @@
 // O mapa é maior que a tela (mais terra ao sul, onde fica o pântano): olha-se em volta arrastando com o mouse ou o
 // dedo, nunca com a rodinha.
 
-import { ligarMarENevoa } from './sonhomar.js?v=129';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=129';
-import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=129';
-import { prepararPantano, carregarAguaDoPantano, animarPantano } from './sonhopantano.js?v=129';
+import { ligarMarENevoa } from './sonhomar.js?v=130';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=130';
+import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=130';
+import { prepararPantano, carregarAguaDoPantano, animarPantano } from './sonhopantano.js?v=130';
 
 // O mapa: 1600 de largura e 1360 de altura (os 900 de cima são o esboço; o resto é a terra que desce para o sul).
 // A ilha de perto continua num quadro de 1600 × 900 (HQ), como a imagem dela foi montada.
@@ -160,7 +160,7 @@ function svgRegioes(n, nomeDe) {
 // Para refazer a imagem (se a costa mudar): uma página com <link sonhar.css> e um <div> do tamanho da janela com
 // desenhoDoTerreno() dentro, fotografada pelo Edge sem janela: --headless=new --disable-gpu
 // --default-background-color=00000000 --window-size=3200,2720 --screenshot; e depois convertida para webp.
-export const TERRENO = './fundo/sonhar/terreno.webp?v=129';
+export const TERRENO = './fundo/sonhar/terreno.webp?v=130';
 
 // ---------- O movimento ----------
 // Tudo que anda (a câmera, a ilha e os pedaços de perto voando) anda por aqui, quadro a quadro, no mesmo passo em que
@@ -341,8 +341,8 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
   // ---------- O Jardim das Hespérides de perto (sonhoilha.js) ----------
   // Uma aproximação só (v129, pedido do usuário): no clique, a ilha de perto (já animada) aparece exatamente sobre a
   // ilhota, que é a mesma imagem, e cresce até a tela de perto; a câmera do mapa vai junto, presa a ela, então o mapa e
-  // o mar em volta crescem do mesmo jeito. Só quando chega, o mar da ilha entra no lugar do mar do mapa (é o mesmo
-  // mar, no mesmo lugar e no mesmo instante, então quase não se nota). Na volta, o mesmo caminho ao contrário.
+  // o mar em volta crescem do mesmo jeito. Só quando chega, o mar da ilha (com as ondas batendo na costa dela) entra
+  // devagar no lugar do mar do mapa. Na volta, o mesmo caminho ao contrário.
   // Por cima da imagem: as folhas caindo; por cima da hora azul: a luz da árvore dourada, os brilhos e o realce dos
   // pontos clicáveis.
   const fotoIlha = h('img', { class: 'sm-ilha-foto', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
@@ -501,10 +501,9 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
         ativo: () => !ilhaCheia && !pedacos.some(p => p.cheio()) })) raiz.classList.add('sem-webgl');
       if (!ok) return;
       emTerra = criarMascara(imgIlha);
-      // o mar da ilha de perto é o mesmo mar do mapa: no mesmo lugar (a ilhota) e com ondas do mesmo tamanho
-      const f = MINI.w / RETANGULO.w;
+      // o mar da ilha de perto tem ondas do tamanho da ilha grande (na escala do mapa ficavam enormes e o mar parecia parado)
       ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, caminhos: [], imagens: [{ img: imgIlha, ...RETANGULO }], W, H: HQ, antes: passo,
-        ondas: { de: [MINI.x - RETANGULO.x * f, MINI.y - RETANGULO.y * f], tam: [W * f, HQ * f] }, ativo: () => ilhaVisivel });
+        ativo: () => ilhaVisivel });
       animarIlha({ telaBaixo: telaFolhas, telaCima: telaLuz, quadro: quadroIlha, raiz, emTerra: (x, y) => emTerra(x, y), ativo: () => ilhaVisivel,
         realce: () => {
           const p = pontoSob || pontoEscolhido;

@@ -1,10 +1,11 @@
 // Aba Jornais: os jornais do mundo que o usuário fotografa. Cada jornal tem as fotos das páginas (balde
 // "fotos", pasta jornais/) e, ao lado, a transcrição que o usuário escreve (tabela jornais). A transcrição
 // é o que o Claude consulta quando precisa do que saiu nos jornais.
-// Rotas: #jornais (todos) e #jornais/<id> (um aberto). O que se escreve salva sozinho, pouco depois de parar.
+// Rotas: #jornais (todos), #jornais/<id> (só o jornal, a folha animada) e #jornais/<id>/editar (a folha e, ao lado,
+// as informações para mudar; v130, pedido do usuário). O que se escreve salva sozinho, pouco depois de parar.
 // Clicar na página aproxima (e arrastar anda por ela). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=129';
+import { perguntar } from './pergunta.js?v=130';
 
 const ESPERA = 1200; // tempo parado de escrever até salvar (ms)
 
@@ -89,7 +90,7 @@ export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
         await buscarEnderecos(caminhos).catch(() => {});
         avisar('Jornal guardado. Dê um nome e escreva a transcrição ao lado.');
         ocupado = false;
-        location.hash = `#jornais/${linha.id}`;
+        location.hash = `#jornais/${linha.id}/editar`;
         return;
       }
       const j = jornais.find(x => x.id === destino);
@@ -115,7 +116,8 @@ export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
     const pags = paginasDe(j);
     const capa = pags[0] && enderecos.get(pags[0]);
     const transcrito = !!j.transcricao?.trim();
-    return h('a', { class: 'jr-cartao', href: `#jornais/${j.id}` },
+    // O cartão abre só o jornal; embaixo dele, "editar" abre o jornal com as informações ao lado.
+    return h('div', { class: 'jr-cartao-caixa' }, h('a', { class: 'jr-cartao', href: `#jornais/${j.id}` },
       h('div', { class: 'jr-capa' }, capa
         ? h('img', { src: capa, alt: '', loading: 'lazy', decoding: 'async' })
         : h('span', { class: 'jr-sem-capa' }, pags.length ? 'Carregando…' : 'Sem imagem')),
@@ -124,7 +126,8 @@ export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
         h('p', { class: 'jr-data' }, dataDe(j)),
         h('p', { class: 'jr-marcas' },
           h('span', null, pags.length === 1 ? '1 página' : `${pags.length} páginas`),
-          h('span', { class: transcrito ? 'jr-ok' : 'jr-falta' }, transcrito ? 'Transcrito' : 'Sem transcrição'))));
+          h('span', { class: transcrito ? 'jr-ok' : 'jr-falta' }, transcrito ? 'Transcrito' : 'Sem transcrição')))),
+      h('a', { class: 'jr-editar', href: `#jornais/${j.id}/editar` }, pode ? 'editar' : 'informações'));
   }
   function desenharBanca() {
     const ordem = emOrdem();
@@ -132,28 +135,47 @@ export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
       : [h('p', { class: 'jr-nada' }, pode ? 'Nenhum jornal ainda. Use "+ Novo jornal" para mandar as fotos das páginas.' : 'Nenhum jornal ainda.')]));
   }
 
-  // ---- um jornal aberto: a página de um lado, a transcrição do outro ----
-  function montarLeitura(j) {
+  // ---- um jornal aberto ----
+  // Sem editar: só o jornal, uma folha viva (chega pousando, respira com um vento leve, a luz de vela passa por ela e
+  // a poeira flutua na frente; a mesma animação para todos). Editando: a página de um lado, as informações do outro.
+  function montarLeitura(j, editar) {
     let atual = 0;
     let perto = false;
 
     // A página. Clicar aproxima no ponto clicado; arrastar com o mouse anda pela página.
     const img = h('img', { alt: '', decoding: 'async', draggable: 'false' });
-    const vista = h('div', { class: 'jr-vista', tabindex: '0', role: 'button', 'aria-label': 'Página do jornal: clique para aproximar ou afastar' }, img);
+    const viva = h('div', { class: 'jr-viva' }, img,
+      !editar && h('span', { class: 'jr-luz', 'aria-hidden': 'true' }),
+      !editar && h('span', { class: 'jr-grao-papel', 'aria-hidden': 'true' }));
+    const papel = h('div', { class: 'jr-papel' }, viva,
+      !editar && Array.from({ length: 9 }, (_, i) => h('span', { class: 'jr-poeira', style: `--i: ${i}`, 'aria-hidden': 'true' })));
+    const vista = h('div', { class: 'jr-vista', tabindex: '0', role: 'button', 'aria-label': 'Página do jornal: clique para aproximar ou afastar' }, papel);
+    // a folha chega pousando toda vez que uma página aparece (ao abrir o jornal ou trocar de página)
+    if (!editar) img.addEventListener('load', () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !papel.animate) return;
+      papel.animate([
+        { opacity: 0, transform: 'translateY(34px) rotateX(16deg) rotateZ(-1.5deg) scale(.94)', filter: 'blur(5px) brightness(.55)' },
+        { opacity: 1, transform: 'translateY(-4px) rotateX(-2deg) rotateZ(.3deg) scale(1.005)', filter: 'blur(0) brightness(1.05)', offset: .7 },
+        { opacity: 1, transform: 'none', filter: 'none' }],
+      { duration: 1250, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+    });
     const semPagina = h('p', { class: 'jr-sem-pagina' }, 'Nenhuma página ainda.');
     const abas = h('div', { class: 'jr-paginas', 'aria-label': 'Páginas' });
     const real = h('a', { class: 'jr-real', target: '_blank', rel: 'noopener' }, 'Abrir em tamanho real');
-    const tirar = pode && h('button', { type: 'button', class: 'discreto', onclick: () => tirarPagina() }, 'Tirar esta página');
-    const mais = pode && h('button', { type: 'button', class: 'discreto', onclick: () => escolherImagens(j.id) }, '+ Página');
+    const tirar = pode && editar && h('button', { type: 'button', class: 'discreto', onclick: () => tirarPagina() }, 'Tirar esta página');
+    const mais = pode && editar && h('button', { type: 'button', class: 'discreto', onclick: () => escolherImagens(j.id) }, '+ Página');
 
-    function aproximar(px, py) {
-      const largura = img.offsetWidth, altura = img.offsetHeight;
-      if (!largura || !altura) return;
-      const fx = (vista.scrollLeft + px) / largura, fy = (vista.scrollTop + py) / altura;
+    // cx, cy: o ponto clicado na tela. Aproxima mantendo esse ponto da página embaixo do dedo.
+    function aproximar(cx, cy) {
+      const r = img.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const fx = Math.min(1, Math.max(0, (cx - r.left) / r.width)), fy = Math.min(1, Math.max(0, (cy - r.top) / r.height));
+      const v = vista.getBoundingClientRect(), px = cx - v.left, py = cy - v.top;
       perto = !perto;
       vista.classList.toggle('perto', perto);
-      vista.scrollLeft = fx * img.offsetWidth - px;
-      vista.scrollTop = fy * img.offsetHeight - py;
+      const n = img.getBoundingClientRect();
+      vista.scrollLeft += n.left - v.left + fx * n.width - px;
+      vista.scrollTop += n.top - v.top + fy * n.height - py;
     }
     let arrasto = null, engolir = false;
     vista.addEventListener('pointerdown', e => {
@@ -176,13 +198,13 @@ export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
     vista.addEventListener('click', e => {
       if (engolir) { engolir = false; return; }
       if (!img.getAttribute('src')) return;
-      const r = vista.getBoundingClientRect();
-      aproximar(e.clientX - r.left, e.clientY - r.top);
+      aproximar(e.clientX, e.clientY);
     });
     vista.addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      aproximar(vista.clientWidth / 2, vista.clientHeight / 2);
+      const r = vista.getBoundingClientRect();
+      aproximar(r.left + vista.clientWidth / 2, r.top + vista.clientHeight / 2);
     });
 
     function mostrarPagina() {
@@ -315,17 +337,20 @@ export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvar(); }
     });
 
-    const el = h('div', { class: 'jr-leitura' },
-      h('div', { class: 'jr-topo-leitura' }, h('a', { href: '#jornais', class: 'jr-voltar' }, '← Todos os jornais')),
-      h('div', { class: 'jr-lados' },
-        h('div', { class: 'jr-lado-pagina' },
-          vista, semPagina, abas,
-          h('div', { class: 'jr-pag-botoes' }, mais, tirar, real),
-          h('p', { class: 'jr-dica' }, 'Clique na página para aproximar; arraste para andar por ela.')),
-        folha));
+    const ladoPagina = h('div', { class: 'jr-lado-pagina' },
+      !editar && h('div', { class: 'jr-so-cabeca' }, h('h3', null, j.titulo || 'Sem título'), h('p', { class: 'jr-data' }, dataDe(j))),
+      vista, semPagina, abas,
+      h('div', { class: 'jr-pag-botoes' }, mais, tirar, real),
+      h('p', { class: 'jr-dica' }, 'Clique na página para aproximar; arraste para andar por ela.'));
+    const el = h('div', { class: `jr-leitura${editar ? '' : ' so-jornal'}` },
+      h('div', { class: 'jr-topo-leitura' }, h('a', { href: '#jornais', class: 'jr-voltar' }, '← Todos os jornais'),
+        editar
+          ? h('a', { href: `#jornais/${j.id}`, class: 'jr-voltar' }, 'Ver só o jornal')
+          : h('a', { href: `#jornais/${j.id}/editar`, class: 'jr-voltar jr-editar-topo' }, pode ? 'Editar' : 'Informações')),
+      editar ? h('div', { class: 'jr-lados' }, ladoPagina, folha) : ladoPagina);
     mostrarPagina();
     // Sair salva só o que ainda estava esperando para ser salvo.
-    return { j, el, mostrarPagina, novasPaginas, sair: () => (espera ? salvar() : salvando), focar:() => (j.titulo ? transcricao : titulo).focus({ preventScroll: true }) };
+    return { j, editar, el, mostrarPagina, novasPaginas, sair: () => (espera ? salvar() : salvando), focar:() => (j.titulo ? transcricao : titulo).focus({ preventScroll: true }) };
   }
 
   // ---- montagem ----
@@ -336,19 +361,20 @@ export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
   desenharBanca();
   const el = painel('jornais', 'Jornais', null, topo, status, banca, leitura, entrada);
 
-  // #jornais abre a banca; #jornais/<id>, o jornal.
-  el.abrir = alvo => {
+  // #jornais abre a banca; #jornais/<id>, só o jornal; #jornais/<id>/editar, o jornal com as informações.
+  el.abrir = (alvo, sub) => {
     const id = Number(alvo);
     const j = alvo ? jornais.find(x => x.id === id) : null;
+    const editar = sub === 'editar';
     // Um aviso antigo não fica para o próximo jornal (o que acabou de ser dado, ao criar ou apagar, fica).
     if (Date.now() - avisadoEm > 1500) avisar('');
-    if (leituraAtual && leituraAtual.j !== j) { leituraAtual.sair(); leituraAtual = null; abertoId = null; }
+    if (leituraAtual && (leituraAtual.j !== j || leituraAtual.editar !== editar)) { leituraAtual.sair(); leituraAtual = null; abertoId = null; }
     if (j) {
       if (abertoId !== j.id) {
         abertoId = j.id;
-        leituraAtual = montarLeitura(j);
+        leituraAtual = montarLeitura(j, editar);
         leitura.replaceChildren(leituraAtual.el);
-        if (!j.titulo && pode) requestAnimationFrame(() => leituraAtual?.focar());
+        if (editar && !j.titulo && pode) requestAnimationFrame(() => leituraAtual?.focar());
       }
       topo.hidden = banca.hidden = true;
       leitura.hidden = false;

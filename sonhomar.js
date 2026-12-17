@@ -34,7 +34,7 @@ float altura(vec2 p, float agito) {
   float h = 0.0, soma = 0.0, peso = 1.0, freq = 0.034;
   for (int i = 0; i < 15; i++) {
     float ang = 0.75 + 1.15 * sin(float(i) * 12.9898 + 0.7);
-    float x = dot(vec2(cos(ang), sin(ang)), w) * freq - uT * sqrt(freq) * 3.2 + float(i) * 1.7;
+    float x = dot(vec2(cos(ang), sin(ang)), w) * freq - uT * sqrt(freq) * 4.2 + float(i) * 1.7;
     h += exp(sin(x) - 1.0) * peso * mix(1.0, agito, smoothstep(2.0, 7.0, float(i))); soma += peso;
     freq *= 1.2; peso *= 0.8;
   }
@@ -47,11 +47,11 @@ void main() {
   vec4 c = texture2D(uCosta, clamp(m, 0.0, 1.0));
 
   // O vento chega em lufadas: manchas grandes que andam devagar, umas com a água encrespada, outras quase paradas.
-  float lufada = nuvem(p * 0.0032 + vec2(uT * 0.022, uT * 0.009));
-  float agito = mix(0.35, 1.45, smoothstep(0.28, 0.72, lufada)) * mix(0.7, 1.0, smoothstep(0.05, 0.4, c.b));
+  float lufada = nuvem(p * 0.0032 + vec2(uT * 0.05, uT * 0.02));
+  float agito = mix(0.55, 1.6, smoothstep(0.28, 0.72, lufada)) * mix(0.7, 1.0, smoothstep(0.05, 0.4, c.b));
   float e = 0.45;
   float h0 = altura(p, agito), hx = altura(p + vec2(e, 0.0), agito), hy = altura(p + vec2(0.0, e), agito);
-  vec3 n = normalize(vec3((h0 - hx) / e * 11.0, (h0 - hy) / e * 11.0, 1.0));
+  vec3 n = normalize(vec3((h0 - hx) / e * 15.0, (h0 - hy) / e * 15.0, 1.0));
 
   // A cor da água: funda e escura longe, verde-azulada e clara no raso, com o fundo de areia aparecendo perto da praia.
   float raso = smoothstep(0.0, 0.5, c.b), rasinho = smoothstep(0.1, 0.5, c.g);
@@ -78,7 +78,8 @@ void main() {
   cor = mix(cor, cor * 0.92 + ceu * 0.09, calma * (1.0 - rasinho));
   cor *= 1.0 - 0.07 * smoothstep(0.9, 1.4, agito);
   cor += vec3(0.03, 0.12, 0.13) * max(h0 - 0.9, 0.0) * 0.5;           // luz atravessando a crista
-  cor += vec3(0.72, 0.78, 1.0) * pow(max(dot(r, luz), 0.0), 240.0) * 0.4 * (1.0 - nuvens * 0.7); // o brilho na água
+  cor += vec3(0.72, 0.78, 1.0) * pow(max(dot(r, luz), 0.0), 240.0) * 0.45 * (1.0 - nuvens * 0.7); // o brilho na água
+  cor += vec3(0.5, 0.56, 0.8) * pow(max(dot(r, luz), 0.0), 45.0) * 0.12 * (1.0 - nuvens * 0.6);   // o brilho espalhado nas encostas
 
   // No raso, a luz que passa pelas ondas desenha uma rede fraca no fundo.
   float rede = ruido(p * 0.08 + vec2(uT * 0.35, uT * 0.22)) + ruido(p * 0.12 - vec2(uT * 0.27, -uT * 0.31));
@@ -86,14 +87,16 @@ void main() {
 
   // A espuma: faixas que vêm do mar e quebram na praia, e a beira que sobe e desce na areia.
   float torto = ruido(p * 0.018) * 4.0 + ruido(p * 0.07) * 1.6;
-  float chegada = sin(c.g * 30.0 - uT * 1.1 + torto) * 0.5 + 0.5;
+  // as ondas que chegam e batem na costa: faixas que andam para a terra, mais rápidas e marcadas perto dela
+  float chegada = sin(c.g * 30.0 - uT * 1.7 + torto) * 0.5 + 0.5;
   float zona = smoothstep(0.03, 0.2, c.g) * (1.0 - smoothstep(0.4, 0.5, c.g));
   float rendado = smoothstep(0.35, 0.8, ruido(p * 0.11 + vec2(uT * 0.35, -uT * 0.2)) * 0.6 + ruido(p * 0.35 - uT * 0.3) * 0.4);
-  float espuma = pow(smoothstep(0.55, 1.0, chegada), 2.0) * zona * rendado * 0.55;
+  float espuma = pow(smoothstep(0.5, 1.0, chegada), 2.0) * zona * (0.35 + 0.65 * rendado) * 0.85;
+  cor += vec3(0.07, 0.12, 0.14) * smoothstep(0.6, 1.0, chegada) * zona;   // a água que sobe na frente de cada onda
   float vai = sin(uT * 0.8 + torto * 0.7) * 0.07;                    // a onda que espraia e volta
   espuma += smoothstep(0.22 + vai, 0.44 + vai, c.r) * (0.35 + 0.65 * rendado);
   cor *= 1.0 - 0.18 * smoothstep(0.3, 0.5, c.r) * (1.0 - smoothstep(0.22 + vai, 0.44 + vai, c.r));   // a areia molhada
-  espuma += smoothstep(1.55, 1.85, h0) * 0.3 * rendado * (1.0 - raso) * smoothstep(0.9, 1.3, agito);   // carneirinhos onde venta
+  espuma += smoothstep(1.45, 1.8, h0) * 0.45 * rendado * (1.0 - raso) * smoothstep(0.9, 1.3, agito);   // carneirinhos onde venta
   cor = mix(cor, vec3(0.82, 0.87, 0.94), clamp(espuma, 0.0, 1.0) * 0.75);
   gl_FragColor = vec4(cor, 1.0);
 }`;

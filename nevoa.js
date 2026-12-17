@@ -1,8 +1,9 @@
-// A passagem: uma névoa vermelha entra pela esquerda e uma azul pela direita, as duas se chocam no meio,
+// A passagem: a névoa clara do mapa do Sonhar (azul-acinzentada, como a da hora azul) entra pelos dois lados (v130,
+// pedido do usuário: nada de vermelho e azul), as duas frentes se chocam no meio,
 // brigam, viram um redemoinho, e a névoa se rasga no centro, abrindo um buraco para o outro lado.
 //
 // A fumaça é filmagem de verdade (fundo/sonhar/nevoa.mp4, do Mixkit, uso livre), em cinza. Na placa de vídeo ela
-// ganha cores que andam (como luz negra e mancha de óleo), as cores se separam nas beiradas, redemoinhos a torcem,
+// ganha a cor da névoa do mapa e se enrola como ela, redemoinhos a torcem,
 // e se fazem o choque, o redemoinho e o rasgo, cuja beira é a própria fumaça. Na entrada, pedaços do céu do outro
 // lado vazam pela névoa com as cores trocadas, como uma falha, e se derretem até assentar. Sem placa de vídeo (ou
 // para quem pede menos movimento), a passagem vira um simples escurecer e clarear.
@@ -65,6 +66,13 @@ vec3 tingir(float l, float base, float largo, float t, float m) {
   c += (matiz(l * 3.4 + m * 1.6 + t * .14) * .85 + .05) * smoothstep(.55, .98, l) * .38;
   return c;
 }
+// A cor da névoa (v130): a mesma da névoa das beiradas do mapa, do cinza-azulado ao quase branco, com sombra onde é
+// rala e clara onde é grossa; a outra nuvem dá relevo, como luz passando por dentro.
+vec3 bruma(float l, float m, float o) {
+  float s = smoothstep(.0, .85, l);
+  vec3 c = mix(vec3(.42, .47, .64), mix(vec3(.58, .64, .82), vec3(.88, .91, .98), smoothstep(.4, 1., l * .8 + m * .35)), s);
+  return c * (.78 + .32 * o);
+}
 // O céu do outro lado, do jeito que o vídeo cobre a tela (um pouco ampliado, como lá).
 vec2 cobre(vec2 s, float prop) {
   s = .5 + (s - .5) / 1.1;
@@ -84,7 +92,9 @@ void main() {
   p *= 1. + uGiro * .035;
   vec2 pc = caracois(p, uT, max(1., 1. / prop), 1.9 * (.45 + .55 * uEnche));
 
-  float n1 = nuvem(pc * 3.4 + vec2(uT * .25, -uT * .42));
+  // como a névoa do mapa: a nuvem se enrola em si mesma, devagar
+  vec2 torce = vec2(nuvem(pc * 2.4 + vec2(uT * .06, 0.)), nuvem(pc * 2.4 + vec2(5.2, 1.3) - uT * .045));
+  float n1 = nuvem(pc * 3.4 + 1.7 * torce + vec2(uT * .25, -uT * .42));
   float n2 = nuvem(pc * 8. + vec2(-uT * .5, uT * .3) + n1 * 2.);
   // A linha da frente: um lado empurra o outro, e ninguém ganha de vez.
   float empurra = uLuta * (.12 * sin(uT * 3.1 + .6) + .05 * sin(uT * 7.3 + 1.));
@@ -100,7 +110,7 @@ void main() {
   vec2 uD = vec2((.5 - q.x) * k, .46 - q.y * ky);     // direita: a mesma fumaça, espelhada
   // As cores se separam (mais no choque e no redemoinho): o vermelho, o verde e o azul vêm de pontos vizinhos.
   float gs = uT * .35;
-  vec2 sep = mat2(cos(gs), -sin(gs), sin(gs), cos(gs)) * vec2(.005 + .014 * perto + .008 * smoothstep(1., 6., uGiro), 0.);
+  vec2 sep = mat2(cos(gs), -sin(gs), sin(gs), cos(gs)) * vec2(0.);   // sem separar as cores: a névoa é de uma cor só
   float a2 = fumo(uE * .6 + vec2(.03, .23 + uT * .012)) * uEnche, b2 = fumo(uD * .6 + vec2(.03, .61 - uT * .012)) * uEnche;
   vec3 a = max(vec3(fumo(uE + sep), fumo(uE), fumo(uE - sep)), vec3(a2));
   vec3 b = max(vec3(fumo(uD - sep), fumo(uD), fumo(uD + sep)), vec3(b2));
@@ -112,28 +122,28 @@ void main() {
   // O relevo: a fumaça real, mais um pouco de nuvem, para ela ter corpo (claros e sombras).
   vec3 relevo = vec3((n2 - .5) * .55 + (n1 - .5) * .35);
   vec3 la = clamp(a * .95 + relevo, 0., 1.), lb = clamp(b * .95 + relevo, 0., 1.);
-  vec3 verm = vec3(tingir(la.r, .83, .24, uT, n2).r, tingir(la.g, .83, .24, uT, n2).g, tingir(la.b, .83, .24, uT, n2).b);
-  vec3 azul = vec3(tingir(lb.r, .8, -.3, uT, n2).r, tingir(lb.g, .8, -.3, uT, n2).g, tingir(lb.b, .8, -.3, uT, n2).b);
+  vec3 verm = bruma(la.g, n1, n2);
+  vec3 azul = bruma(lb.g, n2, n1);
   float A = clamp(dE + dD, 0., 1.);
   vec3 cor = (verm * dE + azul * dD) / max(dE + dD, .001);
   // A luz que a fumaça solta em volta, mudando de cor devagar.
   float luz = pow(aura(uE), 2.) * lado + pow(aura(uD), 2.) * (1. - lado);
-  vec3 tomLuz = mix(matiz(.62 + .08 * sin(uT * .5) + n1 * .2), matiz(.9 + .07 * sin(uT * .6) + n1 * .2), lado);
+  vec3 tomLuz = vec3(.62, .68, .86) + .06 * sin(uT * .5 + n1 * 3.);
   cor += tomLuz * luz * .55;
   A = max(A, luz * .3 * (1. - uSome));
 
   // Onde as duas se encostam: veias de arco-íris e clarões que acendem a fumaça por dentro.
   float veia = exp(-abs(dx) * 34.) * smoothstep(.44, .80, n2) * uLuta * min(dE + dD, 1.);
   float clarao = pow(max(0., sin(uT * 7.3) * sin(uT * 11.9 + 1.)), 5.) * exp(-dx * dx * 16.) * uLuta;
-  cor += (matiz(dx * 5. + uT * .4 + n2) * .85 + .3) * veia * 1.2 + matiz(uT * .7 + .8) * clarao * (.15 + .75 * max(la.g, lb.g)) * .9;
+  cor += vec3(.86, .9, 1.) * veia * .55 + vec3(.8, .85, 1.) * clarao * (.1 + .4 * max(la.g, lb.g)) * .5;
   // No redemoinho o centro acende, mudando de cor.
-  cor += (matiz(uT * .5) * .6 + .4) * exp(-raio * raio * 60.) * smoothstep(2., 6., uGiro) * .55;
+  cor += vec3(.82, .87, 1.) * exp(-raio * raio * 60.) * smoothstep(2., 6., uGiro) * .4;
 
   // A fumaça se abre para os lados (na volta).
   A *= smoothstep(uVao - .16, uVao + .12, abs(c.x) + (max(a.g, b.g) - .4) * .22 + (n1 - .47) * .25);
   // A fumaça se desfaz: primeiro a rala, depois a grossa, com um fio furta-cor na frente.
   float some = max(la.g, lb.g) * .6 + n1 * .5 - uSome * 1.35;
-  cor += matiz(n2 * 2. + uT * .3) * exp(-(some + .08) * (some + .08) / .003) * step(.01, uSome) * .6;
+  cor += vec3(.86, .9, 1.) * exp(-(some + .08) * (some + .08) / .003) * step(.01, uSome) * .4;
   A *= smoothstep(-.35, .0, some);
 
   float fundo = uEscuro, fora = 1.;
@@ -142,7 +152,7 @@ void main() {
     float forma = length(c * vec2(1., 1.25)) / uEscala + (max(a.g, b.g) - .42) * .55 + (n1 - .47) * .6 + (n2 - .5) * .22;
     fora = smoothstep(.38, .56, forma);
     float beira = exp(-(forma - .52) * (forma - .52) / .006) * (1. - uSome);
-    vec3 tomBeira = matiz(atan(c.y, c.x + 1e-5) * .16 + forma * 1.4 - uT * .4) * .75 + .4;
+    vec3 tomBeira = vec3(.86, .9, .98);
     A *= fora; fundo *= fora;
     cor = mix(cor, tomBeira, min(1., beira * .85));
     A = max(A, beira * .6);
@@ -153,7 +163,7 @@ void main() {
   if (uDerrete > 0. && uTemSonho > 0.) {
     vec2 w = v + vec2(sin(v.y * 16. + uT * 4.) + .6 * sin(v.y * 41. - uT * 7.), cos(v.x * 13. - uT * 3.)) * .014 * uDerrete;
     vec3 m = texture2D(uSonho, cobre(w, prop)).rgb;
-    m = mix(m, m.brg, .5 + .5 * sin(uT * 2.3)) * (.75 + .9 * matiz(length(c) * 2.6 - uT * .9));
+    m *= .9 + .25 * sin(length(c) * 9. - uT * 2.);
     float md = uDerrete * .5 * (1. - fora * A) * (.55 + .45 * sin(uT * 9. + v.y * 20.));
     sai = vec4(m * md + sai.rgb * (1. - md), md + sai.a * (1. - md));
   }
@@ -172,12 +182,11 @@ void main() {
       float sep = .008 + .03 * uFalha * acaso(vec2(passo, 5.));
       vec3 d = uTemSonho > 0.
         ? vec3(texture2D(uSonho, cobre(s + vec2(sep, 0.), prop)).r, texture2D(uSonho, cobre(s, prop)).g, texture2D(uSonho, cobre(s - vec2(sep, 0.), prop)).b)
-        : sai.rgb.gbr + .2;
-      // Cores de neon: o céu mais vivo, com os canais trocados ou tingido de arco-íris.
-      d = pow(d, vec3(.75)) * 1.45;
+        : sai.rgb + .12;
+      // v130: sem neon nem arco-íris; a falha fica nos tons da névoa (cinza-azulado, mais claro ou mais escuro).
+      float cinza = dot(d, vec3(.3, .5, .2));
       float qual = acaso(vec2(passo, 11.));
-      d = qual > .72 ? d.gbr : qual > .48 ? d.bgr * 1.2 : qual > .24 ? floor(d * 3.) / 3. * (matiz(v.x + uT * .7) * 1.6 + .2) : d;
-      d = mix(d, d * matiz(v.y * 2.4 + uT * .9) * 2.2, step(.5, acaso(vec2(passo, 13.))) * .6);
+      d = mix(d, vec3(cinza) * vec3(.86, .92, 1.1), .6) * (qual > .6 ? 1.25 : qual > .3 ? .8 : 1.);
       // De vez em quando, uma linha acesa atravessa.
       d += vec3(1., .9, 1.) * step(.985, acaso(vec2(floor(v.y * uTam.y * .5), passo))) * .8;
       sai = mix(sai, vec4(clamp(d, 0., 1.), 1.), g);
