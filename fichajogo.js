@@ -4,7 +4,7 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=122';
+import { perguntar } from './pergunta.js?v=123';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],

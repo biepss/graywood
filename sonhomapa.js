@@ -9,8 +9,9 @@
 //   as demarcações e os nomes (SVG que responde ao mouse) e a neblina que cerca a borda do mapa.
 // Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 
-import { ligarMarENevoa } from './sonhomar.js?v=122';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=122';
+import { ligarMarENevoa } from './sonhomar.js?v=123';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=123';
+import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=123';
 
 const W = 1600, H = 900;
 const K = W / 1152;          // o esboço tem 1152 × 648
@@ -277,16 +278,77 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
   });
   ilha.addEventListener('pointerleave', () => { pontoSob = null; ilha.classList.remove('sobre-ponto'); });
 
-  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), ilhaLuz, painel);
+  // ---------- A floresta da direita de perto (sonhofloresta.js) ----------
+  // Ao abrir a floresta-2, a câmera vai até ela e o pedaço que o usuário montou cresce do meio da floresta, cercado
+  // de névoa (a floresta continua para os lados) e de um fundo borrado da própria mata.
+  const fotoFloresta = h('canvas', { class: 'sm-floresta-foto', 'aria-hidden': 'true' });
+  const fundoFloresta = h('canvas', { class: 'sm-floresta-fundo', 'aria-hidden': 'true' });
+  const telaPetalas = h('canvas', { class: 'sm-ilha-vida', 'aria-hidden': 'true' });
+  const quadroFloresta = h('div', { class: 'sm-floresta-quadro' }, fotoFloresta, telaPetalas);
+  const telaNevoaFloresta = h('canvas', { class: 'sm-floresta-nevoa', 'aria-hidden': 'true' });
+  const floresta = h('div', { class: 'sm-floresta', 'aria-label': 'Um pedaço da floresta do leste, de perto' },
+    fundoFloresta, quadroFloresta, telaNevoaFloresta);
+  let florestaVisivel = false, florestaCheia = false, esperaFloresta = 0, florestaLigada = false;
+  // a floresta é preparada logo que o mapa abre (quando o navegador está à toa), para já estar pronta no clique
+  let florestaPronta = null;
+  const prepararAFloresta = () => (florestaPronta ||= prepararFloresta(fotoFloresta, fundoFloresta));
+  // onde, no meio da floresta do mapa, fica o pedaço (para ele crescer dali)
+  const PEDACO = { x: 1380 - 26, y: 815 - 26 * (IH / IW), w: 52 };
+  function vooFloresta() {
+    const R = raiz.getBoundingClientRect();
+    let S;
+    if (alvoCamera) {
+      const b = base(), s = b.w / W, { tx, ty, z } = alvoCamera;
+      S = { left: b.x + tx + z * PEDACO.x * s, top: b.y + ty + z * PEDACO.y * s, width: z * PEDACO.w * s };
+    } else S = { left: R.left + R.width / 2, top: R.top + R.height / 2, width: 40 };
+    const qw = quadroFloresta.offsetWidth;
+    if (!qw) return;
+    const s = S.width / qw;
+    raiz.style.setProperty('--floresta-de', `translate(${(S.left - R.left - quadroFloresta.offsetLeft).toFixed(1)}px, ${(S.top - R.top - quadroFloresta.offsetTop).toFixed(1)}px) scale(${s.toFixed(4)})`);
+  }
+  function mostrarFloresta(sim) {
+    clearTimeout(esperaFloresta);
+    if (sim) {
+      if (!florestaLigada) {
+        florestaLigada = true;
+        prepararAFloresta();
+        carregarAgua().then(agua => animarFloresta({ telaPerto: telaPetalas, telaNevoa: telaNevoaFloresta, quadro: quadroFloresta, camada: floresta,
+          raiz, agua, ativo: () => florestaVisivel }));
+      }
+      florestaVisivel = true;
+      esperaFloresta = setTimeout(() => {
+        raiz.classList.remove('voa');
+        vooFloresta();
+        void quadroFloresta.offsetWidth;
+        raiz.classList.add('voa', 'na-floresta');
+        esperaFloresta = setTimeout(() => { florestaCheia = true; raiz.classList.remove('voa'); }, 1250);
+      }, 950);
+    } else {
+      florestaCheia = false;
+      if (!raiz.classList.contains('na-floresta')) { florestaVisivel = false; return; }
+      vooFloresta();
+      raiz.classList.add('voa');
+      raiz.classList.remove('na-floresta');
+      esperaFloresta = setTimeout(() => { florestaVisivel = false; raiz.classList.remove('voa'); }, 1150);
+    }
+  }
+  floresta.addEventListener('click', e => {
+    // fora do pedaço (na névoa e na mata borrada) afasta; dentro dele, nada por enquanto
+    const q = quadroFloresta.getBoundingClientRect();
+    if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) afastar();
+  });
+
+  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, floresta, telaNevoa, h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), ilhaLuz, painel);
   const { costa, jardim } = caminhosDaCosta();
   const terraFirme = `${costa}L1700 ${FUNDO.toFixed(0)}L-100 ${FUNDO.toFixed(0)}Z`;
   requestAnimationFrame(function ligar() {
     if (!raiz.isConnected) { requestAnimationFrame(ligar); return; }
+    (window.requestIdleCallback || (f => setTimeout(f, 800)))(() => { if (raiz.isConnected) prepararAFloresta(); });
     pronta.then(ok => {
       if (!raiz.isConnected) return;
       // o mar do mapa grande (a costa e a ilhota) e o mar da ilha de perto (parado até ela aparecer)
       const ilhota = ok ? { caminhos: [terraFirme], imagens: [{ img: imgIlha, ...MINI }] } : { caminhos: [terraFirme, jardim], imagens: [] };
-      if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, ...ilhota, W, H, ativo: () => !ilhaCheia })) raiz.classList.add('sem-webgl');
+      if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, ...ilhota, W, H, ativo: () => !ilhaCheia && !florestaCheia })) raiz.classList.add('sem-webgl');
       if (!ok) return;
       emTerra = criarMascara(imgIlha);
       ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, caminhos: [], imagens: [{ img: imgIlha, ...RETANGULO }], W, H, ativo: () => ilhaVisivel });
@@ -334,6 +396,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     painel.setAttribute('aria-hidden', 'false');
     mirar(r);
     mostrarIlha(chave === 'jardim');
+    mostrarFloresta(chave === 'floresta-2');
   }
   function afastar() {
     if (!aberta) return;
@@ -342,8 +405,9 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null }) 
     for (const g of camadas.querySelectorAll('.sm-regiao')) g.classList.remove('escolhida');
     painel.setAttribute('aria-hidden', 'true');
     // da ilha de perto: primeiro ela volta a ser a ilhota, depois a câmera se afasta
-    const daIlha = raiz.classList.contains('na-ilha');
+    const daIlha = raiz.classList.contains('na-ilha') || raiz.classList.contains('na-floresta');
     mostrarIlha(false);
+    mostrarFloresta(false);
     clearTimeout(esperaCamera);
     esperaCamera = setTimeout(() => { raiz.classList.remove('perto'); mirar(null); }, daIlha ? 1000 : 0);
   }
