@@ -4,7 +4,8 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=134';
+import { perguntar } from './pergunta.js?v=135';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=135';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -44,7 +45,7 @@ const DESCANSOS = [
 ];
 const ehPM = r => /^(pm|pontos de mana)$/i.test(String(r.nome || '').trim());
 
-const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['notas', 'Anotações']];
+const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['maestria', 'Maestria'], ['notas', 'Anotações']];
 
 const num = v => Number(v) || 0;
 const mod = total => Math.floor((total - 10) / 2);
@@ -73,6 +74,7 @@ function normalizar(f) {
   for (const lista of [f.ataques, f.inventario, f.recursos, f.marcadores]) for (const x of lista) x.id ||= novoId();
   f.efeitosPoderes = f.efeitosPoderes || {};
   f.efeitosVinculos = f.efeitosVinculos || {}; // id da categoria de vínculo -> efeitos de cada pessoa nela
+  f.maestria = normalizarMaestria(f.maestria, novoId);
   f.nivel = Math.max(1, num(f.nivel) || 1);
   return f;
 }
@@ -133,11 +135,16 @@ function calcular(f, poderes, vinc) {
 
   // PV máximo: nível 1 + (níveis seguintes × (PV por nível + bônus por nível)) + bônus no máximo.
   const porNivel = soma(de('hpPerLevel'));
-  const pvMax = num(f.pv.nivel1) + (nivel - 1) * (num(f.pv.porNivel) + porNivel) + soma(de('maxHp'));
+  // Maestria: PV + (mod. de CON × Maestria do PV); PM + (Maestria do PM × nível de Iluminação).
+  const maestria = totaisMaestria(f.maestria);
+  maestria.bonusPV = modDe('con') * maestria.pv;
+  maestria.bonusPM = maestria.pm * maestria.nivel;
+  const pvMax = num(f.pv.nivel1) + (nivel - 1) * (num(f.pv.porNivel) + porNivel) + soma(de('maxHp')) + maestria.bonusPV;
   const pvDica = [`Nível 1: ${num(f.pv.nivel1)} PV`,
     nivel > 1 && `Níveis 2–${nivel}: ${nivel - 1} × (${num(f.pv.porNivel)}${porNivel ? ` + bônus ${fmt(porNivel)}` : ''}) = ${(nivel - 1) * (num(f.pv.porNivel) + porNivel)}`,
     ...de('hpPerLevel').map(e => `• ${e.fonte}: ${fmt(num(e.bonus))} por nível após o 1º`),
     ...de('maxHp').map(e => `• ${e.fonte}: ${fmt(num(e.bonus))} no PV máximo`),
+    maestria.pv && `• Maestria do PV: ${maestria.pv} × CON ${fmt(modDe('con'))} = ${fmt(maestria.bonusPV)}`,
     `Total: ${pvMax}`].filter(Boolean).join('\n');
 
   // CA: base do modo escolhido + modificadores (com limite, se houver) + bônus fixo + efeitos de CA.
@@ -187,12 +194,15 @@ function calcular(f, poderes, vinc) {
   // Máximo de um recurso (PM etc.): o valor digitado mais os efeitos "Máximo de recurso".
   const recurso = r => {
     const efs = de('maxResource').filter(e => e.recurso === r.id);
-    const max = num(r.max) + soma(efs);
-    return { max, dica: [`Base: ${num(r.max)}`, ...efs.map(e => `• ${e.fonte}: ${fmt(num(e.bonus))}`), `Máximo: ${max}`].join('\n') };
+    const doMaestria = ehPM(r) ? maestria.bonusPM : 0;
+    const max = num(r.max) + soma(efs) + doMaestria;
+    return { max, dica: [`Base: ${num(r.max)}`, ...efs.map(e => `• ${e.fonte}: ${fmt(num(e.bonus))}`),
+      ehPM(r) && maestria.pm && `• Maestria do PM: ${maestria.pm} × Iluminação ${maestria.nivel} (${maestria.iluminacao}) = ${fmt(doMaestria)}`,
+      `Máximo: ${max}`].filter(Boolean).join('\n') };
   };
 
   return {
-    nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque, recurso,
+    nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque, recurso, maestria, modCon: modDe('con'),
     iniciativa: pericia('Iniciativa').total, passiva: 10 + pericia('Percepção').total,
   };
 }
@@ -788,6 +798,54 @@ export function painelFichaJogo(linha, ctx) {
     ];
   }
 
+  // ---- maestria (regras da La Magie, em maestria.js) ----
+  function parteMaestria() {
+    const m = f.maestria;
+    const quadro = (titulo, valor, conta) => h('div', { class: 'mec-numero fj-maestria-quadro' }, h('span', null, titulo),
+      vivo(valor, 'strong'), vivo(conta, 'small', { class: 'fj-mini' }));
+    const resumo = h('div', { class: 'mec-numeros fj-maestria-resumo' },
+      quadro('Maestria do PV', () => c.maestria.pv,
+        () => `${fmt(c.maestria.bonusPV)} no PV máximo (${c.maestria.pv} × CON ${fmt(c.modCon)})`),
+      quadro('Maestria do PM', () => c.maestria.pm,
+        () => c.maestria.nivel ? `${fmt(c.maestria.bonusPM)} no PM máximo (${c.maestria.pm} × Iluminação ${c.maestria.nivel})`
+          : 'Sem Iluminação, ainda não soma no PM'),
+      h('div', { class: 'mec-numero fj-maestria-quadro' }, h('span', null, 'Iluminação'),
+        escolha(m, 'iluminacao', ILUMINACAO.map(i => [i.nome, i.numeral ? `${i.numeral}. ${i.nome} (×${i.nivel})` : i.nome]), 'Grau de Iluminação'),
+        h('small', { class: 'fj-mini' }, iluminacaoDe(m.iluminacao).sintese || 'Multiplica a Maestria do PM.')));
+
+    const linha = r => h('li', { class: 'fj-maestria-item' },
+      h('div', { class: 'fj-linha' },
+        rotulado('Quando', campo(r, 'data', { rotulo: 'Quando foi (ex.: 21 de Pharstyth de 5001)', classe: 'fj-txt fj-curto' })),
+        rotulado('Maestria', escolha(r, 'tipo', [['pv', 'do PV'], ['pm', 'do PM']], 'Maestria do PV ou do PM')),
+        rotulado('Grau', escolha(r, 'grau', GRAUS.map(g => [g.id, g.nome]), 'Grau da experiência')),
+        h('strong', { class: 'fj-maestria-pontos' }, `+${pontosDe(r)} ${pontosDe(r) === 1 ? 'ponto' : 'pontos'}`),
+        botao('✕', remover(m.historico, r, 'este registro de maestria'), 'discreto perigo', 'Apagar registro')),
+      rotulado('Por quê', texto(r, 'motivo', 'O que aconteceu', 2)));
+    const registrar = tipo => botao(`+ maestria do ${tipo.toUpperCase()}`, () => {
+      m.historico.push({ id: novoId(), tipo, grau: 'relevante', data: '', motivo: '' }); mudou(true);
+    });
+    const historico = h('div', { class: 'bloco' }, h('h3', null, 'Histórico'),
+      m.historico.length ? h('ul', { class: 'fj-maestria-lista' }, m.historico.map(linha)) : h('p', { class: 'papel' }, 'Nenhuma maestria registrada.'),
+      (num(m.pv) || num(m.pm)) ? h('p', { class: 'fj-mini' }, `Pontos de antes, sem registro: ${num(m.pv)} do PV e ${num(m.pm)} do PM.`) : null,
+      h('div', { class: 'fj-linha' }, registrar('pv'), registrar('pm')));
+
+    const regra = (titulo, formula, tipo) => cartao(`maestria-${tipo}`, h('strong', null, titulo),
+      h('p', { class: 'fj-maestria-formula' }, formula),
+      GRAUS.map(g => h('div', { class: 'fj-maestria-grau' },
+        h('h5', { class: 'poder-titulo' }, `${g.nome} · ${g[tipo]} ${g[tipo] === 1 ? 'ponto' : 'pontos'}`),
+        h('p', null, tipo === 'pv' ? g.textoPV : g.textoPM),
+        h('p', { class: 'fj-mini' }, 'Exemplos: ', tipo === 'pv' ? g.exemplosPV : g.exemplosPM))));
+    const graus = cartao('maestria-iluminacao', h('strong', null, 'Graus de Iluminação'),
+      ILUMINACAO.filter(i => i.nivel).map(i => h('div', { class: 'fj-maestria-grau' },
+        h('h5', { class: 'poder-titulo' }, `${i.grau} — ${i.numeral}. ${i.nome} · ×${i.nivel}`),
+        h('p', null, i.texto), h('p', { class: 'fj-mini' }, i.sintese))));
+
+    return [resumo, historico, h('div', { class: 'bloco' }, h('h3', null, 'Como funciona'),
+      regra('Maestria do PV', 'PV máximo + (modificador de Constituição × Maestria do PV)', 'pv'),
+      regra('Maestria do PM', 'PM máximo + (Maestria do PM × nível de Iluminação)', 'pm'),
+      graus)];
+  }
+
   function parteNotas() {
     return [h('div', { class: 'grade-blocos fj-notas' },
       h('div', { class: 'bloco' }, h('h3', null, 'Anotações'), texto(f, 'notas', 'Anotações', 8)),
@@ -798,7 +856,7 @@ export function painelFichaJogo(linha, ctx) {
   function desenhar() {
     vivos = [];
     const foco = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
-    const conteudo = { ficha: parteFicha, combate: parteCombate, habilidades: parteHabilidades, inventario: parteInventario, notas: parteNotas }[parte] || parteFicha;
+    const conteudo = { ficha: parteFicha, combate: parteCombate, habilidades: parteHabilidades, inventario: parteInventario, maestria: parteMaestria, notas: parteNotas }[parte] || parteFicha;
     const nav = h('nav', { class: 'fj-partes', 'aria-label': 'Partes da ficha' }, PARTES.map(([id, rotulo]) =>
       h('button', { type: 'button', class: 'chip', 'aria-pressed': String(id === parte), onclick: () => { parte = id; sessionStorage.setItem('fj-parte', id); desenhar(); } }, rotulo)));
     corpo.replaceChildren(...cabecalho(), nav, h('div', { class: 'fj-parte' }, conteudo()),
