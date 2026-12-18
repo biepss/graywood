@@ -6,7 +6,7 @@
 // Cada caixinha mostra uma foto de verdade que muda com o quanto ela tem (fotos da Unsplash, licença livre,
 // carregadas de lá). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=136';
+import { perguntar } from './pergunta.js?v=137';
 
 const FOTO = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&h=540&q=70`;
 // Da caixinha vazia ao tesouro.

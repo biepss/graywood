@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=136';
-import { pedirTema } from './musica.js?v=136';
+import { desenharTudo } from './render.js?v=137';
+import { pedirTema } from './musica.js?v=137';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -19,7 +19,7 @@ const TABELAS = {
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
   mural_fios: 'id', mural_fotos: 'id', sonhar: 'ordem',
-  investigacao: 'ordem', investigacao_fios: 'id', investigacao_fotos: 'id', jornais: 'id',
+  investigacao: 'ordem', investigacao_assuntos: 'ordem', investigacao_fios: 'id', investigacao_fotos: 'id', jornais: 'id',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);
@@ -90,8 +90,25 @@ const calendario = {
 };
 
 // Ficha de jogo: uma linha só (id 1) com a ficha inteira em JSON. Só o dono lê e grava.
+// Cada gravação muda atualizado_em (o banco faz isso sozinho, venha ela de onde vier), e é por ele que a ficha
+// percebe que outra versão chegou: salvar só grava se a versão do banco ainda for a que a ficha conhecia.
 const fichaJogo = {
-  salvar: dados => conferir(banco.from('ficha_jogo').update({ dados, atualizado_em: new Date().toISOString() }).eq('id', 1)),
+  async carregar() {
+    const { data, error } = await banco.from('ficha_jogo').select('dados,atualizado_em').eq('id', 1).single();
+    if (error) throw error;
+    return data;
+  },
+  async versao() {
+    const { data, error } = await banco.from('ficha_jogo').select('atualizado_em').eq('id', 1).single();
+    if (error) throw error;
+    return data.atualizado_em;
+  },
+  // Devolve a hora da gravação, ou null se o banco tinha outra versão (e aí nada foi gravado).
+  async salvar(dados, versao) {
+    const { data, error } = await banco.from('ficha_jogo').update({ dados }).eq('id', 1).eq('atualizado_em', versao).select('atualizado_em');
+    if (error) throw error;
+    return data[0]?.atualizado_em ?? null;
+  },
 };
 
 // ---------- Fotos ----------

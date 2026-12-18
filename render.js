@@ -1,20 +1,20 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=136';
-import { montarCalendario, MESES } from './calendario.js?v=136';
-import { montarCompras } from './compras.js?v=136';
-import { painelFichaJogo } from './fichajogo.js?v=136';
-import { painelFinancas } from './financas.js?v=136';
-import * as musica from './musica.js?v=136';
-import { ICONES } from './icones.js?v=136';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=136';
-import { painelMapa } from './mapa.js?v=136';
-import { criarMural } from './mural.js?v=136';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=136';
-import { criarSonhar } from './sonhar.js?v=136';
-import { perguntar, avisarNaTela } from './pergunta.js?v=136';
-import { painelJornais } from './jornais.js?v=136';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=137';
+import { montarCalendario, MESES } from './calendario.js?v=137';
+import { montarCompras } from './compras.js?v=137';
+import { painelFichaJogo } from './fichajogo.js?v=137';
+import { painelFinancas } from './financas.js?v=137';
+import * as musica from './musica.js?v=137';
+import { ICONES } from './icones.js?v=137';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=137';
+import { painelMapa } from './mapa.js?v=137';
+import { criarMural } from './mural.js?v=137';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=137';
+import { criarSonhar } from './sonhar.js?v=137';
+import { perguntar, avisarNaTela } from './pergunta.js?v=137';
+import { painelJornais } from './jornais.js?v=137';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1360,8 +1360,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=136' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=136' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=137' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=137' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2027,7 +2027,11 @@ function painelObjetivos(d) {
 // vermelho (investigacao_fios) até as pessoas, os lugares e as outras pistas que ela envolve.
 // Uma pista é uma dúvida da história ou uma ligação deduzida ("suspeita"). Fica resolvida quando a
 // situação diz "confirmada", ou quando a pendência ligada a ela foi respondida; "descartada" risca o papel.
-// As pistas e os fios são cadastrados pelo Claude; no site o dono abre as pistas e arruma o quadro.
+// A cor do pin é o assunto da pista (tabela investigacao_assuntos), e cada assunto tem a sua área no quadro; cinza é
+// pessoa ou lugar. A pista resolvida leva um carimbo, e o fio dela fica aceso.
+// As pistas e os fios são cadastrados pelo Claude; no site o dono abre as pistas, marca as resolvidas, troca o assunto
+// e arruma o quadro.
+const PISTAS_VISTAS = 'graywood-pistas-resolvidas';   // as que já levaram o carimbo na frente da pessoa
 function painelInvestigacao(d) {
   const api = estado.investigacao;
   const caixa = h('div', { class: 'investigacao' });
@@ -2042,12 +2046,23 @@ function painelInvestigacao(d) {
   // O que vai escrito no fim do papel (e no selo da janela). Sem nada, a pista está em aberto.
   const fimDe = p => (p.situacao === 'descartada' ? 'descartada' : resolvida(p) ? (p.tipo === 'ligacao' ? 'confirmada' : 'respondida') : null);
   const emOrdem = () => [...d.investigacao].sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+  const assuntos = [...d.investigacao_assuntos].sort((a, b) => a.ordem - b.ordem);
+  const assuntoDe = p => assuntos.find(a => a.cor === p.cor);
+  // O que está à mostra: um assunto (a cor) e só as abertas ou só as resolvidas.
+  let corVista = null, estadoVisto = 'todas';
+  let vistas = new Set();
+  try { vistas = new Set(JSON.parse(localStorage.getItem(PISTAS_VISTAS)) || []); } catch { /* sem memória: todas carimbam de novo */ }
+  const marcarVistas = () => {
+    vistas = new Set(d.investigacao.filter(resolvida).map(idDe));
+    try { localStorage.setItem(PISTAS_VISTAS, JSON.stringify([...vistas])); } catch { /* sem espaço: tudo bem */ }
+  };
 
   const dadosDoQuadro = () => {
+    const novas = new Set(d.investigacao.filter(p => resolvida(p) && !vistas.has(idDe(p))).map(idDe));
     const papeis = emOrdem().map(p => {
       const fim = fimDe(p);
       return { id: idDe(p), titulo: p.titulo, notas: p.notas, cor: p.cor, foco: false, feito: resolvida(p), descartada: p.situacao === 'descartada',
-        marca: !fim && p.tipo === 'ligacao' ? 'suspeita' : null, quando: fim, selo: fim && fim[0].toUpperCase() + fim.slice(1),
+        marca: !fim && p.tipo === 'ligacao' ? 'suspeita' : null, carimbo: fim, carimbar: novas.has(idDe(p)), novo: novas.has(idDe(p)),
         sub: [], x: p.x, y: p.y };
     });
     const pessoas = new Map(), lugares = new Map(), fios = new Map();
@@ -2066,7 +2081,10 @@ function painelInvestigacao(d) {
         const outra = achar(Number(f.outra_id));
         if (outra) b = `o${idDe(outra)}`;
       }
-      if (b && a !== b) fios.set([a, b].sort().join(' '), [a, b]);
+      // O fio acende quando a pista está resolvida; entre duas pistas, quando as duas estão.
+      const pontas = [de, f.outra_id != null ? achar(Number(f.outra_id)) : null].filter(Boolean);
+      const aceso = pontas.every(resolvida);
+      if (b && a !== b) fios.set([a, b].sort().join(' '), [a, b, { aceso, novo: aceso && pontas.some(p => novas.has(idDe(p))) }]);
     }
     const pregado = (campo, id) => d.investigacao_fotos.find(f => Number(f[campo]) === id);
     const fotos = [...pessoas].map(([id, p]) => {
@@ -2079,7 +2097,8 @@ function painelInvestigacao(d) {
       const lugar = pregado('lugar_id', id);
       return { id, nome: l.nome, tipo: l.tipo, href: `#lugares/${id}`, x: lugar?.x ?? null, y: lugar?.y ?? null };
     });
-    return { papeis, fotos, lugares: cartoes, fios: [...fios.values()] };
+    const usados = assuntos.filter(a => d.investigacao.some(p => p.cor === a.cor));
+    return { papeis, fotos, lugares: cartoes, fios: [...fios.values()], zonas: usados.map(a => ({ cor: a.cor, titulo: a.nome, nota: a.nota })) };
   };
 
   // A pista aberta numa janela por cima do quadro: o que se sabe, a pergunta e o que o fio liga.
@@ -2102,10 +2121,35 @@ function painelInvestigacao(d) {
     const l = lugarDe(f.lugar_id);
     return l && h('li', null, h('a', { href: `#lugares/${Number(l.id)}` }, l.nome));
   }).filter(Boolean);
+  // Muda a pista no banco e no quadro. Ao resolver, o quadro vai até ela, o carimbo bate e o fio acende.
+  const mudarPista = async (p, campos, resolveu = false) => {
+    try {
+      await api.pistas.mudar(p.id, campos);
+      Object.assign(p, campos);
+      fechar();
+      if (resolveu) { corVista = null; estadoVisto = 'todas'; }
+      desenhar();
+      if (resolveu) { quadro.mostrar(idDe(p)); marcarVistas(); }
+      else if (!resolvida(p)) marcarVistas();
+    } catch (erro) { status.textContent = 'Não salvou: ' + erro.message; fechar(); }
+  };
+  const imagemPin = cor => h('img', { class: 'pin-legenda', src: `fundo/mural/pin-${cor}.webp?v=109`, alt: '', draggable: 'false' });
+  const acoesDaPista = (p, pend) => {
+    if (!api) return null;
+    const seletor = h('select', { 'aria-label': 'Assunto da pista', onchange: e => mudarPista(p, { cor: e.target.value, x: null, y: null }) },
+      assuntos.map(a => h('option', { value: a.cor, selected: a.cor === p.cor }, a.nome)));
+    const b = (rotulo, situacao, resolveu) => h('button', { type: 'button', class: resolveu ? null : 'discreto', onclick: () => mudarPista(p, { situacao }, resolveu) }, rotulo);
+    return h('div', { class: 'pista-acoes' },
+      p.situacao === 'aberta' && !resolvida(p) && [b(p.tipo === 'ligacao' ? 'Confirmar' : 'Marcar como respondida', 'confirmada', true), b('Descartar', 'descartada')],
+      // A resolvida pela resposta da pergunta só reabre se a pergunta reabrir.
+      p.situacao !== 'aberta' && !pend?.resolvida && b('Reabrir', 'aberta'),
+      assuntos.length > 0 && h('label', null, 'Assunto ', seletor));
+  };
   const cartao = p => {
     const pend = pendenciaDe(p), fim = fimDe(p), itens = ligacoes(p);
     return h('section', { class: 'pista-cartao', tabindex: '-1' },
       h('div', { class: 'pista-topo' },
+        assuntoDe(p) && h('span', { class: 'pista-assunto' }, imagemPin(p.cor), assuntoDe(p).nome),
         h('span', { class: `pista-selo${fim ? ` ${fim}` : ''}` }, fim || (p.tipo === 'ligacao' ? 'suspeita' : 'em aberto')),
         h('button', { type: 'button', class: 'discreto', onclick: fechar }, 'Fechar')),
       h('h3', null, p.titulo),
@@ -2114,7 +2158,8 @@ function painelInvestigacao(d) {
         h('span', { class: 'cartao-rotulo' }, 'A pergunta'),
         h('p', null, pend.pergunta),
         pend.resolvida && pend.resposta && h('p', { class: 'pista-resposta' }, h('b', null, 'Resposta: '), pend.resposta)),
-      itens.length > 0 && h('div', { class: 'cartao-fios' }, h('span', { class: 'cartao-rotulo' }, 'Fio vermelho'), h('ul', null, itens)),
+      itens.length > 0 && h('div', { class: 'cartao-fios' }, h('span', { class: 'cartao-rotulo' }, 'O fio liga a'), h('ul', null, itens)),
+      acoesDaPista(p, pend),
       fontes(p.fontes));
   };
   const abrir = id => {
@@ -2169,6 +2214,7 @@ function painelInvestigacao(d) {
   // Um quadro com muitas peças: menos tentativas de arrumação, para abrir rápido, e o fio por trás dos papéis.
   const quadro = criarMural({ h, tentativas: 24, fiosAtras: true, acoes: {
     abrir,
+    estreou: marcarVistas,
     lugares: api && (lista => {
       const papeis = lista.filter(l => l.tipo === 'papel' && achar(l.id));
       for (const { id, x, y } of papeis) Object.assign(achar(id), { x, y });
@@ -2197,24 +2243,40 @@ function painelInvestigacao(d) {
   const desenhar = (mensagem = '') => {
     status.textContent = mensagem;
     botaoArrumar.hidden = !api || !(d.investigacao_fotos.length || d.investigacao.some(p => p.x != null));
-    const abertas = d.investigacao.filter(p => !fimDe(p)).length;
-    const fechadas = d.investigacao.length - abertas;
+    const abertas = lista => lista.filter(p => !fimDe(p)).length;
+    const filtrar = () => {
+      for (const b of caixa.querySelectorAll('[data-assunto]')) b.setAttribute('aria-pressed', String(b.dataset.assunto === corVista));
+      for (const b of caixa.querySelectorAll('[data-estado]')) b.setAttribute('aria-pressed', String(b.dataset.estado === estadoVisto));
+      quadro.destacar({ cor: corVista, mostra: estadoVisto === 'todas' ? null : id => !!fimDe(achar(id)) === (estadoVisto === 'resolvidas') });
+    };
+    // A legenda das cores: cada pin, o assunto dele e quantas pistas faltam. Clicar leva até a área dele.
+    const legenda = assuntos.map(a => {
+      const minhas = d.investigacao.filter(p => p.cor === a.cor), faltam = abertas(minhas);
+      return minhas.length > 0 && h('li', null, h('button', { type: 'button', class: `pin-assunto cor-${a.cor}`, 'data-assunto': a.cor, 'aria-pressed': 'false',
+        onclick: () => { corVista = corVista === a.cor ? null : a.cor; filtrar(); } },
+      imagemPin(a.cor), h('span', null, h('strong', null, a.nome),
+        h('small', null, faltam ? `${faltam} em aberto${faltam < minhas.length ? ` de ${minhas.length}` : ''}` : 'tudo resolvido'))));
+    });
+    const total = d.investigacao.length, faltam = abertas(d.investigacao);
+    const estados = [['todas', `Todas (${total})`], ['abertas', `Em aberto (${faltam})`], ['resolvidas', `Resolvidas (${total - faltam})`]];
     caixa.replaceChildren(...[
+      assuntos.length > 0 && h('ul', { class: 'pins-legenda', 'aria-label': 'O que cada cor de pin quer dizer' }, legenda,
+        h('li', { class: 'pin-assunto' }, imagemPin('cinza'), h('span', null, h('strong', null, 'Pessoa ou lugar'), h('small', null, 'a foto ou a etiqueta')))),
       h('div', { class: 'objetivos-barra' },
-        h('ul', { class: 'cores-legenda', 'aria-label': 'Como ler o quadro' },
-          h('li', null, `${abertas} em aberto${fechadas ? ` · ${fechadas} resolvida${fechadas > 1 ? 's' : ''}` : ''}`),
-          h('li', null, 'Carimbo "suspeita": ligação deduzida, ainda sem confirmação'),
-          h('li', null, 'Selo de cera: confirmada ou respondida')),
+        h('div', { class: 'objetivos-vistas pistas-estados', role: 'group', 'aria-label': 'Quais pistas acender' },
+          estados.map(([id, rotulo]) => h('button', { type: 'button', 'data-estado': id, 'aria-pressed': String(id === estadoVisto), onclick: () => { estadoVisto = id; filtrar(); } }, rotulo))),
+        h('p', { class: 'contador' }, 'Fio dourado e carimbo: pista resolvida. "Suspeita": ligação ainda sem confirmação.'),
         botaoArrumar),
-      d.investigacao.length ? quadro.el : h('p', { class: 'intro' }, 'Nenhuma pista no quadro ainda.'),
+      total ? quadro.el : h('p', { class: 'intro' }, 'Nenhuma pista no quadro ainda.'),
       api ? status : null,
     ].filter(Boolean));
-    if (d.investigacao.length) quadro.desenhar(dadosDoQuadro());
+    if (total) quadro.desenhar(dadosDoQuadro());
+    if (corVista || estadoVisto !== 'todas') filtrar();
   };
   desenhar();
 
   return painel('investigacao', 'Investigação',
-    'As dúvidas da história e as ligações que ainda pedem confirmação, presas com o fio vermelho a quem e a onde elas envolvem. Clique num papel para abrir.', caixa);
+    'As dúvidas da história e as ligações que ainda pedem confirmação, separadas por assunto. Clique num papel para abrir, ou numa cor para ir até o assunto.', caixa);
 }
 
 // ---------- Ficha de jogo ----------
@@ -2371,7 +2433,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [], despesas: [], despesas_pagamentos: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
-    mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_fios: [], investigacao_fotos: [], jornais: [], ...dados,
+    mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_assuntos: [], investigacao_fios: [], investigacao_fotos: [], jornais: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));

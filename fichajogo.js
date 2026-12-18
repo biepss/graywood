@@ -4,8 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=136';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=136';
+import { perguntar } from './pergunta.js?v=137';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=137';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=137';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=137';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -210,7 +212,9 @@ function calcular(f, poderes, vinc) {
 // ---------- Tela ----------
 
 let pendente = null;
+let procurar = null;      // olha se a ficha mudou no banco (ao voltar para a página e de tempos em tempos)
 let ouvindoSaida = false;
+const VIGIA = 20000;      // de quanto em quanto tempo olhar, com a página à vista
 
 export function painelFichaJogo(linha, ctx) {
   const { h, painel, textoMarcado, poderes = [], api, extraPoder = () => null } = ctx;
@@ -220,27 +224,79 @@ export function painelFichaJogo(linha, ctx) {
   raiz.classList.add('fj');
   const corpo = h('div', { class: 'fj-corpo' });
   const status = h('span', { class: 'fj-status', 'aria-live': 'polite' }, api ? '' : 'Só leitura: entre no site para editar.');
+  const chegada = h('p', { class: 'fj-chegada', role: 'status', hidden: true });
   let parte = sessionStorage.getItem('fj-parte') || 'ficha';
   const abertos = new Set();   // cartões abertos (sobrevivem ao redesenho)
   const editando = new Set();  // habilidades em modo de edição
   let vivos = [];              // [elemento, função] dos números calculados
+  let vivosSessao = [];        // os mesmos, do modo sessão (sessao.js)
   let c = calcular(f, poderes, vinculos());
   // Quando a lista de vínculos muda (tabela do Filho dos sonhos), as contas são refeitas.
   ctx.aoMudarVinculos?.(() => atualizar());
 
   // ---- salvar ----
+  // A ficha nunca grava por cima do que não viu: cada gravação diz qual versão ela conhecia. Se o banco já tem outra
+  // (o Claude gravou uma habilidade, ou a ficha está aberta no celular também), ela busca, junta as duas (juntar.js)
+  // e grava o resultado.
   let espera = null;
   let fila = Promise.resolve();
+  let base = structuredClone(f);              // a última ficha que a tela e o banco tinham em comum
+  let versao = linha.atualizado_em ?? null;   // e a hora em que ela foi gravada
+  let falta = false;                          // chegou algo enquanto alguém digitava: redesenhar ao sair do campo
+  const digitando = () => {
+    const el = document.activeElement;
+    return !!el && raiz.contains(el) && el.matches('input:not([type="checkbox"]), textarea, select');
+  };
+  // Traz o que há de novo no banco para dentro da ficha aberta. Devolve false se não havia nada.
+  async function trazer() {
+    const nova = await api.carregar();
+    if (!nova || nova.atualizado_em === versao) return false;
+    const deles = normalizar(structuredClone(nova.dados || {}));
+    const chegou = !igual(deles, base);
+    if (chegou) {
+      const nomes = oQueChegou(base, deles);
+      assentar(f, juntar(base, f, deles));
+      if (digitando()) { falta = true; atualizar(); } else desenhar();
+      for (const fn of ouvintesBolsa) fn({ ...f.dinheiro });
+      avisarChegada(nomes);
+    }
+    base = deles;
+    versao = nova.atualizado_em;
+    return chegou;
+  }
+  const avisarChegada = nomes => {
+    const quais = nomes.length > 3 ? `${nomes.slice(0, 3).join(', ')} e mais ${nomes.length - 3}` : nomes.join(', ');
+    chegada.textContent = `Chegou uma mudança e juntei com a sua ficha${quais ? `: ${quais}` : ''}.`;
+    chegada.hidden = false;
+  };
+  async function gravar() {
+    for (let vez = 0; vez < 5; vez++) {
+      const enviado = structuredClone(f);
+      const nova = await api.salvar(enviado, versao);
+      if (nova) { base = enviado; versao = nova; return; }
+      await trazer();   // o banco tinha outra versão: junta e tenta de novo
+    }
+    throw new Error('a ficha está mudando em outro lugar ao mesmo tempo; tente de novo');
+  }
   // Devolve uma promessa que diz se gravou (true) ou não (false); o erro já aparece no status da ficha.
   const salvarAgora = () => {
     clearTimeout(espera); espera = null;
-    const copia = structuredClone(f);
     fila = fila.then(async () => {
-      try { await api.salvar(copia); if (!espera) status.textContent = 'Salvo'; status.classList.remove('erro'); return true; }
+      try { await gravar(); if (!espera) status.textContent = 'Salvo'; status.classList.remove('erro'); return true; }
       catch (erro) { status.textContent = `Não salvou: ${erro.message}`; status.classList.add('erro'); return erro; }
     });
     return fila;
   };
+  // Olha se algo mudou no banco. Com mudança minha ainda por gravar, quem junta é a própria gravação.
+  procurar = () => {
+    if (!api || !raiz.isConnected || document.hidden || espera) return;
+    if (falta && !digitando()) desenhar();
+    fila = fila.then(async () => {
+      try { if (!espera && (await api.versao()) !== versao) await trazer(); } catch { /* sem internet: tenta na próxima */ }
+      return true;
+    });
+  };
+  raiz.addEventListener('focusout', () => setTimeout(() => { if (falta && !digitando()) desenhar(); }, 0));
   const ouvintesBolsa = new Set();
   const mudou = (redesenhar = false) => {
     if (redesenhar) desenhar(); else atualizar();
@@ -254,7 +310,9 @@ export function painelFichaJogo(linha, ctx) {
   pendente = () => { if (espera) salvarAgora(); };
   if (!ouvindoSaida) {
     addEventListener('pagehide', () => pendente?.());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) pendente?.(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pendente?.(); else procurar?.(); });
+    addEventListener('focus', () => procurar?.());
+    setInterval(() => procurar?.(), VIGIA);
     ouvindoSaida = true;
   }
 
@@ -289,7 +347,7 @@ export function painelFichaJogo(linha, ctx) {
   };
   function atualizar() {
     c = calcular(f, poderes, vinculos());
-    for (const [el, fn] of vivos) {
+    for (const [el, fn] of [...vivos, ...vivosSessao]) {
       const r = fn();
       if (r && typeof r === 'object') {
         if (r.texto !== undefined) el.textContent = r.texto;
@@ -387,6 +445,31 @@ export function painelFichaJogo(linha, ctx) {
       lista.map(linhaEfeito),
       botao('+ efeito', () => { lista.push({ tipo: 'skill', pericia: 'Acrobacia', bonus: 0 }); mudou(true); }, 'discreto', 'Adicionar efeito'));
   }
+  // ---- botões do modo sessão: o que a habilidade gasta quando é usada ----
+  function editorUsos(it) {
+    const recursos = [['', 'Sem custo'], ...f.recursos.map(r => [r.id, r.nome || 'Recurso'])];
+    const linhaUso = u => h('div', { class: 'fj-efeito' },
+      rotulado('Botão', campo(u, 'nome', { rotulo: 'Nome do botão', classe: 'fj-txt fj-curto' })),
+      rotulado('Gasta', campo(u, 'custo', { tipo: 'number', rotulo: 'Quanto gasta' })),
+      escolha(u, 'recurso', recursos, 'De qual recurso'),
+      escolha(u, 'vez', [['', 'Quantas vezes quiser'], ['rodada', 'Uma vez por rodada'], ['turno', 'Uma vez por turno']], 'Quantas vezes', () => mudou()),
+      rotulado('Ou paga com', escolha(u, 'reserva', [['', 'Nada mais'], ...recursos.slice(1)], 'Outro recurso que também paga')),
+      (() => {
+        const caixa = h('input', { type: 'checkbox', checked: !!u.inescrito, disabled: so });
+        caixa.addEventListener('change', () => { u.inescrito = caixa.checked; mudou(); });
+        return h('label', { class: 'fj-check' }, caixa, '1 a menos por poder do Inescrito');
+      })(),
+      campo(u, 'nota', { rotulo: 'O que faz, em uma linha', classe: 'fj-txt fj-efeito-texto' }),
+      botao('✕', remover(it.usos, u, 'este botão'), 'discreto perigo', 'Apagar botão'));
+    return h('div', { class: 'fj-efeitos fj-usos' },
+      (it.usos || []).length > 0 && h('p', { class: 'fj-mini' }, 'Botões no modo sessão'),
+      (it.usos || []).map(linhaUso),
+      botao('+ botão no modo sessão', () => { (it.usos ||= []).push({ id: novoId(), nome: it.nome || 'Usar', custo: 1, recurso: f.recursos.find(ehPM)?.id || '', vez: '', nota: '' }); mudou(true); }, 'discreto'));
+  }
+  const descreverUso = u => {
+    const custo = custoDoUso(u, poderesDoInescrito(f)), r = f.recursos.find(x => x.id === u.recurso);
+    return [u.nome, custo && r ? `${custo} de ${r.nome}` : 'sem custo', u.vez && `uma vez por ${u.vez}`].filter(Boolean).join(' · ');
+  };
   const resumoEfeitos = lista => {
     const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, ac: () => 'CA', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
       attack: () => 'ataques', spell: () => 'CD', movement: () => 'movimento', carryCapacity: () => 'carga', threat: () => 'ameaça',
@@ -643,7 +726,8 @@ export function painelFichaJogo(linha, ctx) {
       const id = `h-${it.id}`;
       const emEdicao = editando.has(id);
       const leitura = [it.texto ? h('div', { class: 'mec-texto' }, it.texto) : h('p', { class: 'papel' }, 'Sem descrição.'),
-        it.efeitos.length > 0 && h('ul', { class: 'fj-lista-efeitos' }, it.efeitos.map(e => h('li', null, descreverEfeito(e))))];
+        it.efeitos.length > 0 && h('ul', { class: 'fj-lista-efeitos' }, it.efeitos.map(e => h('li', null, descreverEfeito(e)))),
+        (it.usos || []).length > 0 && h('ul', { class: 'fj-lista-efeitos fj-lista-usos', title: 'Botões no modo sessão' }, it.usos.map(u => h('li', null, descreverUso(u))))];
       const alvo = { g: g.id };
       const edicao = [
         h('div', { class: 'fj-linha' },
@@ -651,6 +735,7 @@ export function painelFichaJogo(linha, ctx) {
           rotulado('Ação', campo(it, 'acao', { rotulo: 'Tipo de ação', lista: 'fj-acoes', classe: 'fj-txt fj-curto' }))),
         rotulado('Descrição', texto(it, 'texto', 'Descrição', 4)),
         editorEfeitos(it.efeitos),
+        editorUsos(it),
         h('div', { class: 'fj-linha' },
           botao('↑', mover(g.itens, it, -1), 'discreto', 'Subir'), botao('↓', mover(g.itens, it, 1), 'discreto', 'Descer'),
           // "Mover para" troca o item de grupo.
@@ -861,19 +946,32 @@ export function painelFichaJogo(linha, ctx) {
       h('div', { class: 'bloco' }, h('h3', null, 'Subtítulo da ficha'), texto(f, 'subtitulo', 'Subtítulo da ficha', 4)))];
   }
 
+  // ---- modo sessão (sessao.js): a tela da hora do jogo ----
+  const sessao = criarSessao({ h, f, calc: () => c, mudou, vivo, so, num, fmt, ehPM, PERICIAS, SIGLA,
+    // Os números da tela da sessão ficam numa lista própria: redesenhar uma não apaga a outra.
+    comVivos: fn => { const guarda = vivos; vivos = vivosSessao = []; try { return fn(); } finally { vivos = guarda; } },
+    aoFechar: () => { vivosSessao = []; desenhar(); } });
+
   function desenhar() {
     vivos = [];
-    const foco = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+    falta = false;
+    // O campo onde o cursor estava: pelo rótulo e pela posição entre os de mesmo rótulo.
+    const ativo = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement : null;
+    const rotulo = ativo?.getAttribute('aria-label');
+    const iguais = () => [...corpo.querySelectorAll(`[aria-label="${CSS.escape(rotulo)}"]`)];
+    const qual = rotulo ? iguais().indexOf(ativo) : -1;
     const conteudo = { ficha: parteFicha, combate: parteCombate, habilidades: parteHabilidades, inventario: parteInventario, maestria: parteMaestria, notas: parteNotas }[parte] || parteFicha;
     const nav = h('nav', { class: 'fj-partes', 'aria-label': 'Partes da ficha' }, PARTES.map(([id, rotulo]) =>
       h('button', { type: 'button', class: 'chip', 'aria-pressed': String(id === parte), onclick: () => { parte = id; sessionStorage.setItem('fj-parte', id); desenhar(); } }, rotulo)));
     corpo.replaceChildren(...cabecalho(), nav, h('div', { class: 'fj-parte' }, conteudo()),
       h('p', { class: 'fontes mec-origem' }, f.copia || '', f.copia ? ' · ' : '', 'Modelo da ficha La Magie.'));
+    sessao.redesenhar();
     atualizar();
-    if (foco) corpo.querySelector(`[aria-label="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+    if (qual >= 0) iguais()[qual]?.focus({ preventScroll: true });
   }
 
-  raiz.append(h('div', { class: 'fj-topo' }, h('h2', null, 'Ficha de jogo'), status), corpo);
+  raiz.append(h('div', { class: 'fj-topo' }, h('h2', null, 'Ficha de jogo'), status,
+    h('button', { type: 'button', class: 'fj-abrir-sessao', onclick: sessao.abrir }, 'Modo sessão')), chegada, corpo, sessao.el);
   desenhar();
   return raiz;
 }

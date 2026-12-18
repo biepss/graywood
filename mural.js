@@ -51,7 +51,8 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
   const itens = h('div', { class: 'mural-itens' });
   const linhas = h('div', { class: 'mural-fios', 'aria-hidden': 'true' });
   const pinos = h('div', { class: 'mural-pinos', 'aria-hidden': 'true' });
-  const quadro = h('div', { class: 'mural-quadro' }, itens, linhas, pinos);
+  const areas = h('div', { class: 'mural-areas' });   // o quadro dividido por assunto (só na Investigação)
+  const quadro = h('div', { class: 'mural-quadro' }, areas, itens, linhas, pinos);
   const luz = h('div', { class: 'mural-luz', 'aria-hidden': 'true' });
 
   const botao = (rotulo, titulo, acao, classe) => h('button', { type: 'button', class: classe || null, title: titulo, 'aria-label': titulo, onclick: acao }, rotulo);
@@ -68,6 +69,7 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
 
   let nos = [];              // { chave, tipo, id, el, pin, w, h, x, y, salvo, foco, feito }
   let fios = [];             // { a, b, el }
+  let zonas = [];            // { cor, titulo, el, x, y, w, h }: as áreas do quadro, uma por assunto
   let largura = { marca: '', W: 0 };   // a largura em que o quadro se arruma (só muda quando muda o que está nele)
   const tamanho = { w: 0, h: 0 };      // o tamanho do quadro com tudo dentro
   const cam = { x: 0, y: 0, z: 1 };    // onde o quadro está na janela, e a escala
@@ -113,11 +115,12 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
         p.notas && h('p', { class: 'papel-notas' }, p.notas),
         p.sub.length > 0 && listaSub(p.sub),
         (p.feito || p.quando) && h('div', { class: 'papel-fim' },
-          p.quando && h('span', { class: 'papel-quando' }, p.quando),
+          p.quando && !p.carimbo && h('span', { class: 'papel-quando' }, p.quando),
           p.tempo && (p.tempo === 'pôr'
             ? h('button', { type: 'button', class: 'papel-tempo', onclick: e => { e.stopPropagation(); acoes.tempo(p.id); } }, 'Pôr na Linha do tempo')
             : h('a', { class: 'papel-tempo', href: p.tempo }, 'Na Linha do tempo')))),
-      p.feito && h('img', { class: 'papel-selo', src: `${FUNDO}selo.webp?${V}`, alt: p.selo || 'Concluído', draggable: 'false' }));
+      // Na Investigação, o fim da pista é um carimbo de tinta; nos Objetivos, o selo de cera.
+      p.carimbo ? h('span', { class: `papel-carimbo de-${p.carimbo}` }, p.carimbo) : p.feito && h('img', { class: 'papel-selo', src: `${FUNDO}selo.webp?${V}`, alt: p.selo || 'Concluído', draggable: 'false' }));
   }
 
   // Cartão de lugar: uma etiqueta datilografada, como as de arquivo.
@@ -147,20 +150,23 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
 
   // dados: { papeis: [{ id, titulo, notas, cor, foco, feito, descartada, marca, selo, quando, tempo, carimbar, sub, x, y }],
   //          fotos: [{ id, nome, iniciais, url, href, carimbo, x, y }], lugares: [{ id, nome, tipo, href, x, y }],
-  //          fios: [[chave, chave]] }
+  //          fios: [[chave, chave, { aceso, novo }]], zonas: [{ cor, titulo, nota }] }
+  // Com zonas, o quadro é dividido por assunto: cada papel fica na área da cor dele, e cada foto ou lugar na área
+  // com que tem mais fios. O que foi pregado à mão continua onde a pessoa pôs.
   // As chaves são "o<id>" para papel, "p<id>" para pessoa e "l<id>" para lugar.
-  function desenhar({ papeis, fotos, lugares = [], fios: ligacoes }) {
+  function desenhar({ papeis, fotos, lugares = [], fios: ligacoes, zonas: assuntos = [] }) {
+    const doPin = assuntos.length ? 'cinza' : 'vermelho';   // nas áreas por cor, cinza é pessoa ou lugar
     const pin = cor => h('img', { class: 'pino', src: `${FUNDO}pin-${cor || 'vermelho'}.webp?${V}`, alt: '', draggable: 'false' });
     const salvoDe = x => (x.x != null && x.y != null ? { x: Number(x.x), y: Number(x.y) } : null);
     nos = [
       // O pin do papel tem a cor do papel; o das fotos e dos lugares é vermelho.
-      ...papeis.map(p => ({ chave: `o${p.id}`, tipo: 'papel', id: p.id, el: papel(p), pin: pin(p.cor), salvo: salvoDe(p), foco: p.foco, feito: p.feito })),
+      ...papeis.map(p => ({ chave: `o${p.id}`, tipo: 'papel', id: p.id, el: papel(p), pin: pin(p.cor), salvo: salvoDe(p), foco: p.foco, feito: p.feito, cor: p.cor, novo: p.novo })),
       ...fotos.map(f => {
         const marca = JSON.stringify([f.id, f.nome, f.url, f.href, f.carimbo]);
         if (!guardadas.has(marca)) guardadas.set(marca, polaroide(f));
-        return { chave: `p${f.id}`, tipo: 'foto', id: f.id, el: guardadas.get(marca), pin: pin('vermelho'), salvo: salvoDe(f) };
+        return { chave: `p${f.id}`, tipo: 'foto', id: f.id, el: guardadas.get(marca), pin: pin(doPin), salvo: salvoDe(f) };
       }),
-      ...lugares.map(l => ({ chave: `l${l.id}`, tipo: 'lugar', id: l.id, el: etiqueta(l), pin: pin('vermelho'), salvo: salvoDe(l) })),
+      ...lugares.map(l => ({ chave: `l${l.id}`, tipo: 'lugar', id: l.id, el: etiqueta(l), pin: pin(doPin), salvo: salvoDe(l) })),
     ];
     nos.forEach((n, i) => {
       n.el.dataset.no = n.chave;
@@ -168,9 +174,10 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
       n.el.classList.remove('acesa', 'arrastando');
       n.pin.style.setProperty('--i', i);
     });
-    fios = ligacoes.map(([a, b], i) => ({ a: no(a), b: no(b),
-      el: h('div', { class: 'fio-vermelho', style: `--j: ${i}; background-position-x: ${-Math.floor(sorte(a + b) * 340)}px` }) }))
+    fios = ligacoes.map(([a, b, modo], i) => ({ a: no(a), b: no(b),
+      el: h('div', { class: `fio-vermelho${modo?.aceso ? ' aceso' : ''}${modo?.novo ? ' acendendo' : ''}`, style: `--j: ${i}; background-position-x: ${-Math.floor(sorte(a + b) * 340)}px` }) }))
       .filter(f => f.a && f.b);
+    repartir(assuntos);
     quadro.classList.remove('foca');
     itens.replaceChildren(...nos.map(n => n.el));
     pinos.replaceChildren(...nos.map(n => n.pin));
@@ -179,6 +186,92 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
     vigia.observe(vista);
     for (const n of nos) vigia.observe(n.el);
     arrumar();
+  }
+
+  // ---------- As áreas por assunto ----------
+
+  function repartir(assuntos) {
+    zonas = assuntos.map(a => ({ ...a, el: h('section', { class: `m-area cor-${a.cor}` },
+      h('h3', { class: 'm-area-titulo' }, a.titulo), a.nota && h('p', { class: 'm-area-nota' }, a.nota)) }));
+    areas.replaceChildren(...zonas.map(z => z.el));
+    quadro.classList.toggle('por-assunto', zonas.length > 0);
+    if (!zonas.length) return;
+    for (const n of nos) {
+      if (n.tipo === 'papel') { n.zona = zonas.find(z => z.cor === n.cor) || zonas[zonas.length - 1]; continue; }
+      const votos = new Map();
+      for (const v of vizinhos(n)) if (v.tipo === 'papel') votos.set(v.cor, (votos.get(v.cor) || 0) + 1);
+      // Empate: a área que tem menos gente, para nenhuma ficar lotada.
+      const gente = z => nos.filter(x => x.tipo !== 'papel' && x.zona === z).length;
+      n.zona = [...zonas].sort((a, b) => (votos.get(b.cor) || 0) - (votos.get(a.cor) || 0) || gente(a) - gente(b))[0];
+    }
+  }
+
+  // Dentro da área: o título no alto; uma fileira de pistas; as pessoas e os lugares no meio, ao alcance de todas;
+  // e as outras pistas embaixo. As áreas se encaixam em três colunas, sempre na mais curta.
+  function arrumarAreas() {
+    const POR_FILA = 3, COLUNA = 246, MIOLO = 26, ENTRE = 64, TOPO = 148;
+    const largo = POR_FILA * COLUNA + MIOLO * 2;
+    const colunas = Array(Math.min(3, zonas.length)).fill(40);
+    for (const z of zonas) {
+      const c = colunas.indexOf(Math.min(...colunas));
+      z.x = 40 + c * (largo + ENTRE); z.y = colunas[c]; z.w = largo;
+      const meus = nos.filter(n => n.zona === z);
+      const pistas = [...meus.filter(n => n.tipo === 'papel' && !n.feito), ...meus.filter(n => n.tipo === 'papel' && n.feito)];
+      const gente = meus.filter(n => n.tipo !== 'papel');
+      let y = z.y + TOPO;
+      const fileira = lista => {
+        const sobra = (largo - MIOLO * 2 - lista.length * COLUNA) / 2;
+        lista.forEach((n, i) => { n.lugar = { x: z.x + MIOLO + sobra + i * COLUNA + (COLUNA - n.w) / 2, y: y + sorte(n.chave, 4) * 10 }; });
+        if (lista.length) y += Math.max(...lista.map(n => n.h)) + 52;
+      };
+      fileira(pistas.slice(0, POR_FILA));
+      // As fotos e os lugares, cada um o mais perto possível do meio das pistas que liga.
+      const meio = n => { const v = vizinhos(n).filter(x => x.lugar && x.zona === z); return v.length ? v.reduce((t, x) => t + x.lugar.x + x.w / 2, 0) / v.length : z.x + largo / 2; };
+      let fila = [];
+      const filas = [fila];
+      for (const n of [...gente].sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'foto' ? -1 : 1))) {
+        if (fila.length && fila.reduce((t, x) => t + x.w + 26, n.w) > largo - MIOLO * 2) filas.push(fila = []);
+        fila.push(n);
+      }
+      for (const f of filas.filter(f => f.length)) {
+        f.sort((a, b) => meio(a) - meio(b));
+        const total = f.reduce((t, n) => t + n.w, 0), vao = Math.min(70, (largo - MIOLO * 2 - total) / (f.length + 1));
+        let x = z.x + (largo - total - vao * (f.length - 1)) / 2;
+        for (const n of f) { n.lugar = { x, y: y + sorte(n.chave, 4) * 12 }; x += n.w + vao; }
+        y += Math.max(...f.map(n => n.h)) + 48;
+      }
+      for (let i = POR_FILA; i < pistas.length; i += POR_FILA) fileira(pistas.slice(i, i + POR_FILA));
+      z.h = y - z.y - 14;
+      colunas[c] = z.y + z.h + ENTRE;
+      Object.assign(z.el.style, { left: `${z.x}px`, top: `${z.y}px`, width: `${z.w}px`, height: `${z.h}px` });
+    }
+    for (const n of nos) if (n.salvo) n.lugar = pregada(n);
+    for (const n of nos) n.fx = .5;
+    largura = { marca: 'areas', W: 40 + colunas.length * (largo + ENTRE) - ENTRE + 40 };
+    tamanho.minimo = Math.max(...zonas.map(z => z.y + z.h)) + 40;
+  }
+
+  // Leva a câmera a uma área e apaga o resto; sem cor, volta ao quadro inteiro. aberta(id) diz quais pistas ficam acesas.
+  function destacar({ cor = null, mostra = null } = {}) {
+    const z = zonas.find(x => x.cor === cor);
+    const fica = n => (!z || n.zona === z || (n.tipo !== 'papel' && vizinhos(n).some(v => v.zona === z))) && (n.tipo !== 'papel' || !mostra || mostra(n.id));
+    const vale = new Set(nos.filter(n => n.tipo === 'papel' && fica(n)));
+    const ha = !!(z || mostra);
+    for (const n of nos) {
+      const sim = !ha || vale.has(n) || (n.tipo !== 'papel' && vizinhos(n).some(v => vale.has(v)));
+      n.el.classList.toggle('fora', !sim); n.pin.classList.toggle('fora', !sim);
+    }
+    for (const f of fios) f.el.classList.toggle('fora', ha && ![f.a, f.b].some(n => vale.has(n)));
+    for (const x of zonas) x.el.classList.toggle('fora', !!z && x !== z);
+    if (!tamanho.w) return;
+    if (!z) { mexeu = false; verTudo(true); return; }
+    const vw = vista.clientWidth, vh = vista.clientHeight;
+    cam.z = Math.min(1.1, (vw - 40) / z.w, (vh - 40) / z.h);
+    if (vw < 600) cam.z = Math.max(cam.z, .5);
+    cam.x = (vw - z.w * cam.z) / 2 - z.x * cam.z;
+    cam.y = Math.max(20, (vh - z.h * cam.z) / 2) - z.y * cam.z;
+    mexeu = true;
+    aplicar(true);
   }
 
   // ---------- Onde cada coisa fica ----------
@@ -346,7 +439,7 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
   function arrumar() {
     if (!vista.clientWidth || arrasto || !letras || !nos.length) return;
     for (const n of nos) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; }
-    procurar(escolherLargura());
+    if (zonas.length) arrumarAreas(); else procurar(escolherLargura());
     for (const n of nos) { n.x = n.lugar.x; n.y = n.lugar.y; }
     escolherPinos();
     for (const n of nos) { n.el.style.transformOrigin = `${n.fx * 100}% ${ANCORA}px`; colocar(n); }
@@ -359,7 +452,7 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
 
   function fecharTamanho() {
     tamanho.w = Math.ceil(Math.max(largura.W, ...nos.map(n => n.x + n.w + 40)));
-    tamanho.h = Math.ceil(Math.max(420, ...nos.map(n => n.y + n.h + 56)));
+    tamanho.h = Math.ceil(Math.max(420, zonas.length ? tamanho.minimo : 0, ...nos.map(n => n.y + n.h + 56)));
     quadro.style.width = `${tamanho.w}px`;
     quadro.style.height = `${tamanho.h}px`;
   }
@@ -395,10 +488,22 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
   });
 
   // A chegada: cada papel é pregado no seu lugar e depois os fios se esticam de um pin ao outro.
+  // Num quadro cheio os passos encurtam, para a chegada não demorar mais do que uns segundos.
   function estrear() {
+    const passoI = Math.min(45, 1300 / nos.length), passoJ = Math.min(70, 1500 / (fios.length || 1));
+    const fim = semMovimento.matches ? 0 : 900 + nos.length * passoI + fios.length * passoJ + 900;
+    quadro.style.setProperty('--passo-i', `${passoI.toFixed(1)}ms`);
+    quadro.style.setProperty('--passo-j', `${passoJ.toFixed(1)}ms`);
+    // As pistas resolvidas desde a última visita levam o carimbo depois que tudo chegou, uma de cada vez.
+    nos.filter(n => n.novo).forEach((n, k) => {
+      const atraso = `${Math.round(fim + k * 320)}ms`;
+      n.el.style.setProperty('--atraso', atraso);
+      for (const f of fios) if (f.a === n || f.b === n) f.el.style.setProperty('--atraso', atraso);
+    });
+    acoes.estreou?.();
     if (semMovimento.matches) return;
     quadro.classList.add('chegando');
-    setTimeout(() => quadro.classList.remove('chegando'), 900 + nos.length * 45 + fios.length * 70 + 900);
+    setTimeout(() => quadro.classList.remove('chegando'), fim);
   }
 
   // ---------- Andar e aproximar ----------
@@ -628,7 +733,8 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
     fecharTamanho();
     aplicar();
     // Depois que se mexe em um, todos ficam onde estão: o mural não se arruma mais sozinho por baixo.
-    const mudou = nos.filter(x => x === n || !x.salvo);
+    // (No quadro por assunto não é preciso: cada um tem a sua vaga, e só o que se mexeu muda.)
+    const mudou = nos.filter(x => x === n || (!x.salvo && !zonas.length));
     for (const x of mudou) x.salvo = { x: Math.round(x.x + x.w / 2), y: Math.round(x.y) };
     acoes.lugares(mudou.map(x => ({ tipo: x.tipo, id: x.id, ...x.salvo })));
   }
@@ -650,5 +756,5 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
   // Soltar o papel (ou o fundo) depois de arrastar não pode abrir a ficha nem o objetivo.
   vista.addEventListener('click', e => { if (engolirClique) { engolirClique = false; e.preventDefault(); e.stopPropagation(); } }, true);
 
-  return { el, desenhar, mostrar, papel: id => no(`o${id}`)?.el };
+  return { el, desenhar, mostrar, destacar, papel: id => no(`o${id}`)?.el };
 }
