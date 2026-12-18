@@ -4,7 +4,7 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=133';
+import { perguntar } from './pergunta.js?v=134';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -56,7 +56,7 @@ const kg = n => `${(Math.round(n * 100) / 100).toLocaleString('pt-BR', { maximum
 function normalizar(f) {
   f.atributos = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...(f.atributos || {}) };
   f.treinadas = Array.isArray(f.treinadas) ? f.treinadas : [];
-  // Especialização: só vale para perícia treinada; soma o treinamento outra vez.
+  // Especialização: só vale para perícia treinada; dobra o total dela.
   f.especializadas = Array.isArray(f.especializadas) ? f.especializadas.filter(n => f.treinadas.includes(n)) : [];
   f.pv = { atual: 0, temp: 0, nivel1: 0, porNivel: 0, ...(f.pv || {}) };
   f.ca = { modo: 'natural', manual: 10, modos: [], ...(f.ca || {}) };
@@ -115,18 +115,18 @@ function calcular(f, poderes, vinc) {
     const k = ATRIBUTO_DA_PERICIA[nome];
     const treinada = f.treinadas.includes(nome);
     const especializada = treinada && f.especializadas.includes(nome);
-    const treino = progressao(true) - progressao(false);
-    const prog = progressao(treinada) + (especializada ? treino : 0);
+    const prog = progressao(treinada);
     const efs = de('skill').filter(e => e.pericia === nome);
-    const total = modDe(k) + prog + soma(efs);
+    // Especialização (regra da mesa): o total da perícia treinada vale o dobro.
+    const simples = modDe(k) + prog + soma(efs);
+    const total = especializada ? simples * 2 : simples;
     const linhas = [nome, '', `${SIGLA[k]} ${atributo[k].total}: ${fmt(modDe(k))}`, `½ nível (${nivel}): ${fmt(Math.floor(nivel / 2))}`,
-      treinada ? `Treinamento: ${fmt(progressao(true) - Math.floor(nivel / 2))}` : `Não treinada: progressão ${fmt(prog)}`];
-    if (especializada) linhas.push(`Especialização: ${fmt(treino)} (o treinamento de novo)`);
-    if (treinada) linhas.push(`Progressão total: ${fmt(prog)}`);
+      treinada ? `Treinamento: ${fmt(prog - Math.floor(nivel / 2))} (progressão total ${fmt(prog)})` : `Não treinada: progressão ${fmt(prog)}`];
     if (efs.length) {
       linhas.push('', 'Habilidades:');
       for (const e of efs) linhas.push(`• ${e.fonte}${num(e.bonus) ? `: ${fmt(num(e.bonus))}` : ''}${e.texto ? (num(e.bonus) ? ` — ${e.texto}` : `\n  ${e.texto}`) : ''}`);
     }
+    if (especializada) linhas.push('', `Treinada: ${fmt(simples)}`, `Especialização: × 2`);
     linhas.push('', `Total: ${fmt(total)}`);
     return { total, treinada, especializada, k, prog, efs, dica: linhas.join('\n') };
   };
@@ -526,7 +526,7 @@ export function painelFichaJogo(linha, ctx) {
       h('p', { class: 'papel' }, 'Mude o valor base; o total já soma os bônus das habilidades. Pare o mouse sobre um número para ver a conta.'),
       atributos,
       h('h3', { class: 'grupo' }, 'Perícias'),
-      h('p', { class: 'papel' }, 'Um clique na caixinha treina a perícia (dourado); o segundo dá especialização (lilás), que soma o treinamento outra vez; o terceiro desmarca.'),
+      h('p', { class: 'papel' }, 'Um clique na caixinha treina a perícia (dourado); o segundo dá especialização (lilás), que dobra o valor da perícia; o terceiro desmarca.'),
       pericias,
       h('h3', { class: 'grupo' }, 'Outros dados'),
       outros,
