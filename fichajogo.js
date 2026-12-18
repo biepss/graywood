@@ -4,7 +4,7 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=132';
+import { perguntar } from './pergunta.js?v=133';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -56,6 +56,8 @@ const kg = n => `${(Math.round(n * 100) / 100).toLocaleString('pt-BR', { maximum
 function normalizar(f) {
   f.atributos = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...(f.atributos || {}) };
   f.treinadas = Array.isArray(f.treinadas) ? f.treinadas : [];
+  // Especialização: só vale para perícia treinada; soma o treinamento outra vez.
+  f.especializadas = Array.isArray(f.especializadas) ? f.especializadas.filter(n => f.treinadas.includes(n)) : [];
   f.pv = { atual: 0, temp: 0, nivel1: 0, porNivel: 0, ...(f.pv || {}) };
   f.ca = { modo: 'natural', manual: 10, modos: [], ...(f.ca || {}) };
   if (!f.ca.modos.length) f.ca.modos.push({ id: 'natural', nome: 'Defesa sem armadura', base: 10, atributos: ['dex'], limites: {}, bonusFixo: 0 });
@@ -112,17 +114,21 @@ function calcular(f, poderes, vinc) {
   const pericia = nome => {
     const k = ATRIBUTO_DA_PERICIA[nome];
     const treinada = f.treinadas.includes(nome);
-    const prog = progressao(treinada);
+    const especializada = treinada && f.especializadas.includes(nome);
+    const treino = progressao(true) - progressao(false);
+    const prog = progressao(treinada) + (especializada ? treino : 0);
     const efs = de('skill').filter(e => e.pericia === nome);
     const total = modDe(k) + prog + soma(efs);
     const linhas = [nome, '', `${SIGLA[k]} ${atributo[k].total}: ${fmt(modDe(k))}`, `½ nível (${nivel}): ${fmt(Math.floor(nivel / 2))}`,
-      treinada ? `Treinamento: ${fmt(prog - Math.floor(nivel / 2))} (progressão total ${fmt(prog)})` : `Não treinada: progressão ${fmt(prog)}`];
+      treinada ? `Treinamento: ${fmt(progressao(true) - Math.floor(nivel / 2))}` : `Não treinada: progressão ${fmt(prog)}`];
+    if (especializada) linhas.push(`Especialização: ${fmt(treino)} (o treinamento de novo)`);
+    if (treinada) linhas.push(`Progressão total: ${fmt(prog)}`);
     if (efs.length) {
       linhas.push('', 'Habilidades:');
       for (const e of efs) linhas.push(`• ${e.fonte}${num(e.bonus) ? `: ${fmt(num(e.bonus))}` : ''}${e.texto ? (num(e.bonus) ? ` — ${e.texto}` : `\n  ${e.texto}`) : ''}`);
     }
     linhas.push('', `Total: ${fmt(total)}`);
-    return { total, treinada, k, prog, efs, dica: linhas.join('\n') };
+    return { total, treinada, especializada, k, prog, efs, dica: linhas.join('\n') };
   };
 
   // PV máximo: nível 1 + (níveis seguintes × (PV por nível + bônus por nível)) + bônus no máximo.
@@ -475,17 +481,33 @@ export function painelFichaJogo(linha, ctx) {
       vivo(() => fmt(c.atributo[k].mod), 'span', { class: 'mec-mod' }),
       rotulado('base', campo(f.atributos, k, { tipo: 'number', rotulo: `${nome} (base)` })))));
 
+    // Cada clique avança: nada → treinada → especializada (outra cor) → nada.
+    const estado = nome => (f.especializadas.includes(nome) ? 'especializada' : f.treinadas.includes(nome) ? 'treinada' : 'nada');
+    const ROTULO = { nada: 'não treinada', treinada: 'treinada (clique de novo para especializar)', especializada: 'com especialização' };
     const pericias = h('ul', { class: 'mec-pericias fj-pericias' }, PERICIAS.map(([nome, k]) => {
-      const caixa = h('input', { type: 'checkbox', checked: f.treinadas.includes(nome), disabled: so, 'aria-label': `${nome} treinada` });
-      const li = h('li', { class: f.treinadas.includes(nome) ? 'treinada' : null },
+      const caixa = h('input', { type: 'checkbox', disabled: so });
+      const li = h('li', null,
         h('label', { class: 'fj-pericia' }, caixa, h('span', { class: 'mec-nome' }, nome)),
         h('span', { class: 'mec-attr' }, SIGLA[k]),
         vivo(() => ({ texto: fmt(c.pericia(nome).total), dica: c.pericia(nome).dica }), 'span', { class: 'mec-bonus fj-dica' }));
+      const pintar = () => {
+        const e = estado(nome);
+        caixa.checked = e !== 'nada';
+        caixa.setAttribute('aria-label', `${nome}: ${ROTULO[e]}`);
+        li.title = ROTULO[e];
+        li.classList.toggle('treinada', e !== 'nada');
+        li.classList.toggle('especializada', e === 'especializada');
+      };
       caixa.addEventListener('change', () => {
-        f.treinadas = caixa.checked ? [...new Set([...f.treinadas, nome])] : f.treinadas.filter(n => n !== nome);
-        li.classList.toggle('treinada', caixa.checked);
+        const e = estado(nome);
+        const sem = lista => lista.filter(n => n !== nome);
+        if (e === 'nada') f.treinadas = [...new Set([...f.treinadas, nome])];
+        else if (e === 'treinada') f.especializadas = [...new Set([...f.especializadas, nome])];
+        else { f.treinadas = sem(f.treinadas); f.especializadas = sem(f.especializadas); }
+        pintar();
         mudou();
       });
+      pintar();
       return li;
     }));
 
@@ -504,7 +526,7 @@ export function painelFichaJogo(linha, ctx) {
       h('p', { class: 'papel' }, 'Mude o valor base; o total já soma os bônus das habilidades. Pare o mouse sobre um número para ver a conta.'),
       atributos,
       h('h3', { class: 'grupo' }, 'Perícias'),
-      h('p', { class: 'papel' }, 'Marque a caixinha para treinar a perícia.'),
+      h('p', { class: 'papel' }, 'Um clique na caixinha treina a perícia (dourado); o segundo dá especialização (lilás), que soma o treinamento outra vez; o terceiro desmarca.'),
       pericias,
       h('h3', { class: 'grupo' }, 'Outros dados'),
       outros,

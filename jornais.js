@@ -5,7 +5,7 @@
 // as informações para mudar; v130, pedido do usuário). O que se escreve salva sozinho, pouco depois de parar.
 // Clicar na página aproxima (e arrastar anda por ela). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=132';
+import { perguntar } from './pergunta.js?v=133';
 
 const ESPERA = 1200; // tempo parado de escrever até salvar (ms)
 
