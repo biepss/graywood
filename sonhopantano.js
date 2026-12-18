@@ -5,10 +5,10 @@
 // Aqui fica a vida da cena: a água parada brilhando fraco, ondinhas que se abrem nela, uma névoa baixa que passa
 // devagar e vaga-lumes. A máscara da água (pantano-mapa-agua.png, 500 × 334) foi tirada das cores da imagem.
 
-import { IW, IH, prepararPedaco, carregarAgua, nevoaDasBordas } from './sonhofloresta.js?v=135';
+import { IW, IH, prepararPedaco, carregarAgua, nevoaDasBordas } from './sonhofloresta.js?v=136';
 
-export const IMAGEM_PANTANO = './fundo/sonhar/pantano-mapa.webp?v=135';
-const MASCARA_AGUA = './fundo/sonhar/pantano-mapa-agua.png?v=135';
+export const IMAGEM_PANTANO = './fundo/sonhar/pantano-mapa.webp?v=136';
+const MASCARA_AGUA = './fundo/sonhar/pantano-mapa-agua.png?v=136';
 
 export const prepararPantano = (telaFoto, telaFundo, telaMini = null) =>
   prepararPedaco(IMAGEM_PANTANO, telaFoto, telaFundo, telaMini, 'rgba(4,10,8,.5)');

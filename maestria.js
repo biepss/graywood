@@ -73,13 +73,17 @@ export const pontosDe = r => grauDe(r.grau)[r.tipo === 'pm' ? 'pm' : 'pv'];
 export function normalizarMaestria(m, novoId) {
   m = { pv: 0, pm: 0, iluminacao: 'Sem Iluminação', ...(m || {}) };
   m.historico = Array.isArray(m.historico) ? m.historico : [];
-  for (const r of m.historico) { r.id ||= novoId(); r.tipo = r.tipo === 'pm' ? 'pm' : 'pv'; r.grau = grauDe(r.grau).id; }
+  for (const r of m.historico) { r.id ||= novoId(); r.tipo = r.tipo === 'pm' ? 'pm' : 'pv'; r.grau = grauDe(r.grau).id; r.bloqueada = !!r.bloqueada; }
   m.iluminacao = iluminacaoDe(m.iluminacao).nome;
   return m;
 }
 
+// Registro bloqueado (r.bloqueada) fica no histórico, mas não conta nos totais nem no PV e PM.
 export function totaisMaestria(m) {
-  const soma = tipo => m.historico.filter(r => r.tipo === tipo).reduce((s, r) => s + pontosDe(r), 0);
+  const conta = tipo => m.historico.filter(r => r.tipo === tipo && !r.bloqueada);
+  const soma = tipo => conta(tipo).reduce((s, r) => s + pontosDe(r), 0);
+  const bloqueadas = tipo => m.historico.filter(r => r.tipo === tipo && r.bloqueada).reduce((s, r) => s + pontosDe(r), 0);
   const ilum = iluminacaoDe(m.iluminacao);
-  return { pv: n(m.pv) + soma('pv'), pm: n(m.pm) + soma('pm'), iluminacao: ilum.nome, nivel: ilum.nivel };
+  return { pv: n(m.pv) + soma('pv'), pm: n(m.pm) + soma('pm'), iluminacao: ilum.nome, nivel: ilum.nivel,
+    bloqueadasPV: bloqueadas('pv'), bloqueadasPM: bloqueadas('pm') };
 }

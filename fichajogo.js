@@ -4,8 +4,8 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=135';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=135';
+import { perguntar } from './pergunta.js?v=136';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=136';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -805,20 +805,28 @@ export function painelFichaJogo(linha, ctx) {
       vivo(valor, 'strong'), vivo(conta, 'small', { class: 'fj-mini' }));
     const resumo = h('div', { class: 'mec-numeros fj-maestria-resumo' },
       quadro('Maestria do PV', () => c.maestria.pv,
-        () => `${fmt(c.maestria.bonusPV)} no PV máximo (${c.maestria.pv} × CON ${fmt(c.modCon)})`),
+        () => `${fmt(c.maestria.bonusPV)} no PV máximo (${c.maestria.pv} × CON ${fmt(c.modCon)})` +
+          (c.maestria.bloqueadasPV ? ` · ${c.maestria.bloqueadasPV} bloqueados` : '')),
       quadro('Maestria do PM', () => c.maestria.pm,
-        () => c.maestria.nivel ? `${fmt(c.maestria.bonusPM)} no PM máximo (${c.maestria.pm} × Iluminação ${c.maestria.nivel})`
-          : 'Sem Iluminação, ainda não soma no PM'),
+        () => (c.maestria.nivel ? `${fmt(c.maestria.bonusPM)} no PM máximo (${c.maestria.pm} × Iluminação ${c.maestria.nivel})`
+          : 'Sem Iluminação, ainda não soma no PM') + (c.maestria.bloqueadasPM ? ` · ${c.maestria.bloqueadasPM} bloqueados` : '')),
       h('div', { class: 'mec-numero fj-maestria-quadro' }, h('span', null, 'Iluminação'),
         escolha(m, 'iluminacao', ILUMINACAO.map(i => [i.nome, i.numeral ? `${i.numeral}. ${i.nome} (×${i.nivel})` : i.nome]), 'Grau de Iluminação'),
         h('small', { class: 'fj-mini' }, iluminacaoDe(m.iluminacao).sintese || 'Multiplica a Maestria do PM.')));
 
-    const linha = r => h('li', { class: 'fj-maestria-item' },
+    // Bloqueada: fica registrada, mas não conta no PV, no PM nem nos totais lá em cima.
+    const cadeado = r => {
+      const caixa = h('input', { type: 'checkbox', checked: !!r.bloqueada, disabled: so, 'aria-label': 'Bloquear esta maestria (não conta nos status)' });
+      caixa.addEventListener('change', () => { r.bloqueada = caixa.checked; mudou(true); });
+      return h('label', { class: 'fj-check fj-maestria-cadeado', title: 'Bloqueada: fica no histórico, mas não soma no PV nem no PM' }, caixa, h('span', null, '🔒 Bloqueada'));
+    };
+    const linha = r => h('li', { class: `fj-maestria-item${r.bloqueada ? ' bloqueada' : ''}` },
       h('div', { class: 'fj-linha' },
         rotulado('Quando', campo(r, 'data', { rotulo: 'Quando foi (ex.: 21 de Pharstyth de 5001)', classe: 'fj-txt fj-curto' })),
         rotulado('Maestria', escolha(r, 'tipo', [['pv', 'do PV'], ['pm', 'do PM']], 'Maestria do PV ou do PM')),
         rotulado('Grau', escolha(r, 'grau', GRAUS.map(g => [g.id, g.nome]), 'Grau da experiência')),
-        h('strong', { class: 'fj-maestria-pontos' }, `+${pontosDe(r)} ${pontosDe(r) === 1 ? 'ponto' : 'pontos'}`),
+        h('strong', { class: 'fj-maestria-pontos' }, r.bloqueada ? 'não conta' : `+${pontosDe(r)} ${pontosDe(r) === 1 ? 'ponto' : 'pontos'}`),
+        cadeado(r),
         botao('✕', remover(m.historico, r, 'este registro de maestria'), 'discreto perigo', 'Apagar registro')),
       rotulado('Por quê', texto(r, 'motivo', 'O que aconteceu', 2)));
     const registrar = tipo => botao(`+ maestria do ${tipo.toUpperCase()}`, () => {

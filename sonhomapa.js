@@ -11,10 +11,10 @@
 // O mapa é maior que a tela (mais terra ao sul, onde fica o pântano): olha-se em volta arrastando com o mouse ou o
 // dedo, nunca com a rodinha.
 
-import { ligarMarENevoa } from './sonhomar.js?v=135';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=135';
-import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=135';
-import { prepararPantano, carregarAguaDoPantano, animarPantano } from './sonhopantano.js?v=135';
+import { ligarMarENevoa } from './sonhomar.js?v=136';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=136';
+import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=136';
+import { prepararPantano, carregarAguaDoPantano, animarPantano } from './sonhopantano.js?v=136';
 
 // O mapa: 1600 de largura e 1360 de altura (os 900 de cima são o esboço; o resto é a terra que desce para o sul).
 // A ilha de perto continua num quadro de 1600 × 900 (HQ), como a imagem dela foi montada.
@@ -160,7 +160,7 @@ function svgRegioes(n, nomeDe) {
 // Para refazer a imagem (se a costa mudar): uma página com <link sonhar.css> e um <div> do tamanho da janela com
 // desenhoDoTerreno() dentro, fotografada pelo Edge sem janela: --headless=new --disable-gpu
 // --default-background-color=00000000 --window-size=3200,2720 --screenshot; e depois convertida para webp.
-export const TERRENO = './fundo/sonhar/terreno.webp?v=135';
+export const TERRENO = './fundo/sonhar/terreno.webp?v=136';
 
 // ---------- O movimento ----------
 // Tudo que anda (a câmera, a ilha e os pedaços de perto voando) anda por aqui, quadro a quadro, no mesmo passo em que
