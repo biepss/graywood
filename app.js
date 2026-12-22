@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=143';
-import { pedirTema } from './musica.js?v=143';
+import { desenharTudo } from './render.js?v=144';
+import { pedirTema } from './musica.js?v=144';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -248,61 +248,9 @@ async function buscarTudo() {
   return Object.fromEntries(pares);
 }
 
-// ---------- Exportar para o Obsidian ----------
-// Baixa um arquivo .json com todas as tabelas (inclusive os eventos ocultos e o texto dos fragmentos)
-// e endereços temporários das fotos (valem 2 dias). O programa do cofre (Atualizar o cofre.cmd) lê esse
-// arquivo da pasta Downloads e monta as notas, sem precisar de login.
-async function exportarObsidian() {
-  const botao = $('exportar');
-  const rotulo = botao.innerHTML; // texto fixo do index.html (tem um span)
-  botao.disabled = true;
-  botao.textContent = 'Exportando…';
-  try {
-    const ordem = { ...TABELAS, fragmentos_versoes: 'id' };
-    const dados = Object.fromEntries(await Promise.all(Object.entries(ordem).map(async ([tabela, coluna]) => {
-      const linhas = [];
-      for (let de = 0; ; de += 1000) {
-        const { data, error } = await banco.from(tabela).select('*').order(coluna).range(de, de + 999);
-        if (error) { console.warn(`Exportar: ${tabela}`, error); break; }
-        linhas.push(...data);
-        if (data.length < 1000) break;
-      }
-      return [tabela, linhas];
-    })));
-    const fotos = {};
-    const { data: raiz, error } = await banco.storage.from(BALDE).list('', { limit: 1000 });
-    if (!error) {
-      const caminhos = (await Promise.all(raiz.filter(p => !p.id).map(async pasta => {
-        const { data: arquivos } = await banco.storage.from(BALDE).list(pasta.name, { limit: 1000 });
-        return (arquivos || []).filter(a => a.id && !a.name.startsWith('.')).map(a => `${pasta.name}/${a.name}`);
-      }))).flat();
-      for (let i = 0; i < caminhos.length; i += 500) {
-        const { data: assinados } = await banco.storage.from(BALDE).createSignedUrls(caminhos.slice(i, i + 500), 60 * 60 * 48);
-        for (const s of assinados || []) if (s.signedUrl) fotos[s.path] = s.signedUrl;
-      }
-    }
-    const blob = new Blob([JSON.stringify({ formato: 'graywood-obsidian', versao: 1, gerado_em: new Date().toISOString(), dados, fotos })], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `graywood-obsidian-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    botao.textContent = 'Exportado ✓';
-    setTimeout(() => { botao.innerHTML = rotulo; }, 4000);
-  } catch (erro) {
-    botao.innerHTML = rotulo;
-    avisar('Não consegui exportar: ' + erro.message);
-  } finally {
-    botao.disabled = false;
-  }
-}
-
 async function mostrar(sessao) {
   $('login').hidden = !!sessao;
   $('sair').hidden = !sessao;
-  $('exportar').hidden = !sessao;
   $('app').hidden = true;
   $('app').replaceChildren();
   document.body.classList.toggle('na-entrada', !sessao);
@@ -349,7 +297,6 @@ try {
   });
 
   $('sair').addEventListener('click', async () => { await banco.auth.signOut(); mostrar(null); });
-  $('exportar').addEventListener('click', exportarObsidian);
 
   const { data } = await banco.auth.getSession();
   await mostrar(data.session);
