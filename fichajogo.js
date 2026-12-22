@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=142';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=142';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=142';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=142';
+import { perguntar } from './pergunta.js?v=143';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=143';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=143';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=143';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
