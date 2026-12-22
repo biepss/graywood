@@ -1,20 +1,20 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=137';
-import { montarCalendario, MESES } from './calendario.js?v=137';
-import { montarCompras } from './compras.js?v=137';
-import { painelFichaJogo } from './fichajogo.js?v=137';
-import { painelFinancas } from './financas.js?v=137';
-import * as musica from './musica.js?v=137';
-import { ICONES } from './icones.js?v=137';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=137';
-import { painelMapa } from './mapa.js?v=137';
-import { criarMural } from './mural.js?v=137';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=137';
-import { criarSonhar } from './sonhar.js?v=137';
-import { perguntar, avisarNaTela } from './pergunta.js?v=137';
-import { painelJornais } from './jornais.js?v=137';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=138';
+import { montarCalendario, MESES } from './calendario.js?v=138';
+import { montarCompras } from './compras.js?v=138';
+import { painelFichaJogo } from './fichajogo.js?v=138';
+import { painelFinancas } from './financas.js?v=138';
+import * as musica from './musica.js?v=138';
+import { ICONES } from './icones.js?v=138';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=138';
+import { painelMapa } from './mapa.js?v=138';
+import { criarMural } from './mural.js?v=138';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=138';
+import { criarSonhar } from './sonhar.js?v=138';
+import { perguntar, avisarNaTela } from './pergunta.js?v=138';
+import { painelJornais } from './jornais.js?v=138';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1360,8 +1360,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=137' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=137' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=138' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=138' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';

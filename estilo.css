@@ -1879,7 +1879,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   --letra-maquina: 'Special Elite', 'Courier New', monospace;
   --letra-mao: 'Caveat Variable', 'Segoe Print', cursive;
   padding: 16px; margin: 0 0 18px; border-radius: 8px;
-  background: #2b1e12 url("fundo/mural/madeira.webp?v=137") 0 0 / 360px;
+  background: #2b1e12 url("fundo/mural/madeira.webp?v=138") 0 0 / 360px;
   box-shadow: 0 22px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 220, 170, .18), inset 0 -2px 4px rgba(0, 0, 0, .6);
 }
 .mural button:disabled, .mural input:disabled { opacity: 1; cursor: progress; }
@@ -1888,7 +1888,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .mural-vista {
   /* clip, e não hidden: com hidden o navegador rola o quadro por dentro ao levar um papel para a tela. */
   position: relative; overflow: hidden; overflow: clip; height: clamp(440px, calc(100dvh - 200px), 1100px); border-radius: 3px; isolation: isolate;
-  background: #57402a url("fundo/mural/cortica.webp?v=137") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
+  background: #57402a url("fundo/mural/cortica.webp?v=138") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 160, .12);
   user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; outline: none;
 }
@@ -1993,7 +1993,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 
 .polaroide {
   width: 120px; padding: 8px 8px 3px; color: #2c2118; text-decoration: none;
-  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=137") center / cover;
+  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=138") center / cover;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
 .polaroide-foto { display: block; position: relative; height: 116px; overflow: hidden; background: #2a211b; }
@@ -2009,7 +2009,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .pino { position: absolute; width: 24px; height: 50px; margin: -50px 0 0 -21px; filter: drop-shadow(4px 5px 2px rgba(0, 0, 0, .45)); }
 .fio-vermelho {
   position: absolute; left: 0; top: 0; height: 10px; margin-top: -5px; transform-origin: 0 50%; transition: opacity .25s;
-  background: url("fundo/mural/fio.webp?v=137") 0 50% / auto 100% repeat-x;
+  background: url("fundo/mural/fio.webp?v=138") 0 50% / auto 100% repeat-x;
 }
 /* Mouse em cima: fica aceso o que o fio liga, o resto recua. */
 .foca .m-papel:not(.acesa), .foca .polaroide:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
@@ -2063,7 +2063,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .m-lugar {
   position: absolute; z-index: 1; display: grid; gap: 1px; width: max-content; max-width: 176px; padding: 11px 15px 10px;
   transform: rotate(var(--giro, 0deg)); transform-origin: 50% 15px; transition: filter .25s, scale .2s;
-  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=137") center / cover;
+  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=138") center / cover;
   border-top: 8px solid rgba(140, 34, 27, .82);
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
@@ -2904,7 +2904,84 @@ button.dp-voltar { color: #7a2a22; text-decoration: underline dotted; cursor: po
 @media (prefers-reduced-motion: reduce) {
   .so-jornal .jr-viva, .jr-luz, .jr-grao-papel { animation: none; }
   .jr-poeira { display: none; }
-}/* Subabas de Objetivos (render.js): Objetivos, Investigação e Jornais, como as partes de Finanças, mas são links. */
+}
+/* v138 (pedido do usuário): só o jornal abre como um jornal de verdade. Duas páginas lado a lado (uma só em tela
+   estreita), a dobra no meio, e a folha vira presa nela, com a sombra correndo pela folha e pela página de baixo.
+   O tamanho de cada página (--pw, --ph) vem do jornais.js, para a página inteira caber na tela. */
+.jr-palco { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2vw, 22px); outline: none; }
+.jr-palco:focus-visible .jr-livro { outline: 2px solid var(--ouro); outline-offset: 6px; }
+.so-jornal .jr-papel-livro { width: auto; max-width: none; margin: 0; perspective: none; }
+.so-jornal .jr-viva-livro { overflow: visible; border-radius: 0; box-shadow: none; }
+.jr-viva-livro:has(> .jr-livro.virando) { animation-play-state: paused; }
+.jr-livro { position: relative; display: grid; grid-template-columns: var(--pw, 300px); height: var(--ph, 420px); perspective: 2600px;
+  box-shadow: 0 34px 60px -26px rgba(0, 0, 0, .95), 0 4px 12px rgba(0, 0, 0, .55); touch-action: pan-y; user-select: none; }
+.jr-livro.dupla { grid-template-columns: var(--pw, 300px) var(--pw, 300px); }
+.jr-pag { position: relative; width: var(--pw, 300px); height: var(--ph, 420px); overflow: hidden; cursor: zoom-in;
+  background: #e9dfc8 linear-gradient(160deg, #efe6d1, #d9cba9); }
+.jr-pag img { display: block; width: 100%; height: 100%; object-fit: contain; filter: sepia(.14) contrast(1.03);
+  user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.jr-pag.vazia { cursor: default; }
+.jr-pag.carregando { background: #d9cba9 linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%) 0 0 / 200% 100%; animation: jr-brilho 1.4s linear infinite; }
+/* a dobra: as páginas escurecem perto do meio, como papel que afunda na lombada */
+.jr-livro.dupla .jr-esq::after, .jr-livro.dupla .jr-dir::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.jr-livro.dupla .jr-esq::after { background: linear-gradient(to left, rgba(40, 24, 8, .38), rgba(40, 24, 8, .08) 7%, transparent 16%); }
+.jr-livro.dupla .jr-dir::after { background: linear-gradient(to right, rgba(40, 24, 8, .42), rgba(40, 24, 8, .1) 7%, transparent 16%); }
+.jr-dobra { display: none; }
+.jr-livro.dupla .jr-dobra { display: block; position: absolute; z-index: 4; top: 0; bottom: 0; left: calc(var(--pw) - 1px); width: 2px; pointer-events: none;
+  background: linear-gradient(to right, rgba(20, 12, 4, .45), rgba(255, 240, 210, .18)); }
+/* a sombra que a folha joga (na página de baixo) e a que corre pela própria folha enquanto ela vira */
+.jr-pag-sombra { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; }
+.jr-dir .jr-pag-sombra { background: linear-gradient(to right, rgba(10, 6, 2, .7), rgba(10, 6, 2, .2) 45%, transparent 80%); }
+.jr-esq .jr-pag-sombra { background: linear-gradient(to left, rgba(10, 6, 2, .7), rgba(10, 6, 2, .2) 45%, transparent 80%); }
+.jr-vira { position: absolute; z-index: 3; top: 0; left: 0; width: var(--pw); height: var(--ph); transform-style: preserve-3d; pointer-events: none; }
+.jr-vira.na-dir { transform-origin: left center; }
+.jr-livro.dupla .jr-vira.na-dir { left: var(--pw); }
+.jr-vira.na-esq { transform-origin: right center; }
+.jr-vira .jr-pag { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; cursor: default;
+  box-shadow: 0 0 22px rgba(0, 0, 0, .35); }
+.jr-vira .jr-verso { transform: rotateY(180deg); }
+.jr-vira.na-dir .jr-pag-sombra { background: linear-gradient(to right, rgba(25, 15, 5, .8), rgba(25, 15, 5, .3) 60%, rgba(255, 235, 200, .08)); }
+.jr-vira.na-esq .jr-pag-sombra { background: linear-gradient(to left, rgba(25, 15, 5, .8), rgba(25, 15, 5, .3) 60%, rgba(255, 235, 200, .08)); }
+/* a luz da vela e o grão por cima das duas páginas, sem sair delas */
+.jr-efeitos { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+/* os cantos de baixo: passando o mouse, a ponta da folha levanta; clicar vira */
+.jr-canto { position: absolute; z-index: 2; bottom: 0; width: 70px; height: 70px; padding: 0; border: 0; background: none; cursor: pointer; }
+.jr-canto-dir { right: 0; }
+.jr-canto-esq { left: 0; }
+.jr-canto::before { content: ''; position: absolute; bottom: 0; width: 18px; height: 18px; transition: width .28s ease, height .28s ease;
+  box-shadow: -2px -2px 7px rgba(0, 0, 0, .35); }
+.jr-canto-dir::before { right: 0; background: linear-gradient(to top left, #17110c 50%, #f3ead6 50%, #cdbf9d); }
+.jr-canto-esq::before { left: 0; background: linear-gradient(to top right, #17110c 50%, #f3ead6 50%, #cdbf9d); box-shadow: 2px -2px 7px rgba(0, 0, 0, .35); }
+.jr-canto:hover::before, .jr-canto:focus-visible::before { width: 52px; height: 52px; }
+.jr-canto:focus-visible { outline: none; }
+.jr-livro.dupla .jr-dir .jr-canto-esq, .jr-livro.no-comeco .jr-canto-esq, .jr-livro.no-fim .jr-canto-dir,
+.jr-livro.virando .jr-canto, .jr-pag.vazia .jr-canto { display: none; }
+/* as setas dos lados */
+.jr-seta { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0 0 4px; border-radius: 50%;
+  border: 1px solid rgba(201, 164, 106, .45); background: rgba(14, 12, 10, .55); color: var(--ouro);
+  font: 2rem/1 'Cormorant Garamond Variable', Georgia, serif; cursor: pointer; transition: background .2s, border-color .2s, opacity .2s; }
+.jr-seta:hover:not(:disabled), .jr-seta:focus-visible { background: rgba(201, 164, 106, .16); border-color: var(--ouro); }
+.jr-seta:disabled { opacity: .2; cursor: default; }
+.jr-contador { margin: 0; text-align: center; color: var(--suave); font: .78rem/1.2 'Special Elite', 'Courier New', monospace; letter-spacing: .08em; }
+@media (max-width: 640px) {
+  .jr-seta { position: absolute; z-index: 6; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; }
+  .jr-seta-ant { left: 2px; }
+  .jr-seta-prox { right: 2px; }
+  .jr-canto { width: 54px; height: 54px; }
+}
+/* a lupa: uma página na tela toda, para aproximar e andar por ela */
+.jr-lupa { position: fixed; inset: 0; z-index: 2000; display: grid; grid-template-rows: auto minmax(0, 1fr); background: rgba(8, 6, 4, .95); }
+.jr-lupa-topo { display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 10px 16px; }
+.jr-lupa-fechar { padding: 6px 14px; border: 1px solid var(--borda); border-radius: 999px; background: none; color: var(--texto); cursor: pointer; font: inherit; font-size: .9rem; }
+.jr-lupa-fechar:hover, .jr-lupa-fechar:focus-visible { border-color: var(--ouro); color: var(--ouro); }
+.so-jornal .jr-lupa .jr-vista.jr-lupa-vista { height: 100%; max-height: none; min-height: 0; padding: 0 16px 16px; overflow: auto;
+  background: none; border: 0; border-radius: 0; }
+.so-jornal .jr-lupa .jr-lupa-vista .jr-papel { width: fit-content; max-width: 100%; margin: 0 auto; perspective: none; }
+.so-jornal .jr-lupa .jr-lupa-vista.perto .jr-papel { width: 240%; max-width: none; }
+.so-jornal .jr-lupa .jr-lupa-vista:not(.perto) img { width: auto; max-width: 100%; max-height: calc(100dvh - 80px); }
+.so-jornal .jr-lupa .jr-lupa-vista.perto img { width: 100%; max-height: none; }
+.jr-lupa-vista img { filter: sepia(.14) contrast(1.03); }
+html.jr-lupa-aberta { overflow: hidden; }/* Subabas de Objetivos (render.js): Objetivos, Investigação e Jornais, como as partes de Finanças, mas são links. */
 .obj-partes a.chip { display: inline-flex; align-items: center; border: 1px solid var(--borda); color: var(--texto); text-decoration: none; transition: background .2s, border-color .2s; }
 .obj-partes a.chip:hover, .obj-partes a.chip:focus-visible { border-color: var(--ouro); }
 .obj-partes a.chip[aria-current="page"] { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
