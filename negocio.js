@@ -6,7 +6,7 @@
 // Tabela negocios_meses: cada mês fechado (o d20, o bônus, a CD, o faturamento e o lucro), ligado ao lançamento
 // que ele fez no livro-caixa. Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=140';
+import { perguntar } from './pergunta.js?v=141';
 
 const r1 = x => Math.round((Number(x) || 0) * 10) / 10; // a regra arredonda tudo para T$ 0,1
 const num = v => Number(v) || 0;

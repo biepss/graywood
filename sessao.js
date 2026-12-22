@@ -155,11 +155,18 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
       const mun = a.municaoId && f.inventario.find(i => i.id === a.municaoId);
       const atirar = mun && botao('−1 munição', () => gastarItem(mun, `${a.nome}: −1 ${mun.nome || 'munição'} (restam ${num(mun.quantidade) - 1})`), 'discreto', `Gastar 1 ${mun.nome || 'munição'}`);
       if (atirar && num(mun.quantidade) <= 0) atirar.disabled = true;
+      // Trocar de arma: pôr em mãos ou guardar, com desfazer.
+      const trocar = botao(a.empunhada ? 'Guardar' : 'Pôr em mãos', () => {
+        const antes = !!a.empunhada;
+        a.empunhada = !antes;
+        registrar(`${a.nome || 'Arma'}: ${antes ? 'guardada' : 'em mãos'}`, () => { const x = f.ataques.find(y => y.id === a.id); if (x) x.empunhada = antes; return null; });
+        pronto();
+      }, 'discreto', a.empunhada ? `Guardar ${a.nome || 'a arma'}` : `Pôr ${a.nome || 'a arma'} em mãos`);
       return h('li', { class: a.empunhada ? null : 'guardada' }, h('strong', null, a.nome || 'Ataque', !a.empunhada && h('small', null, ' guardada'),
         a.imbuido && h('small', { class: 'ss-imbuida' }, ` imbuída: ${a.imbuido.nome}`)),
         h('dl', null, [['Acerto', fmt(r.acerto)], ['Dano', r.dano], ['Crítico', r.critico], mun && ['Munição', String(num(mun.quantidade))]].filter(Boolean).map(([n, v]) =>
           h('div', { title: n === 'Crítico' ? r.dicaCritico : null }, h('dt', null, n), h('dd', null, v)))),
-        atirar);
+        h('div', { class: 'ss-item-botoes' }, atirar, trocar));
     })));
   // A bandoleira e os frascos (poções, preparados, itens para imbuir), com o botão de usar.
   const ehFrasco = i => ['pocao', 'preparado', 'imbuir'].includes(i.tipo || '');
@@ -174,13 +181,18 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
         ? emMaos.map(a => botao(`Imbuir ${a.nome || 'arma'}`, () => gastarItem(i, `${a.nome}: imbuída com ${i.nome}`, () => {
           const antes = a.imbuido;
           a.imbuido = { itemId: i.id, nome: i.nome || 'Item', dano: String(i.dano || '').trim(), texto: String(i.descricao || '').trim() };
-          return () => { if (antes) a.imbuido = antes; else delete a.imbuido; };
+          return () => { const x = f.ataques.find(y => y.id === a.id); if (!x) return; if (antes) x.imbuido = antes; else delete x.imbuido; };
         }), 'discreto'))
         : [botao('Usar', () => gastarItem(i, `${i.nome}: usou 1 (restam ${num(i.quantidade) - 1})`), 'discreto', `Usar 1 ${i.nome || 'item'}`)];
       if (acabou || so) usar.forEach(b => { b.disabled = true; });
-      return h('li', { class: acabou ? 'acabou' : null },
-        h('div', null, h('strong', null, i.nome || 'Item'), h('span', null, ` ×${num(i.quantidade)}`), i.descricao && h('small', null, i.descricao)),
-        h('div', { class: 'ss-item-botoes' }, usar));
+      // Janelinha com a descrição: aparece com o mouse em cima (ou com o foco do teclado / um toque).
+      const id = `ss-dica-${i.id}`;
+      const textos = [i.descricao, i.tipo === 'imbuir' && i.dano && `Dano extra ao imbuir: +${i.dano}`].filter(Boolean);
+      return h('li', { class: acabou ? 'acabou' : null, tabindex: '0', 'aria-describedby': id },
+        h('div', null, h('strong', null, i.nome || 'Item'), h('span', null, ` ×${num(i.quantidade)}`)),
+        h('div', { class: 'ss-item-botoes' }, usar),
+        h('div', { class: 'ss-dica', id, role: 'tooltip' }, h('strong', null, i.nome || 'Item'),
+          textos.length ? textos.map(t => h('p', null, t)) : h('p', { class: 'vazio' }, 'Sem descrição. Escreva o efeito na aba Inventário.')));
     };
     return h('section', { class: 'ss-bloco ss-bandoleira' }, h('h3', null, band?.nome || 'Bandoleira'),
       h('h4', null, 'Na bandoleira'),
