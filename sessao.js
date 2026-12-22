@@ -62,6 +62,14 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
     quanto = '';
     pronto('pv');
   }
+  // Gasta 1 de um item do inventário (frasco, munição...). "junto" faz mais alguma coisa e devolve como desfazê-la.
+  function gastarItem(i, texto, junto) {
+    if (num(i.quantidade) <= 0) return;
+    i.quantidade = num(i.quantidade) - 1;
+    const voltar = junto?.();
+    registrar(texto, () => { const x = f.inventario.find(y => y.id === i.id); if (x) x.quantidade = num(x.quantidade) + 1; voltar?.(); return null; });
+    pronto();
+  }
   const desfazer = () => { const x = historico.shift(); if (x) pronto(x.desfazer()); };
   const novaRodada = () => {
     const antes = rodada;
@@ -145,11 +153,40 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
     h('ul', { class: 'ss-ataques' }, [...f.ataques].sort((a, b) => !!b.empunhada - !!a.empunhada).map(a => {
       const r = calc().ataque(a);
       const mun = a.municaoId && f.inventario.find(i => i.id === a.municaoId);
+      const atirar = mun && botao('−1 munição', () => gastarItem(mun, `${a.nome}: −1 ${mun.nome || 'munição'} (restam ${num(mun.quantidade) - 1})`), 'discreto', `Gastar 1 ${mun.nome || 'munição'}`);
+      if (atirar && num(mun.quantidade) <= 0) atirar.disabled = true;
       return h('li', { class: a.empunhada ? null : 'guardada' }, h('strong', null, a.nome || 'Ataque', !a.empunhada && h('small', null, ' guardada'),
         a.imbuido && h('small', { class: 'ss-imbuida' }, ` imbuída: ${a.imbuido.nome}`)),
         h('dl', null, [['Acerto', fmt(r.acerto)], ['Dano', r.dano], ['Crítico', r.critico], mun && ['Munição', String(num(mun.quantidade))]].filter(Boolean).map(([n, v]) =>
-          h('div', { title: n === 'Crítico' ? r.dicaCritico : null }, h('dt', null, n), h('dd', null, v)))));
+          h('div', { title: n === 'Crítico' ? r.dicaCritico : null }, h('dt', null, n), h('dd', null, v)))),
+        atirar);
     })));
+  // A bandoleira e os frascos (poções, preparados, itens para imbuir), com o botão de usar.
+  const ehFrasco = i => ['pocao', 'preparado', 'imbuir'].includes(i.tipo || '');
+  const bandoleira = () => {
+    const band = f.inventario.find(i => /bandoleira/i.test(String(i.nome || '')));
+    const na = f.inventario.filter(i => i.naBandoleira), fora = f.inventario.filter(i => !i.naBandoleira && ehFrasco(i));
+    if (!band && !na.length && !fora.length) return false;
+    const emMaos = f.ataques.filter(a => a.empunhada);
+    const linha = i => {
+      const acabou = num(i.quantidade) <= 0;
+      const usar = i.tipo === 'imbuir'
+        ? emMaos.map(a => botao(`Imbuir ${a.nome || 'arma'}`, () => gastarItem(i, `${a.nome}: imbuída com ${i.nome}`, () => {
+          const antes = a.imbuido;
+          a.imbuido = { itemId: i.id, nome: i.nome || 'Item', dano: String(i.dano || '').trim(), texto: String(i.descricao || '').trim() };
+          return () => { if (antes) a.imbuido = antes; else delete a.imbuido; };
+        }), 'discreto'))
+        : [botao('Usar', () => gastarItem(i, `${i.nome}: usou 1 (restam ${num(i.quantidade) - 1})`), 'discreto', `Usar 1 ${i.nome || 'item'}`)];
+      if (acabou || so) usar.forEach(b => { b.disabled = true; });
+      return h('li', { class: acabou ? 'acabou' : null },
+        h('div', null, h('strong', null, i.nome || 'Item'), h('span', null, ` ×${num(i.quantidade)}`), i.descricao && h('small', null, i.descricao)),
+        h('div', { class: 'ss-item-botoes' }, usar));
+    };
+    return h('section', { class: 'ss-bloco ss-bandoleira' }, h('h3', null, band?.nome || 'Bandoleira'),
+      h('h4', null, 'Na bandoleira'),
+      na.length ? h('ul', { class: 'ss-itens' }, na.map(linha)) : h('p', { class: 'papel' }, 'Vazia.'),
+      fora.length > 0 && [h('h4', null, 'No inventário'), h('ul', { class: 'ss-itens' }, fora.map(linha))]);
+  };
   // Os marcadores ligam os bônus que só valem numa situação (Observar, Barganhando...).
   const marcadores = () => f.marcadores.length > 0 && h('section', { class: 'ss-bloco' }, h('h3', null, 'O que está acontecendo'),
     h('div', { class: 'ss-marcas' }, f.marcadores.map(m => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!m.ativo), disabled: so,
@@ -174,7 +211,7 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
       h('dl', { class: 'ss-numeros' }, numeros.map(([n, v, dica]) => h('div', { title: dica }, h('dt', null, n), h('dd', null, String(v))))),
       h('div', { class: 'ss-colunas' },
         h('div', null, acoes()),
-        h('div', null, ataques(), marcadores(), pericias())),
+        h('div', null, ataques(), bandoleira(), marcadores(), pericias())),
       h('footer', { class: 'ss-historico', role: 'status' },
         historico.length ? [h('span', null, historico[0].texto), botao('Desfazer', desfazer, 'ss-desfazer')] : h('span', null, 'O que você gastar aparece aqui, com a opção de desfazer.')),
     ];
