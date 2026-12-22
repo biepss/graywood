@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=138';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=138';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=138';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=138';
+import { perguntar } from './pergunta.js?v=139';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=139';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=139';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=139';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -46,6 +46,12 @@ const DESCANSOS = [
   ['👑', 'Luxuoso', 3, 'Suíte de luxo, palácio, mansão nobre'],
 ];
 const ehPM = r => /^(pm|pontos de mana)$/i.test(String(r.nome || '').trim());
+
+// Tipo de cada item do inventário: a aba Combate usa para separar o que importa na luta.
+const TIPOS_ITEM = [['', 'Outro'], ['equipamento', 'Equipamento'], ['arma', 'Arma'], ['municao', 'Munição'],
+  ['pocao', 'Poção'], ['preparado', 'Preparado / frasco'], ['imbuir', 'Para imbuir']];
+const VAI_NA_BANDOLEIRA = ['pocao', 'preparado', 'imbuir'];
+const ehBandoleira = i => /bandoleira/i.test(String(i.nome || ''));
 
 const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['maestria', 'Maestria'], ['notas', 'Anotações']];
 
@@ -183,7 +189,8 @@ function calcular(f, poderes, vinc) {
     const acerto = (k === 'none' ? 0 : modDe(k)) + (p ? p.prog + soma(p.efs) : 0) + soma(efsAtaque);
     const kDano = a.atributoDano || k;
     const bonusDano = kDano === 'none' ? 0 : modDe(kDano);
-    const extras = efsAtaque.map(e => String(e.dano || '').trim()).filter(Boolean);
+    // Arma imbuída (Éter Elemental etc.): o dano extra do item entra junto.
+    const extras = [...efsAtaque.map(e => String(e.dano || '').trim()), String(a.imbuido?.dano || '').trim()].filter(Boolean);
     const dano = [a.dado || '—', bonusDano > 0 ? `+${bonusDano}` : bonusDano < 0 ? String(bonusDano) : ''].join('') +
       extras.map(x => (/^[+-]/.test(x) ? x : `+${x}`)).join('');
     // Margem de ameaça: a da arma, menos os aumentos (ex.: vínculo Antagonista).
@@ -698,10 +705,49 @@ export function painelFichaJogo(linha, ctx) {
 
     const opPericia = [['', 'Sem perícia'], ...PERICIAS.map(([n]) => [n, n])];
     const opAtributo = [...ATRIBUTOS.map(([k, s]) => [k, s]), ['none', 'Sem atributo']];
-    const ataques = [h('h3', { class: 'grupo' }, 'Ataques'), h('div', { class: 'mec-habilidades' }, f.ataques.map(a => cartao(`a-${a.id}`,
-      [h('strong', null, a.nome || 'Ataque'),
-        vivo(() => { const r = c.ataque(a); return `${fmt(r.acerto)} · ${r.dano}`; }, 'span', { class: 'mec-acao' })],
-      h('div', { class: 'fj-linha' },
+    // ---- armas, equipamento, bandoleira, munições e itens para imbuir ----
+    const itemDe = id => id && f.inventario.find(i => i.id === id);
+    const doTipo = tipo => f.inventario.filter(i => (i.tipo || '') === tipo);
+    const qtd = i => num(i.quantidade);
+    const imbuir = (a, it) => {
+      if (!a || !it || qtd(it) <= 0) return;
+      it.quantidade = qtd(it) - 1;
+      a.imbuido = { itemId: it.id, nome: it.nome || 'Item', dano: String(it.dano || '').trim(), texto: String(it.descricao || '').trim() };
+      mudou(true);
+    };
+    const linhaItem = (i, ...acoes) => h('li', null,
+      h('div', { class: 'fj-item-nome' }, h('strong', null, i.nome || 'Item'),
+        vivo(() => (qtd(i) === 1 ? '' : ` ×${qtd(i)}`), 'span', { class: `fj-mini-texto${qtd(i) <= 0 ? ' fj-acabou' : ''}` }),
+        i.descricao && h('small', null, i.descricao)),
+      h('div', { class: 'fj-linha' }, acoes));
+    const vazio = t => h('p', { class: 'papel' }, t);
+
+    const cartaoArma = a => {
+      const mun = itemDe(a.municaoId);
+      const paraImbuir = doTipo('imbuir').filter(i => qtd(i) > 0);
+      const escolhido = { id: paraImbuir[0]?.id || '' };
+      return cartao(`a-${a.id}`,
+        [h('strong', null, a.nome || 'Ataque'),
+          vivo(() => { const r = c.ataque(a); return `${fmt(r.acerto)} · ${r.dano}`; }, 'span', { class: 'mec-acao' }),
+          a.uso && h('span', { class: 'fj-mini-texto' }, a.uso),
+          mun && vivo(() => `${qtd(mun)} × ${mun.nome || 'munição'}`, 'span', { class: 'fj-arma-municao' }),
+          a.imbuido && h('span', { class: 'fj-imbuida' }, `imbuída: ${a.imbuido.nome}`)],
+        h('div', { class: 'fj-linha' },
+          botao(a.empunhada ? 'Guardar' : 'Pôr em mãos', () => { a.empunhada = !a.empunhada; mudou(true); }, 'discreto fj-trocar'),
+          rotulado('Forma de uso', campo(a, 'uso', { rotulo: 'Forma de uso: uma ou duas mãos, corpo a corpo, disparo, arremesso…', aoMudar: () => mudou() })),
+          rotulado('Alcance', campo(a, 'alcance', { rotulo: 'Alcance', classe: 'fj-txt fj-curto' }))),
+        h('div', { class: 'fj-linha' },
+          rotulado('Munição', escolha(a, 'municaoId', [['', 'Não usa munição'], ...doTipo('municao').map(i => [i.id, i.nome || 'Munição'])], 'Munição da arma')),
+          // (div e não label: clicar no texto não pode apertar o botão −)
+          mun && h('div', { class: 'fj-rotulo' }, h('span', null, 'Quantas restam'), contador(mun, 'quantidade', mun.nome || 'munição'))),
+        a.imbuido
+          ? h('p', { class: 'fj-resultado' }, 'Imbuída com ', h('strong', null, a.imbuido.nome),
+            a.imbuido.dano ? ` · dano +${a.imbuido.dano}` : '', a.imbuido.texto ? ` — ${a.imbuido.texto}` : '', ' ',
+            botao('Tirar', () => { delete a.imbuido; mudou(true); }, 'discreto', 'Tirar o que está imbuído na arma'))
+          : paraImbuir.length > 0 && h('div', { class: 'fj-linha' },
+            rotulado('Imbuir com', escolha(escolhido, 'id', paraImbuir.map(i => [i.id, `${i.nome || 'Item'} (${qtd(i)})`]), 'Item para imbuir a arma', () => {})),
+            botao('Imbuir (gasta 1)', () => imbuir(a, itemDe(escolhido.id)), 'discreto')),
+        h('div', { class: 'fj-linha' },
         rotulado('Nome', campo(a, 'nome', { rotulo: 'Nome do ataque', aoMudar: () => mudou() })),
         rotulado('Dado', campo(a, 'dado', { rotulo: 'Dado de dano', classe: 'fj-txt fj-curto' })),
         rotulado('Tipo', campo(a, 'tipo', { rotulo: 'Tipo de dano', classe: 'fj-txt fj-curto' }))),
@@ -715,10 +761,82 @@ export function painelFichaJogo(linha, ctx) {
         ' · crítico ', vivo(() => ({ texto: c.ataque(a).critico, dica: c.ataque(a).dicaCritico }), 'strong', { class: 'fj-dica' })),
       rotulado('Anotações', texto(a, 'texto', 'Anotações do ataque', 2)),
       h('div', { class: 'fj-linha' }, botao('↑', mover(f.ataques, a, -1), 'discreto', 'Subir'), botao('↓', mover(f.ataques, a, 1), 'discreto', 'Descer'),
-        botao('Apagar ataque', remover(f.ataques, a, `o ataque ${a.nome}`), 'discreto perigo'))))),
-    botao('+ ataque', () => { const a = { id: novoId(), nome: 'Novo ataque', dado: '1d6', atributo: 'str', pericia: 'Luta', margem: 20, multiplicador: 2 }; f.ataques.push(a); abertos.add(`a-${a.id}`); mudou(true); })];
+        botao('Apagar ataque', remover(f.ataques, a, `o ataque ${a.nome}`), 'discreto perigo')));
+    };
 
-    return [h('div', { class: 'grade-blocos' }, pv, ca), ataques, h('div', { class: 'grade-blocos' }, recursos, marcadores)];
+    const emMaos = f.ataques.filter(a => a.empunhada), guardadas = f.ataques.filter(a => !a.empunhada);
+    const ataques = [h('h3', { class: 'grupo' }, 'Armas e ataques'),
+      h('p', { class: 'papel' }, 'Para trocar de arma no meio da luta, abra a arma e use "Pôr em mãos" ou "Guardar".'),
+      h('h4', { class: 'fj-subgrupo' }, `Em mãos (${emMaos.length})`),
+      emMaos.length ? h('div', { class: 'mec-habilidades' }, emMaos.map(cartaoArma)) : vazio('Nenhuma arma em mãos.'),
+      guardadas.length > 0 && [h('h4', { class: 'fj-subgrupo' }, `Guardadas (${guardadas.length})`), h('div', { class: 'mec-habilidades' }, guardadas.map(cartaoArma))],
+      botao('+ arma ou ataque', () => { const a = { id: novoId(), nome: 'Nova arma', dado: '1d6', atributo: 'str', pericia: 'Luta', margem: 20, multiplicador: 2, empunhada: true }; f.ataques.push(a); abertos.add(`a-${a.id}`); mudou(true); })];
+
+    // Equipado: o que está no corpo agora (os itens marcados como equipados no inventário).
+    const paraEquipar = { id: '' };
+    const equipado = h('div', { class: 'bloco' }, h('h3', null, 'Equipado'),
+      f.inventario.some(i => i.equipado)
+        ? h('ul', { class: 'fj-itens-combate' }, f.inventario.filter(i => i.equipado).map(i => linhaItem(i,
+          botao('Tirar', () => { i.equipado = false; mudou(true); }, 'discreto', `Tirar ${i.nome || 'o item'}`))))
+        : vazio('Nada equipado.'),
+      rotulado('Equipar', escolha(paraEquipar, 'id', [['', 'Escolha um item do inventário…'],
+        ...f.inventario.filter(i => !i.equipado && !i.naBandoleira).map(i => [i.id, i.nome || 'Item'])], 'Equipar um item do inventário',
+      () => { const i = itemDe(paraEquipar.id); if (i) { i.equipado = true; mudou(true); } })));
+
+    // Bandoleira: as poções e os frascos que estão nela, e os do mesmo tipo que ficaram no inventário.
+    const band = f.inventario.find(ehBandoleira);
+    const naBand = f.inventario.filter(i => i.naBandoleira);
+    const fora = f.inventario.filter(i => !i.naBandoleira && VAI_NA_BANDOLEIRA.includes(i.tipo || ''));
+    const bandoleira = h('div', { class: 'bloco' }, h('h3', null, band?.nome || 'Bandoleira de poções'),
+      band ? h('div', { class: 'fj-linha' },
+        rotulado('Cabem', campo(band, 'capacidade', { tipo: 'number', rotulo: 'Quantos itens cabem na bandoleira' })),
+        vivo(() => {
+          const ocupado = f.inventario.filter(i => i.naBandoleira).reduce((s, i) => s + Math.max(0, qtd(i)), 0), cabe = num(band.capacidade);
+          return { texto: cabe ? `${ocupado} de ${cabe} espaços` : `${ocupado} ${ocupado === 1 ? 'item' : 'itens'} nela`, dica: cabe && ocupado > cabe ? 'Passou do que cabe' : null };
+        }, 'span', { class: 'fj-mini-texto' }),
+        !band.equipado && h('span', { class: 'fj-mini-texto fj-acabou' }, 'não está equipada'))
+        : vazio('Não há bandoleira no inventário.'),
+      h('h4', { class: 'fj-subgrupo' }, 'Na bandoleira'),
+      naBand.length ? h('ul', { class: 'fj-itens-combate' }, naBand.map(i => linhaItem(i,
+        botao('Usar', () => { i.quantidade = Math.max(0, qtd(i) - 1); mudou(true); }, 'discreto', `Usar 1 ${i.nome || 'item'}`),
+        botao('Tirar', () => { i.naBandoleira = false; mudou(true); }, 'discreto', `Tirar ${i.nome || 'o item'} da bandoleira`))))
+        : vazio('Vazia.'),
+      h('h4', { class: 'fj-subgrupo' }, 'No inventário, fora da bandoleira'),
+      fora.length ? h('ul', { class: 'fj-itens-combate' }, fora.map(i => linhaItem(i,
+        botao('Pôr na bandoleira', () => { i.naBandoleira = true; i.equipado = false; mudou(true); }, 'discreto'))))
+        : vazio('Nenhuma poção ou frasco fora dela. Na aba Inventário, o tipo do item diz se é Poção, Preparado ou Para imbuir.'));
+
+    // Munições: quantas restam e quais armas usam cada uma.
+    const municoes = h('div', { class: 'bloco' }, h('h3', null, 'Munições'),
+      doTipo('municao').length ? h('ul', { class: 'fj-itens-combate' }, doTipo('municao').map(i => {
+        const armas = f.ataques.filter(a => a.municaoId === i.id).map(a => a.nome).join(', ');
+        return h('li', null,
+          h('div', { class: 'fj-item-nome' }, h('strong', null, i.nome || 'Munição'),
+            h('small', null, armas ? `Usada por: ${armas}` : 'Nenhuma arma usa esta munição ainda.'), i.descricao && h('small', null, i.descricao)),
+          contador(i, 'quantidade', i.nome || 'munição'));
+      })) : vazio('Nenhuma munição. Na aba Inventário, marque o tipo do item como Munição.'));
+
+    // Para imbuir: o efeito de cada item e em qual arma ele está agora.
+    const paraImbuir = h('div', { class: 'bloco' }, h('h3', null, 'Para imbuir'),
+      h('p', { class: 'papel' }, 'O dano extra entra na conta da arma enquanto ela estiver imbuída.'),
+      doTipo('imbuir').length ? doTipo('imbuir').map(i => {
+        const onde = f.ataques.filter(a => a.imbuido?.itemId === i.id).map(a => a.nome).join(', ');
+        const alvo = { id: emMaos[0]?.id || f.ataques[0]?.id || '' };
+        return h('div', { class: 'fj-imbuir' },
+          h('div', { class: 'fj-linha' }, h('strong', null, i.nome || 'Item'),
+            vivo(() => `${qtd(i)} ${qtd(i) === 1 ? 'restante' : 'restantes'}`, 'span', { class: `fj-mini-texto${qtd(i) <= 0 ? ' fj-acabou' : ''}` }),
+            onde && h('span', { class: 'fj-imbuida' }, `em: ${onde}`)),
+          h('div', { class: 'fj-linha' },
+            rotulado('Dano extra', campo(i, 'dano', { rotulo: `Dano extra de ${i.nome || 'item'} (ex.: 1d6 fogo)`, classe: 'fj-txt fj-curto' })),
+            f.ataques.length > 0 && qtd(i) > 0 && rotulado('Imbuir em', escolha(alvo, 'id', f.ataques.map(a => [a.id, a.nome || 'Arma']), 'Arma para imbuir', () => {})),
+            f.ataques.length > 0 && qtd(i) > 0 && botao('Imbuir (gasta 1)', () => imbuir(f.ataques.find(a => a.id === alvo.id), i), 'discreto')),
+          rotulado('Efeito', texto(i, 'descricao', `Efeito de ${i.nome || 'item'}`, 2)));
+      }) : vazio('Nada para imbuir. Na aba Inventário, marque o tipo do item como Para imbuir.'));
+
+    return [h('div', { class: 'grade-blocos' }, pv, ca), ataques,
+      h('div', { class: 'grade-blocos' }, equipado, bandoleira),
+      h('div', { class: 'grade-blocos' }, municoes, paraImbuir),
+      h('div', { class: 'grade-blocos' }, recursos, marcadores)];
   }
 
   function parteHabilidades() {
@@ -859,11 +977,20 @@ export function painelFichaJogo(linha, ctx) {
   }
 
   function parteInventario() {
+    // Tipo e "equipado" alimentam a aba Combate (armas, munições, bandoleira, equipamento).
+    const equipar = i => {
+      const caixa = h('input', { type: 'checkbox', checked: !!i.equipado, disabled: so, 'aria-label': `${i.nome || 'Item'} equipado` });
+      caixa.addEventListener('change', () => { i.equipado = caixa.checked; if (caixa.checked) i.naBandoleira = false; mudou(); });
+      return h('label', { class: 'fj-check', title: 'Equipado (aparece na aba Combate)' }, caixa);
+    };
     const linhas = f.inventario.map(i => h('tr', null,
       h('td', null, campo(i, 'nome', { rotulo: 'Item' })),
+      h('td', null, escolha(i, 'tipo', TIPOS_ITEM, `Tipo de ${i.nome || 'item'}`, () => mudou())),
+      h('td', { class: 'fj-centro' }, equipar(i)),
       h('td', null, campo(i, 'quantidade', { tipo: 'number', rotulo: `Quantidade de ${i.nome}` })),
       h('td', null, campo(i, 'peso', { tipo: 'number', rotulo: `Peso (kg) de cada ${i.nome}` })),
       h('td', { class: 'fj-peso' }, vivo(() => kg(num(i.peso) * num(i.quantidade)))),
+      h('td', null, campo(i, 'descricao', { rotulo: `Descrição ou efeito de ${i.nome || 'item'}`, classe: 'fj-txt fj-descricao-item' })),
       h('td', { class: 'fj-acoes-item' }, botao('↑', mover(f.inventario, i, -1), 'discreto', 'Subir'), botao('✕', remover(f.inventario, i, i.nome || 'este item'), 'discreto perigo', 'Apagar item'))));
     const moedas = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
     return [
@@ -876,7 +1003,8 @@ export function painelFichaJogo(linha, ctx) {
           h('div', { class: 'fj-linha' }, moedas.map(([k, r]) => rotulado(r, campo(f.dinheiro, k, { tipo: 'number', rotulo: r })))))),
       h('h3', { class: 'grupo' }, `Itens (${f.inventario.length})`),
       h('div', { class: 'tabela-rolagem' }, h('table', { class: 'tabela fj-tabela' },
-        h('thead', null, h('tr', null, h('th', null, 'Item'), h('th', null, 'Qtd.'), h('th', null, 'Peso un.'), h('th', null, 'Total'), h('th', null, ''))),
+        h('thead', null, h('tr', null, h('th', null, 'Item'), h('th', null, 'Tipo'), h('th', { title: 'Equipado' }, 'Equip.'), h('th', null, 'Qtd.'),
+          h('th', null, 'Peso un.'), h('th', null, 'Total'), h('th', null, 'Descrição / efeito'), h('th', null, ''))),
         h('tbody', null, linhas))),
       botao('+ item', () => { f.inventario.push({ id: novoId(), nome: '', quantidade: 1, peso: 0, descricao: '' }); mudou(true);
         requestAnimationFrame(() => corpo.querySelector('.fj-tabela tbody tr:last-child input')?.focus()); }),

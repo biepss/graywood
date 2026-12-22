@@ -140,11 +140,14 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
     return todos.length ? [grupo('Habilidades', todos.filter(u => !u.pa)), grupo('Pontos de Ação', todos.filter(u => u.pa), 'um benefício de cada por rodada')]
       : h('p', { class: 'papel' }, 'Nenhum botão ainda. Em Habilidades, clique em "Editar" e depois em "+ botão no modo sessão".');
   }
+  // Armas em mãos primeiro; as guardadas aparecem apagadas. A munição restante vem do inventário.
   const ataques = () => h('section', { class: 'ss-bloco' }, h('h3', null, 'Ataques'),
-    h('ul', { class: 'ss-ataques' }, f.ataques.map(a => {
+    h('ul', { class: 'ss-ataques' }, [...f.ataques].sort((a, b) => !!b.empunhada - !!a.empunhada).map(a => {
       const r = calc().ataque(a);
-      return h('li', null, h('strong', null, a.nome || 'Ataque'),
-        h('dl', null, [['Acerto', fmt(r.acerto)], ['Dano', r.dano], ['Crítico', r.critico]].map(([n, v]) =>
+      const mun = a.municaoId && f.inventario.find(i => i.id === a.municaoId);
+      return h('li', { class: a.empunhada ? null : 'guardada' }, h('strong', null, a.nome || 'Ataque', !a.empunhada && h('small', null, ' guardada'),
+        a.imbuido && h('small', { class: 'ss-imbuida' }, ` imbuída: ${a.imbuido.nome}`)),
+        h('dl', null, [['Acerto', fmt(r.acerto)], ['Dano', r.dano], ['Crítico', r.critico], mun && ['Munição', String(num(mun.quantidade))]].filter(Boolean).map(([n, v]) =>
           h('div', { title: n === 'Crítico' ? r.dicaCritico : null }, h('dt', null, n), h('dd', null, v)))));
     })));
   // Os marcadores ligam os bônus que só valem numa situação (Observar, Barganhando...).
