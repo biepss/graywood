@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=141';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=141';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=141';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=141';
+import { perguntar } from './pergunta.js?v=142';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=142';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=142';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=142';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -52,6 +52,7 @@ const TIPOS_ITEM = [['', 'Outro'], ['equipamento', 'Equipamento'], ['arma', 'Arm
   ['pocao', 'Poção'], ['preparado', 'Preparado / frasco'], ['imbuir', 'Para imbuir']];
 const VAI_NA_BANDOLEIRA = ['pocao', 'preparado', 'imbuir'];
 const ehBandoleira = i => /bandoleira/i.test(String(i.nome || ''));
+const CABE_NA_BANDOLEIRA = 5; // regra da mesa (o usuário pediu): a bandoleira leva no máximo 5 frascos
 
 const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['maestria', 'Maestria'], ['notas', 'Anotações']];
 
@@ -787,13 +788,25 @@ export function painelFichaJogo(linha, ctx) {
     const band = f.inventario.find(ehBandoleira);
     const naBand = f.inventario.filter(i => i.naBandoleira);
     const fora = f.inventario.filter(i => !i.naBandoleira && VAI_NA_BANDOLEIRA.includes(i.tipo || ''));
+    // Limite da bandoleira (regra da mesa: no máximo 5 frascos). Cada frasco conta, não cada linha do inventário.
+    const cabe = () => num(band?.capacidade) || CABE_NA_BANDOLEIRA;
+    const ocupado = () => f.inventario.filter(i => i.naBandoleira).reduce((s, i) => s + Math.max(0, qtd(i)), 0);
+    // Põe o que couber: se o item tem mais do que o espaço livre, ele se divide e o resto fica no inventário.
+    const porNaBandoleira = async i => {
+      const livre = cabe() - ocupado();
+      if (livre <= 0) { await perguntar({ titulo: 'A bandoleira está cheia', texto: `Ela leva no máximo ${cabe()} frascos. Tire ou use um antes.`, sim: 'Entendi', umBotao: true }); return; }
+      if (qtd(i) <= livre) { i.naBandoleira = true; i.equipado = false; }
+      else {
+        i.quantidade = qtd(i) - livre;
+        f.inventario.splice(f.inventario.indexOf(i) + 1, 0, { ...structuredClone(i), id: novoId(), quantidade: livre, naBandoleira: true, equipado: false });
+      }
+      mudou(true);
+    };
     const bandoleira = h('div', { class: 'bloco' }, h('h3', null, band?.nome || 'Bandoleira de poções'),
       band ? h('div', { class: 'fj-linha' },
-        rotulado('Cabem', campo(band, 'capacidade', { tipo: 'number', rotulo: 'Quantos itens cabem na bandoleira' })),
-        vivo(() => {
-          const ocupado = f.inventario.filter(i => i.naBandoleira).reduce((s, i) => s + Math.max(0, qtd(i)), 0), cabe = num(band.capacidade);
-          return { texto: cabe ? `${ocupado} de ${cabe} espaços` : `${ocupado} ${ocupado === 1 ? 'item' : 'itens'} nela`, dica: cabe && ocupado > cabe ? 'Passou do que cabe' : null };
-        }, 'span', { class: 'fj-mini-texto' }),
+        rotulado('Cabem', campo(band, 'capacidade', { tipo: 'number', rotulo: `Quantos frascos cabem na bandoleira (vazio = ${CABE_NA_BANDOLEIRA})` })),
+        vivo(() => ({ texto: `${ocupado()} de ${cabe()} frascos`, dica: ocupado() > cabe() ? 'Passou do que cabe' : null }), 'span', { class: 'fj-mini-texto' }),
+        vivo(() => (ocupado() > cabe() ? 'passou do limite' : ''), 'span', { class: 'fj-mini-texto fj-acabou' }),
         !band.equipado && h('span', { class: 'fj-mini-texto fj-acabou' }, 'não está equipada'))
         : vazio('Não há bandoleira no inventário.'),
       h('h4', { class: 'fj-subgrupo' }, 'Na bandoleira'),
@@ -803,7 +816,7 @@ export function painelFichaJogo(linha, ctx) {
         : vazio('Vazia.'),
       h('h4', { class: 'fj-subgrupo' }, 'No inventário, fora da bandoleira'),
       fora.length ? h('ul', { class: 'fj-itens-combate' }, fora.map(i => linhaItem(i,
-        botao('Pôr na bandoleira', () => { i.naBandoleira = true; i.equipado = false; mudou(true); }, 'discreto'))))
+        botao('Pôr na bandoleira', () => porNaBandoleira(i), 'discreto', ocupado() >= cabe() ? `A bandoleira está cheia (${cabe()} frascos)` : 'Pôr na bandoleira'))))
         : vazio('Nenhuma poção ou frasco fora dela. Na aba Inventário, o tipo do item diz se é Poção, Preparado ou Para imbuir.'));
 
     // Munições: quantas restam e quais armas usam cada uma.

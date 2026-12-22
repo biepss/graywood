@@ -194,7 +194,10 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
         h('div', { class: 'ss-dica', id, role: 'tooltip' }, h('strong', null, i.nome || 'Item'),
           textos.length ? textos.map(t => h('p', null, t)) : h('p', { class: 'vazio' }, 'Sem descrição. Escreva o efeito na aba Inventário.')));
     };
-    return h('section', { class: 'ss-bloco ss-bandoleira' }, h('h3', null, band?.nome || 'Bandoleira'),
+    // Limite da mesa: 5 frascos, a menos que a ficha diga outro número.
+    const cabe = num(band?.capacidade) || 5, ocupado = na.reduce((s, i) => s + Math.max(0, num(i.quantidade)), 0);
+    return h('section', { class: 'ss-bloco ss-bandoleira' }, h('h3', null, band?.nome || 'Bandoleira',
+      h('span', { class: ocupado > cabe ? 'ss-cheia' : null }, `${ocupado} de ${cabe} frascos`)),
       h('h4', null, 'Na bandoleira'),
       na.length ? h('ul', { class: 'ss-itens' }, na.map(linha)) : h('p', { class: 'papel' }, 'Vazia.'),
       fora.length > 0 && [h('h4', null, 'No inventário'), h('ul', { class: 'ss-itens' }, fora.map(linha))]);

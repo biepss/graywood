@@ -52,7 +52,8 @@ export function perguntar({ titulo, texto, sim = 'Confirmar', nao = 'Cancelar', 
     fecharAberta = fechar;
 
     botaoSim.addEventListener('click', () => fechar(true));
-    botaoNao?.addEventListener('click', () => fechar(false));
+    // (com umBotao, botaoNao é false, e não null: por isso o if, e não ?.)
+    if (botaoNao) botaoNao.addEventListener('click', () => fechar(false));
     dialogo.addEventListener('cancel', ev => { ev.preventDefault(); fechar(false); }); // Esc
     dialogo.addEventListener('close', () => fechar(false));
     // Clicar no fundo escuro fecha (só se o clique começou e terminou fora da caixa).
