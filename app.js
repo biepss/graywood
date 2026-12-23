@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=162';
-import { pedirTema } from './musica.js?v=162';
+import { desenharTudo } from './render.js?v=163';
+import { pedirTema } from './musica.js?v=163';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
