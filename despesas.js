@@ -6,7 +6,7 @@
 // lança a saída no livro-caixa; desfazer apaga o lançamento e devolve as moedas. Apagar o lançamento no livro-caixa
 // também desfaz o pagamento (o banco apaga os dois juntos). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=158';
+import { perguntar } from './pergunta.js?v=159';
 
 const num = v => Number(v) || 0;
 const redondo = n => Math.round(n * 100) / 100;

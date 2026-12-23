@@ -1,21 +1,22 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=158';
-import { montarCalendario, MESES } from './calendario.js?v=158';
-import { montarCompras } from './compras.js?v=158';
-import { painelFichaJogo } from './fichajogo.js?v=158';
-import { painelFinancas } from './financas.js?v=158';
-import * as musica from './musica.js?v=158';
-import { ICONES } from './icones.js?v=158';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=158';
-import { painelMapa } from './mapa.js?v=158';
-import { criarMural } from './mural.js?v=158';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=158';
-import { criarSonhar } from './sonhar.js?v=158';
-import { perguntar, avisarNaTela } from './pergunta.js?v=158';
-import { painelJornais } from './jornais.js?v=158';
-import { palavraEmChamas } from './chamas.js?v=158';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=159';
+import { montarCalendario, MESES } from './calendario.js?v=159';
+import { montarCompras } from './compras.js?v=159';
+import { painelFichaJogo } from './fichajogo.js?v=159';
+import { painelFinancas } from './financas.js?v=159';
+import * as musica from './musica.js?v=159';
+import { ICONES } from './icones.js?v=159';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=159';
+import { painelMapa } from './mapa.js?v=159';
+import { criarMural } from './mural.js?v=159';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=159';
+import { criarSonhar } from './sonhar.js?v=159';
+import { perguntar, avisarNaTela } from './pergunta.js?v=159';
+import { painelJornais } from './jornais.js?v=159';
+import { palavraEmChamas } from './chamas.js?v=159';
+import { cortarFoto } from './corte.js?v=159';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -44,7 +45,7 @@ const SECOES_FICHA = [
   ['Intimidade', 'intimidade', 'Conteúdo +18'],
 ];
 
-const estado = { d: null, fotos: null, vinculos: null, mapaFotos: new Map(), raiz: null };
+const estado = { d: null, fotos: null, vinculos: null, mapaFotos: new Map(), aoMudarFotos: [], raiz: null };
 
 function h(tag, atributos, ...filhos) {
   const el = document.createElement(tag);
@@ -146,6 +147,9 @@ function fotosDe(p) {
   return escolhida ? [escolhida, ...resto] : resto;
 }
 
+// O endereço da foto como ela aparece no perfil: o corte escolhido pelo dono (corte.js) ou, sem ele, a foto inteira.
+const urlPerfil = f => f?.corte?.url || f?.url || null;
+
 // ---------- Nomes dos arquivos de foto ----------
 // Cada foto leva o nome da pessoa: "1-<hora>-maria-daphne-3.webp". Numa ficha com vários nomes,
 // o de quem é a foto vai na frente: "1-<hora>-kali--kali-2.webp". Fotos cujo nome já começa com o
@@ -184,11 +188,22 @@ async function executarFoto(aviso, texto, acao) {
   }
 }
 
-function botaoPerfil(p, foto, aviso, depois) {
-  return h('button', { type: 'button', class: 'discreto', onclick: () => {
+// Os botões do perfil para uma foto. Escolher a foto de perfil já abre o corte; a que está em uso ganha "Ajustar corte".
+// Numa ficha com vários nomes, a primeira foto de cada nome aparece no Núcleo: ela também pode ser cortada.
+function botoesPerfil(p, foto, aviso, depois) {
+  const todas = fotosDe(p), ehCapa = foto.caminho === todas[0]?.caminho;
+  const daParte = !!foto.quem && todas.find(f => f.quem === foto.quem)?.caminho === foto.caminho;
+  const abrir = virarCapa => async () => {
     depois?.();
-    executarFoto(aviso, 'Trocando a foto de perfil…', () => estado.fotos.tornarCapa(p.id, foto.caminho));
-  } }, 'Usar como foto de perfil');
+    const corte = await cortarFoto({ nome: p.nome, corte: foto.corte, baixar: () => estado.fotos.baixar(foto.caminho) });
+    if (corte === undefined || (corte === null && !virarCapa && !foto.corte)) return;
+    executarFoto(aviso, 'Salvando a foto de perfil…', () => estado.fotos.salvarCorte(p.id, foto.caminho, corte, virarCapa));
+  };
+  return [
+    ehCapa ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil')
+      : estado.fotos && h('button', { type: 'button', class: 'discreto', onclick: abrir(true) }, 'Usar como foto de perfil'),
+    estado.fotos && (ehCapa || daParte) && h('button', { type: 'button', class: 'discreto', onclick: abrir(false) }, 'Ajustar corte'),
+  ].filter(Boolean);
 }
 
 // Baixa a foto já com o nome da pessoa (o endereço da foto traz o nome; ver fotosDe).
@@ -200,7 +215,6 @@ const botaoBaixar = f => f.nomeBaixar && h('a', {
 // "origem" é a miniatura clicada: a foto cresce a partir dela e, ao fechar, volta para ela.
 function abrirGaleria(p, lista, inicio, origem) {
   let i = inicio;
-  const perfil = fotosDe(p)[0];
   const imagem = h('img', { class: 'galeria-imagem', alt: '' });
   const legenda = h('p', { class: 'galeria-legenda' });
   const acoes = h('div', { class: 'galeria-acoes' });
@@ -222,9 +236,7 @@ function abrirGaleria(p, lista, inicio, origem) {
       f.secao && h('span', { class: 'etiqueta' }, f.secao),
       f.legenda,
       h('span', { class: 'galeria-conta' }, ` ${i + 1} de ${lista.length}`)].filter(Boolean));
-    acoes.replaceChildren(...[f.caminho === perfil?.caminho
-      ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil')
-      : estado.fotos && botaoPerfil(p, f, null, fechar), botaoBaixar(f)].filter(Boolean));
+    acoes.replaceChildren(...[...botoesPerfil(p, f, null, fechar), botaoBaixar(f)].filter(Boolean));
   };
   const teclas = e => {
     if (e.key === 'Escape') fechar();
@@ -260,9 +272,9 @@ function retrato(p, classe, href) {
   const capa = todas[0];
   if (capa && classe === 'retrato') {
     return h('button', { type: 'button', class: 'retrato-botao', title: 'Ver fotos', onclick: e => abrirGaleria(p, todas, 0, fotoDoClique(e)) },
-      h('img', { class: classe, src: capa.url, alt: `Retrato de ${p.nome}` }));
+      h('img', { class: classe, src: urlPerfil(capa), alt: `Retrato de ${p.nome}` }));
   }
-  if (capa) return h('img', { class: classe, src: capa.url, alt: `Retrato de ${p.nome}`, loading: 'lazy' });
+  if (capa) return h('img', { class: classe, src: urlPerfil(capa), alt: `Retrato de ${p.nome}`, loading: 'lazy' });
   return h(href ? 'a' : 'span', { class: `${classe} vazio`, href, title: href ? 'Adicionar foto' : null, 'aria-hidden': href ? null : 'true' },
     iniciais(p.nome));
 }
@@ -579,7 +591,6 @@ const filtroFotos = new Map();
 
 function secaoFotos(p) {
   const todas = fotosDe(p);
-  const capa = todas[0];
   const partes = partesDe(p);
   const filtro = partes.some(x => x.chave === filtroFotos.get(p.id)) ? filtroFotos.get(p.id) : '';
   const parte = partes.find(x => x.chave === filtro);
@@ -615,7 +626,7 @@ function secaoFotos(p) {
     partes.map(x => h('option', { value: x.chave, selected: f.quem === x.chave }, x.nome)));
 
   return [
-    h('p', { class: 'intro' }, 'Clique numa foto para vê-la grande. A foto de perfil aparece no topo da ficha e na lista de pessoas. As fotos ficam guardadas só para o seu usuário.'),
+    h('p', { class: 'intro' }, 'Clique numa foto para vê-la grande. A foto de perfil aparece no topo da ficha, na lista de pessoas, no Núcleo e nos murais; em "Ajustar corte" você escolhe o pedaço que aparece, sem mexer na original. As fotos ficam guardadas só para o seu usuário.'),
     abas,
     h('label', { class: 'botao' }, parte ? `Adicionar fotos de ${parte.nome}` : 'Adicionar fotos', entrada),
     aviso,
@@ -625,7 +636,7 @@ function secaoFotos(p) {
       h('figcaption', null,
         f.legenda && h('span', { class: 'foto-legenda' }, f.legenda),
         h('span', { class: 'foto-acoes' },
-          f.caminho === capa?.caminho ? h('span', { class: 'etiqueta perfil' }, 'Foto de perfil') : botaoPerfil(p, f, aviso),
+          botoesPerfil(p, f, aviso),
           f.secao && h('span', { class: 'etiqueta' }, f.secao),
           partes.length > 0 && deQuem(f),
           botaoBaixar(f),
@@ -755,7 +766,7 @@ function paginaPessoa(p, sub, base) {
     trilho(secoes, atual, base),
     h('div', { class: 'ficha-corpo' }, corpo));
   // A cor da foto também tinge a névoa do fundo (fundo.js, evento "cor-fundo") enquanto a ficha está aberta.
-  if (capa) corDaFoto(capa.url).then(cor => {
+  if (capa) corDaFoto(urlPerfil(capa)).then(cor => {
     if (cor) layout.style.setProperty('--cor-pessoa', cor);
     if (layout.isConnected && !layout.closest('.painel')?.hidden) window.dispatchEvent(new CustomEvent('cor-fundo', { detail: { cor: cor || null } }));
   });
@@ -838,6 +849,8 @@ function painelPessoas() {
 function redesenharPessoas() {
   const antigo = document.getElementById('painel-pessoas');
   if (antigo) antigo.replaceWith(painelPessoas());
+  // O Núcleo e os murais também mostram as fotos de perfil.
+  for (const atualizar of estado.aoMudarFotos) atualizar();
 }
 
 // ---------- Linha do tempo, lugares, obsidianas ----------
@@ -1280,7 +1293,7 @@ const FOTO_NUCLEO = { raio: 30, acima: 58 };
 function fotoDoMembro(n) {
   const todas = fotosDe(n.pessoa);
   const daParte = partesDe(n.pessoa).length ? todas.find(f => f.quem === chaveDe(n.rotulo)) : null;
-  return (daParte || todas[0])?.url || null;
+  return urlPerfil(daParte || todas[0]);
 }
 
 // Número pseudoaleatório fixo por índice, para cada nome ter um ritmo próprio sem mudar a cada visita.
@@ -1349,7 +1362,7 @@ function painelNucleo(d) {
     lacos,
     membros.filter(n => !n.laco).map(n => nome(n, membros.indexOf(n))));
 
-  const lista = h('div', { class: 'nucleo-lista' }, [1, 2, 3].map(c => {
+  const nomesPorCirculo = () => [1, 2, 3].map(c => {
     const deste = membros.filter(n => n.circulo === c);
     return deste.length > 0 && h('div', null,
       h('h3', { class: 'grupo' }, NOMES_CIRCULO[c]),
@@ -1359,14 +1372,15 @@ function painelNucleo(d) {
           url ? h('img', { class: 'chip-foto', src: url, alt: '', loading: 'lazy' }) : h('span', { class: 'chip-foto vazio', 'aria-hidden': 'true' }, iniciais(n.rotulo)),
           n.rotulo));
       })));
-  }));
+  }).filter(Boolean);
+  const lista = h('div', { class: 'nucleo-lista' }, nomesPorCirculo());
 
   // O Núcleo em 3D, montado na primeira vez que a aba abre. Dois modos, trocados pelo botão no canto:
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=158' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=158' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=159' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=159' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -1386,7 +1400,7 @@ function painelNucleo(d) {
   const dadosDoNucleo = () => {
     const prot = protagonista();
     return {
-      centro: { nome: prot?.nome.split(' ')[0] || 'Vesper', foto: prot ? fotosDe(prot)[0]?.url || null : null, href: '#visao' },
+      centro: { nome: prot?.nome.split(' ')[0] || 'Vesper', foto: prot ? urlPerfil(fotosDe(prot)[0]) : null, href: '#visao' },
       // x e y: o lugar de cada um no desenho antigo (centro 978, 540), para o 3D manter o mesmo arranjo.
       membros: membros.map(n => ({ rotulo: n.rotulo, circulo: n.circulo, laco: n.laco || null, pessoaId: Number(n.pessoa.id),
         angulo: Math.atan2((Number(n.y) - 540) / 306, (Number(n.x) - 978) / 442),
@@ -1427,6 +1441,16 @@ function painelNucleo(d) {
     montarModo();
   };
   secao.desativar = () => cena?.desativar();
+  // Trocou uma foto de perfil: o 3D é montado de novo, com as fotos novas, quando a aba abrir.
+  estado.aoMudarFotos.push(() => {
+    lista.replaceChildren(...nomesPorCirculo());
+    if (!pedido || !seletor.isConnected) return;
+    versao++;
+    cena?.desmontar();
+    cena = null; pedido = false;
+    palco.replaceChildren(h('p', { class: 'nucleo-aviso' }, 'Abrindo o Núcleo…'));
+    if (!secao.hidden) secao.ativar();
+  });
   return secao;
 }
 // ---------- Objetivos ----------
@@ -1758,7 +1782,7 @@ function painelObjetivos(d) {
     const fotos = [...pessoas].map(([id, p]) => {
       const lugar = d.mural_fotos.find(f => Number(f.pessoa_id) === id);
       const situacao = String(p.situacao || '');
-      return { id, nome: nomeNaFoto(p), iniciais: iniciais(p.nome), url: fotosDe(p)[0]?.url || null, href: linkPessoa(p),
+      return { id, nome: nomeNaFoto(p), iniciais: iniciais(p.nome), url: urlPerfil(fotosDe(p)[0]), href: linkPessoa(p),
         carimbo: situacao.length <= 24 && CARIMBOS.test(situacao) ? situacao : null, x: lugar?.x ?? null, y: lugar?.y ?? null };
     });
     return { papeis, fotos, fios: [...fios.values()] };
@@ -2022,6 +2046,7 @@ function painelObjetivos(d) {
     if (campo) { campo.focus({ preventScroll: true }); campo.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   };
   estreito.addEventListener('change', () => desenhar());
+  estado.aoMudarFotos.push(() => desenhar());
   desenhar();
 
   return painel('objetivos', 'Objetivos', 'O que Vesper quer alcançar. Clique num objetivo para abrir.', caixa);
@@ -2095,7 +2120,7 @@ function painelInvestigacao(d) {
     const fotos = [...pessoas].map(([id, p]) => {
       const lugar = pregado('pessoa_id', id);
       const situacao = String(p.situacao || '');
-      return { id, nome: nomeNaFoto(p), iniciais: iniciais(p.nome), url: fotosDe(p)[0]?.url || null, href: linkPessoa(p),
+      return { id, nome: nomeNaFoto(p), iniciais: iniciais(p.nome), url: urlPerfil(fotosDe(p)[0]), href: linkPessoa(p),
         carimbo: situacao.length <= 24 && CARIMBOS.test(situacao) ? situacao : null, x: lugar?.x ?? null, y: lugar?.y ?? null };
     });
     const cartoes = [...lugares].map(([id, l]) => {
@@ -2278,6 +2303,7 @@ function painelInvestigacao(d) {
     if (total) quadro.desenhar(dadosDoQuadro());
     if (corVista || estadoVisto !== 'todas') filtrar();
   };
+  estado.aoMudarFotos.push(() => desenhar());
   desenhar();
 
   return painel('investigacao', 'Investigação',
@@ -2448,6 +2474,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.vinculos = opcoes.vinculos || null;
   estado.objetivos = opcoes.objetivos || null;
   estado.mapaFotos = opcoes.mapaFotos || new Map();
+  estado.aoMudarFotos = [];
   estado.textosFragmentos = opcoes.textosFragmentos || null;
   estado.musicas = opcoes.musicas || null;
   estado.temas = opcoes.temas || null;

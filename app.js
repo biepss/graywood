@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=158';
-import { pedirTema } from './musica.js?v=158';
+import { desenharTudo } from './render.js?v=159';
+import { pedirTema } from './musica.js?v=159';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -118,12 +118,36 @@ const fichaJogo = {
 // Numa ficha com vários nomes (Penélope / Calypso / Kali), o nome original ganha na frente
 // de quem é a foto: "1-<hora>-kali--<nome original>".
 
+// O corte de uma foto para o perfil (corte.js) é uma cópia pequena ao lado dela: "corte-<hora da foto>-<hora do corte>-
+// <x>-<y>-<largura>-<altura>.webp", com as medidas em décimos de milésimo da foto. A original nunca muda.
+
 const BALDE = 'fotos';
 const LADO_MAXIMO = 1600;
 
 function lerNome(nome) {
   const m = /^([01])-(\d+)(?:-(.+?))?\.\w+$/.exec(nome) || [];
   return { perfil: m[1] === '0', tempo: Number(m[2]) || 0, base: m[3] || '' };
+}
+
+// Lê o nome de um corte: de que foto é (a hora dela), quando foi feito e onde fica na foto (partes de 0 a 1).
+function lerCorte(nome) {
+  const m = /^corte-(\d+)-(\d+)-(\d+)-(\d+)-(\d+)-(\d+)\.\w+$/.exec(nome);
+  if (!m) return null;
+  const [, foto, feito, ...medidas] = m.map(Number), [x, y, w, h] = medidas.map(v => v / 10000);
+  return { foto, feito, x, y, w, h };
+}
+const horaDaFoto = caminho => lerNome(caminho.split('/').pop()).tempo;
+// Os arquivos de corte de uma foto (o caminho da foto vem como "pessoa-17/1-<hora>-nome.webp").
+async function cortesDe(caminho) {
+  const [pasta] = caminho.split('/'), hora = horaDaFoto(caminho);
+  if (!/^pessoa-\d+$/.test(pasta) || !hora) return [];
+  const { data, error } = await banco.storage.from(BALDE).list(pasta, { limit: 1000, search: `corte-${hora}-` });
+  if (error) throw error;
+  return data.filter(a => lerCorte(a.name)?.foto === hora).map(a => `${pasta}/${a.name}`);
+}
+// A foto foi regravada com outra hora: o corte dela vai junto.
+async function levarCortes(de, para) {
+  for (const c of await cortesDe(de)) await fotos.mover(c, c.replace(`/corte-${horaDaFoto(de)}-`, `/corte-${horaDaFoto(para)}-`));
 }
 
 // "Nerona 1 (olhos).webp" vira "nerona-1-olhos".
@@ -149,6 +173,7 @@ async function guardar(pessoaId, blob, prefixo, base) {
   const caminho = `pessoa-${Number(pessoaId)}/${prefixo}-${Date.now()}${base ? '-' + base : ''}.${extensao(blob.type)}`;
   const { error } = await banco.storage.from(BALDE).upload(caminho, blob, { contentType: blob.type, upsert: false });
   if (error) throw error;
+  return caminho;
 }
 
 const fotos = {
@@ -167,12 +192,20 @@ const fotos = {
     if (!caminhos.length) return mapa;
     const { data: assinados, error: erroUrl } = await banco.storage.from(BALDE).createSignedUrls(caminhos, 60 * 60 * 12);
     if (erroUrl) throw erroUrl;
+    const cortes = new Map();   // o corte mais novo de cada foto
     for (const s of assinados.filter(s => s.signedUrl)) {
       const [pasta, nome] = s.path.split('/');
       const id = Number(pasta.slice('pessoa-'.length));
+      const corte = lerCorte(nome);
+      if (corte) {
+        const chave = `${id}/${corte.foto}`;
+        if (!(cortes.get(chave)?.feito > corte.feito)) cortes.set(chave, { ...corte, url: s.signedUrl });
+        continue;
+      }
       if (!mapa.has(id)) mapa.set(id, []);
       mapa.get(id).push({ caminho: s.path, nome, url: s.signedUrl, ...lerNome(nome) });
     }
+    for (const [id, lista] of mapa) for (const f of lista) f.corte = cortes.get(`${id}/${f.tempo}`) || null;
     return mapa;
   },
   // base: nome já escolhido pelo site (o da pessoa, ex. "sarah-4"); sem ele, vale o nome original.
@@ -186,15 +219,38 @@ const fotos = {
     const nome = atual.base.replace(/^[a-z0-9]+--/, '');
     const { data: blob, error } = await banco.storage.from(BALDE).download(caminho);
     if (error) throw error;
-    await guardar(pessoaId, blob, atual.perfil ? '0' : '1', quem ? `${quem}--${nome}` : nome);
+    await levarCortes(caminho, await guardar(pessoaId, blob, atual.perfil ? '0' : '1', quem ? `${quem}--${nome}` : nome));
     await fotos.apagar(caminho);
   },
   // Para virar foto de perfil, a foto é regravada com o tipo 0 (o armazenamento não renomeia).
   async tornarCapa(pessoaId, caminho) {
     const { data: blob, error } = await banco.storage.from(BALDE).download(caminho);
     if (error) throw error;
-    await guardar(pessoaId, blob, '0', lerNome(caminho.split('/').pop()).base);
+    const novo = await guardar(pessoaId, blob, '0', lerNome(caminho.split('/').pop()).base);
+    await levarCortes(caminho, novo);
     await fotos.apagar(caminho);
+    return novo;
+  },
+  async baixar(caminho) {
+    const { data, error } = await banco.storage.from(BALDE).download(caminho);
+    if (error) throw error;
+    return data;
+  },
+  // Guarda o corte de uma foto (ou tira, com corte = null). Com perfil, ela também vira a foto de perfil.
+  // O corte novo entra antes de os velhos saírem: se a internet cair no meio, nada se perde.
+  async salvarCorte(pessoaId, caminho, corte, perfil) {
+    const foto = perfil ? await fotos.tornarCapa(pessoaId, caminho) : caminho;
+    const velhos = await cortesDe(foto);
+    if (corte) {
+      const medidas = [corte.x, corte.y, corte.w, corte.h].map(v => Math.round(v * 10000)).join('-');
+      const nome = `pessoa-${Number(pessoaId)}/corte-${horaDaFoto(foto)}-${Date.now()}-${medidas}.${extensao(corte.blob.type)}`;
+      const { error } = await banco.storage.from(BALDE).upload(nome, corte.blob, { contentType: corte.blob.type, upsert: false });
+      if (error) throw error;
+    }
+    if (velhos.length) {
+      const { error } = await banco.storage.from(BALDE).remove(velhos);
+      if (error) throw error;
+    }
   },
   // Troca o nome do arquivo sem baixar nem reenviar a foto.
   async mover(de, para) {
@@ -202,7 +258,7 @@ const fotos = {
     if (error) throw error;
   },
   async apagar(caminho) {
-    const { error } = await banco.storage.from(BALDE).remove([caminho]);
+    const { error } = await banco.storage.from(BALDE).remove([caminho, ...await cortesDe(caminho)]);
     if (error) throw error;
   },
 };

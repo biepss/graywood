@@ -1895,7 +1895,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   --letra-maquina: 'Special Elite', 'Courier New', monospace;
   --letra-mao: 'Caveat Variable', 'Segoe Print', cursive;
   padding: 16px; margin: 0 0 18px; border-radius: 8px;
-  background: #2b1e12 url("fundo/mural/madeira.webp?v=158") 0 0 / 360px;
+  background: #2b1e12 url("fundo/mural/madeira.webp?v=159") 0 0 / 360px;
   box-shadow: 0 22px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 220, 170, .18), inset 0 -2px 4px rgba(0, 0, 0, .6);
 }
 .mural button:disabled, .mural input:disabled { opacity: 1; cursor: progress; }
@@ -1904,7 +1904,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .mural-vista {
   /* clip, e não hidden: com hidden o navegador rola o quadro por dentro ao levar um papel para a tela. */
   position: relative; overflow: hidden; overflow: clip; height: clamp(440px, calc(100dvh - 200px), 1100px); border-radius: 3px; isolation: isolate;
-  background: #57402a url("fundo/mural/cortica.webp?v=158") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
+  background: #57402a url("fundo/mural/cortica.webp?v=159") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 160, .12);
   user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; outline: none;
 }
@@ -2009,7 +2009,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 
 .polaroide {
   width: 120px; padding: 8px 8px 3px; color: #2c2118; text-decoration: none;
-  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=158") center / cover;
+  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=159") center / cover;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
 .polaroide-foto { display: block; position: relative; height: 116px; overflow: hidden; background: #2a211b; }
@@ -2025,7 +2025,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .pino { position: absolute; width: 24px; height: 50px; margin: -50px 0 0 -21px; filter: drop-shadow(4px 5px 2px rgba(0, 0, 0, .45)); }
 .fio-vermelho {
   position: absolute; left: 0; top: 0; height: 10px; margin-top: -5px; transform-origin: 0 50%; transition: opacity .25s;
-  background: url("fundo/mural/fio.webp?v=158") 0 50% / auto 100% repeat-x;
+  background: url("fundo/mural/fio.webp?v=159") 0 50% / auto 100% repeat-x;
 }
 /* Mouse em cima: fica aceso o que o fio liga, o resto recua. */
 .foca .m-papel:not(.acesa), .foca .polaroide:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
@@ -2079,7 +2079,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .m-lugar {
   position: absolute; z-index: 1; display: grid; gap: 1px; width: max-content; max-width: 176px; padding: 11px 15px 10px;
   transform: rotate(var(--giro, 0deg)); transform-origin: 50% 15px; transition: filter .25s, scale .2s;
-  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=158") center / cover;
+  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=159") center / cover;
   border-top: 8px solid rgba(140, 34, 27, .82);
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
@@ -3221,3 +3221,41 @@ button.pin-assunto[aria-pressed="true"] { border-color: var(--cor); background: 
 /* O nome inteiro numa linha só (pedido do usuário): a letra encolhe com a largura do lugar, até o tamanho normal do título. */
 .ficha-titulo:has(> h1 > .em-chamas) { container-type: inline-size; width: 100%; }
 .ficha-titulo h1:has(> .em-chamas) { white-space: nowrap; font-size: min(clamp(2rem, 5.5vw, 3.2rem), 6.5cqw); }
+
+/* ---------- v159: o corte da foto de perfil (corte.js) ----------
+   A foto inteira, escurecida fora da moldura; o círculo pontilhado é o que aparece nas listas e no Núcleo. */
+.pergunta.corte { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.corte-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 20px; align-items: start; }
+.corte-palco { position: relative; height: min(56dvh, 520px); display: grid; place-items: center; border-radius: 10px; background: rgba(8, 7, 11, .55); overflow: hidden; }
+.corte-aviso { grid-area: 1 / 1; margin: 0; padding: 0 16px; color: var(--suave); text-align: center; }
+.corte-mesa { grid-area: 1 / 1; position: relative; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.corte-mesa > img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.corte-moldura { position: absolute; cursor: move; border: 1.5px solid #f0d9a4; box-shadow: 0 0 0 9999px rgba(8, 6, 11, .68), 0 0 18px rgba(0, 0, 0, .6); outline: none; }
+.corte-moldura:focus-visible { border-color: #fff3d2; }
+.corte-circulo { position: absolute; left: 0; width: 100%; aspect-ratio: 1; border: 1px dashed rgba(255, 240, 205, .5); border-radius: 50%; pointer-events: none; }
+.corte-canto { position: absolute; width: 34px; height: 34px; }
+.corte-canto::after { content: ''; position: absolute; left: 11px; top: 11px; width: 12px; height: 12px; border-radius: 50%; background: #f0d9a4; box-shadow: 0 0 0 2px #1b1920, 0 1px 6px rgba(0, 0, 0, .7); }
+.corte-canto[data-sx="-1"] { left: -18px; } .corte-canto[data-sx="1"] { right: -18px; }
+.corte-canto[data-sy="-1"] { top: -18px; } .corte-canto[data-sy="1"] { bottom: -18px; }
+.corte-canto[data-sx="-1"][data-sy="-1"], .corte-canto[data-sx="1"][data-sy="1"] { cursor: nwse-resize; }
+.corte-canto[data-sx="1"][data-sy="-1"], .corte-canto[data-sx="-1"][data-sy="1"] { cursor: nesw-resize; }
+.corte-lado { display: grid; gap: 12px; }
+.corte-previas { display: flex; align-items: flex-end; gap: 14px; }
+.corte-previas figure { margin: 0; display: grid; gap: 4px; justify-items: center; }
+.corte-previas figcaption { font-size: .82rem; color: var(--suave); }
+.corte-ver-retrato { width: 126px; height: 161px; border-radius: var(--raio); border: 1px solid var(--borda); background: #100f13; }
+.corte-ver-circulo { width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--borda); background: #100f13; }
+.corte-barra { display: grid; gap: 4px; font-size: .92rem; color: var(--texto); }
+.corte-barra input { width: 100%; accent-color: var(--ouro); }
+.corte-dica, .corte-borrada { margin: 0; font-size: .9rem; line-height: 1.4; color: var(--suave); }
+.corte-borrada { color: #d9a27e; }
+.pergunta.corte button:disabled { opacity: .5; }
+@media (max-width: 640px) {
+  .pergunta.corte .pergunta-caixa { padding: 18px 14px 14px; }
+  .corte-corpo { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .corte-palco { height: min(46dvh, 420px); }
+  .corte-lado { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .corte-previas { grid-row: span 3; align-items: center; }
+  .corte-ver-retrato { width: 80px; height: 102px; }
+  .corte-ver-circulo { width: 50px; height: 50px; }
+}
