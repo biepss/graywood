@@ -21,11 +21,11 @@ void main(){
   for(int i=0;i<30;i++){
     float d=float(i)/29.;
     float torto=(ruido(vec2(q.x*2.6,q.y*1.9-t*1.7-d*1.2))-.5)*.62*d+(ruido(vec2(q.x*7.,q.y*4.6-t*3.))-.5)*.2*d;
-    calor+=texture2D(texto,v+vec2(torto,-d*1.02)*em).r*pow(1.-d,1.45);
+    calor+=texture2D(texto,v+vec2(torto,-d*.74)*em).r*pow(1.-d,1.45);
   }
   calor/=8.5;
   float lingua=nuvem(vec2(q.x*3.6+sin(t*.6)*.3,q.y*2.-t*2.1));
-  float h=calor*smoothstep(.26,.74,lingua+calor*.2)*1.6;
+  float h=calor*smoothstep(.26,.74,lingua+calor*.2)*1.1;
   h*=mix(1.,.34,smoothstep(1.3,.8,q.y));           // atrás das letras o fogo é mais escuro, para o nome se ler
   // A letra: em brasa, mais quente na beirada e embaixo, com manchas de carvão que andam devagar por dentro dela.
   float pulsa=.78+.22*ruido(vec2(q.x*2.,t*1.1));
@@ -33,14 +33,14 @@ void main(){
   float beira=letra*(1.-dentro);
   float queimado=smoothstep(.40,.60,nuvem(vec2(q.x*4.2,q.y*4.2-t*.16)));
   float base=smoothstep(1.15,.3,q.y);
-  vec3 brasa=mix(vec3(.86,.13,.03),vec3(1.,.52,.16),base*.8)*pulsa;
-  vec3 carvao=mix(brasa,vec3(.20,.022,.015),queimado*.72)+vec3(1.,.5,.2)*beira*.6*pulsa;
+  vec3 brasa=mix(vec3(.80,.14,.05),vec3(.95,.40,.13),base*.75)*pulsa;
+  vec3 carvao=mix(brasa,vec3(.20,.022,.015),queimado*.72)+vec3(1.,.5,.2)*beira*.38*pulsa;
   // As fagulhas que se soltam e sobem.
   float fagulha=0.;
   for(int k=0;k<2;k++){
     float fk=float(k); vec2 g=vec2(q.x*(3.+fk*1.7)+sin(q.y*3.+t+fk*2.)*.18,q.y*1.7-t*(.75+fk*.3)); vec2 c=floor(g),r=fract(g)-.5;
     float a=acaso(c+fk*31.); r+=vec2(a-.5,acaso(c+7.)-.5)*.6;
-    fagulha+=step(.72,a)*smoothstep(.05,.0,length(r*vec2(1.,1.8)))*(.5+.5*sin(t*9.+a*40.));
+    fagulha+=step(.86,a)*smoothstep(.05,.0,length(r*vec2(1.,1.8)))*(.5+.5*sin(t*9.+a*40.));
   }
   fagulha*=smoothstep(.0,.25,texture2D(texto,v-vec2(0.,.45)*em).b+halo)*(1.-letra);
   vec3 c=fogo(h)+vec3(.42,.02,.01)*halo*.4*pulsa;
@@ -60,8 +60,7 @@ export const palavraEmChamas = palavra => palavraViva(palavra, CHAMAS);
 
 // Uma palavra desenhada em WebGL por cima do texto de verdade. A receita diz como:
 //   classe: a do estilo.css; cor: o desenho (GLSL); folga: quanto ele passa da palavra, em alturas de letra;
-//   traco: opcional, engrossa a letra (em alturas de letra); nitidez: opcional, o mínimo de pontos do desenho por pixel;
-//   preparar(gl, prog): opcional, devolve { medir(c, medidas), quadro(gl, agora) } para o que for próprio da palavra.
+//   nitidez: opcional, o mínimo de pontos do desenho por pixel.
 export function palavraViva(palavra, receita) {
   const letras = document.createElement('span');
   letras.textContent = palavra;
@@ -105,7 +104,6 @@ function acender(raiz, letras, tela, palavra, receita) {
   for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const tempo = gl.getUniformLocation(prog, 't'), tamanho = gl.getUniformLocation(prog, 'em');
-  const proprio = receita.preparar?.(gl, prog);
 
   // A palavra desenhada numa imagem, no mesmo lugar e tamanho do texto da página.
   function medir() {
@@ -122,12 +120,10 @@ function acender(raiz, letras, tela, palavra, receita) {
     const m = c.measureText(palavra), sobe = m.fontBoundingBoxAscent, desce = m.fontBoundingBoxDescent;
     const x = FOLGA.lado * em * k, y = FOLGA.cima * em * k + (a * k - sobe - desce) / 2 + sobe;
     c.fillStyle = '#f00'; c.fillText(palavra, x, y);
-    if (receita.traco) { c.strokeStyle = '#f00'; c.lineJoin = 'round'; c.lineWidth = receita.traco * em * k; c.strokeText(palavra, x, y); }
     // o halo: só a sombra da palavra, desenhada fora da imagem
     const longe = molde.width * 2;
     c.shadowColor = '#00f'; c.shadowBlur = em * k * .42; c.shadowOffsetX = longe; c.fillStyle = '#00f';
     c.fillText(palavra, x - longe, y);
-    proprio?.medir(c, { x, y, em: em * k, altura: tela.height, letras });
     gl.viewport(0, 0, tela.width, tela.height);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, molde);
     gl.uniform2f(tamanho, (em * k) / tela.width, (em * k) / tela.height);
@@ -135,7 +131,7 @@ function acender(raiz, letras, tela, palavra, receita) {
     raiz.classList.add('acesa');   // a partir daqui a letra que se vê é a do desenho
   }
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches, comeco = performance.now() - 5000;
-  function pintar(agora) { gl.uniform1f(tempo, parado ? 5 : ((agora - comeco) / 1000) % 600); proprio?.quadro(gl, agora); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  function pintar(agora) { gl.uniform1f(tempo, parado ? 5 : ((agora - comeco) / 1000) % 600); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
   let laco = 0, ultimo = 0, visto = true;
   function rodar(agora) {

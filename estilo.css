@@ -1895,7 +1895,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   --letra-maquina: 'Special Elite', 'Courier New', monospace;
   --letra-mao: 'Caveat Variable', 'Segoe Print', cursive;
   padding: 16px; margin: 0 0 18px; border-radius: 8px;
-  background: #2b1e12 url("fundo/mural/madeira.webp?v=160") 0 0 / 360px;
+  background: #2b1e12 url("fundo/mural/madeira.webp?v=161") 0 0 / 360px;
   box-shadow: 0 22px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 220, 170, .18), inset 0 -2px 4px rgba(0, 0, 0, .6);
 }
 .mural button:disabled, .mural input:disabled { opacity: 1; cursor: progress; }
@@ -1904,7 +1904,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .mural-vista {
   /* clip, e não hidden: com hidden o navegador rola o quadro por dentro ao levar um papel para a tela. */
   position: relative; overflow: hidden; overflow: clip; height: clamp(440px, calc(100dvh - 200px), 1100px); border-radius: 3px; isolation: isolate;
-  background: #57402a url("fundo/mural/cortica.webp?v=160") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
+  background: #57402a url("fundo/mural/cortica.webp?v=161") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 160, .12);
   user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; outline: none;
 }
@@ -2009,7 +2009,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 
 .polaroide {
   width: 120px; padding: 8px 8px 3px; color: #2c2118; text-decoration: none;
-  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=160") center / cover;
+  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=161") center / cover;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
 .polaroide-foto { display: block; position: relative; height: 116px; overflow: hidden; background: #2a211b; }
@@ -2025,7 +2025,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .pino { position: absolute; width: 24px; height: 50px; margin: -50px 0 0 -21px; filter: drop-shadow(4px 5px 2px rgba(0, 0, 0, .45)); }
 .fio-vermelho {
   position: absolute; left: 0; top: 0; height: 10px; margin-top: -5px; transform-origin: 0 50%; transition: opacity .25s;
-  background: url("fundo/mural/fio.webp?v=160") 0 50% / auto 100% repeat-x;
+  background: url("fundo/mural/fio.webp?v=161") 0 50% / auto 100% repeat-x;
 }
 /* Mouse em cima: fica aceso o que o fio liga, o resto recua. */
 .foca .m-papel:not(.acesa), .foca .polaroide:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
@@ -2079,7 +2079,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .m-lugar {
   position: absolute; z-index: 1; display: grid; gap: 1px; width: max-content; max-width: 176px; padding: 11px 15px 10px;
   transform: rotate(var(--giro, 0deg)); transform-origin: 50% 15px; transition: filter .25s, scale .2s;
-  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=160") center / cover;
+  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=161") center / cover;
   border-top: 8px solid rgba(140, 34, 27, .82);
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
@@ -3213,20 +3213,19 @@ button.pin-assunto[aria-pressed="true"] { border-color: var(--cor); background: 
 /* ---------- v156: a palavra em chamas (chamas.js): o "Hellsing" no nome do Vesper ----------
    A letra gótica fica no lugar do texto; o fogo é um desenho por cima, que passa um pouco da palavra. */
 .em-chamas { position: relative; display: inline-block; white-space: nowrap; line-height: 1; isolation: isolate; }
-.em-chamas-letras { display: inline-block; font-family: 'New Rocker', 'Cinzel Variable', serif; font-size: 1.14em; letter-spacing: 0; line-height: 1;
+.em-chamas-letras { display: inline-block; font-family: 'Grenze Gotisch', 'Cinzel Variable', serif; font-weight: 500; font-size: 1.24em; letter-spacing: 0; line-height: 1;
   color: #b3300f; text-shadow: 0 0 10px rgba(255, 90, 20, .7), 0 -4px 22px rgba(200, 30, 0, .6); }
 .em-chamas canvas { position: absolute; pointer-events: none; display: block; max-width: none; }
 .em-chamas.acesa .em-chamas-letras { color: transparent; text-shadow: none; }
 .em-chamas.acesa .em-chamas-letras::selection { background: rgba(255, 110, 40, .35); }
 /* O nome inteiro numa linha só (pedido do usuário): a letra encolhe com a largura do lugar, até o tamanho normal do título. */
 .ficha-titulo:has(> h1 > .letreiro) { container-type: inline-size; width: 100%; }
-.ficha-titulo h1:has(> .letreiro) { white-space: nowrap; font-size: min(clamp(2rem, 5.5vw, 3.2rem), 6.8cqw); }
+.ficha-titulo h1:has(> .letreiro) { white-space: nowrap; font-size: min(clamp(2rem, 5.5vw, 3.2rem), 7cqw); }
 
 /* ---------- v160: a letra do Vesper (letreiro.js) ---------- */
 .letreiro { position: relative; display: inline-block; white-space: nowrap; }
-.do-luar .em-chamas-letras { font-family: 'Metamorphous', 'Cinzel Variable', serif; font-size: 1em; color: #cbc7d3; text-shadow: 0 0 18px rgba(170, 170, 220, .35); }
+.do-luar .em-chamas-letras { font-family: 'Cinzel Variable', serif; font-weight: 500; font-size: 1em; color: #d2cfd4; text-shadow: none; }
 .do-luar.acesa .em-chamas-letras::selection { background: rgba(170, 170, 220, .35); }
-.letreiro > canvas { position: absolute; z-index: 1; pointer-events: none; display: block; max-width: none; }
 
 /* ---------- v159: o corte da foto de perfil (corte.js) ----------
    A foto inteira, escurecida fora da moldura; o círculo pontilhado é o que aparece nas listas e no Núcleo. */
