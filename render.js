@@ -1,21 +1,21 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=156';
-import { montarCalendario, MESES } from './calendario.js?v=156';
-import { montarCompras } from './compras.js?v=156';
-import { painelFichaJogo } from './fichajogo.js?v=156';
-import { painelFinancas } from './financas.js?v=156';
-import * as musica from './musica.js?v=156';
-import { ICONES } from './icones.js?v=156';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=156';
-import { painelMapa } from './mapa.js?v=156';
-import { criarMural } from './mural.js?v=156';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=156';
-import { criarSonhar } from './sonhar.js?v=156';
-import { perguntar, avisarNaTela } from './pergunta.js?v=156';
-import { painelJornais } from './jornais.js?v=156';
-import { palavraEmChamas } from './chamas.js?v=156';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=157';
+import { montarCalendario, MESES } from './calendario.js?v=157';
+import { montarCompras } from './compras.js?v=157';
+import { painelFichaJogo } from './fichajogo.js?v=157';
+import { painelFinancas } from './financas.js?v=157';
+import * as musica from './musica.js?v=157';
+import { ICONES } from './icones.js?v=157';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=157';
+import { painelMapa } from './mapa.js?v=157';
+import { criarMural } from './mural.js?v=157';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=157';
+import { criarSonhar } from './sonhar.js?v=157';
+import { perguntar, avisarNaTela } from './pergunta.js?v=157';
+import { painelJornais } from './jornais.js?v=157';
+import { palavraEmChamas } from './chamas.js?v=157';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -702,12 +702,9 @@ function temaDaFicha(p) {
   return caixa;
 }
 
-// O Vesper é o último Hellsing: na página dele o sobrenome escondido queima no meio do nome (pedido do usuário).
+// O Vesper é o último Hellsing: na página dele o sobrenome escondido queima no fim do nome (pedido do usuário).
 // É só o título: no banco o nome continua "Vesper Graywood".
-function nomeNoTitulo(p) {
-  const [primeiro, ...resto] = p.nome.split(' ');
-  return ehProtagonista(p) && resto.length ? [`${primeiro} `, palavraEmChamas('Hellsing'), ` ${resto.join(' ')}`] : p.nome;
-}
+const nomeNoTitulo = p => (ehProtagonista(p) ? [`${p.nome} `, palavraEmChamas('Hellsing')] : p.nome);
 
 function paginaPessoa(p, sub, base) {
   const d = estado.d;
@@ -1368,8 +1365,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=156' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=156' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=157' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=157' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
