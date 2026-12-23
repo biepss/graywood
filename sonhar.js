@@ -10,13 +10,13 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=153';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=153';
-import { tocarPeso, tocarFalha } from './sonho.js?v=153';
-import { emPassagem } from './nevoa.js?v=153';
-import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=153';
+import { TEMAS } from './temas.js?v=154';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=154';
+import { tocarPeso, tocarFalha } from './sonho.js?v=154';
+import { emPassagem } from './nevoa.js?v=154';
+import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=154';
 
-const VERSAO = 'v=153';
+const VERSAO = 'v=154';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -532,6 +532,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
           h('button', { type: 'button', class: 'sonhar-origem-tipo', onclick: () => abrirGaveta(deCriatura ? SERES : ESTRUTURAS) },
             deCriatura ? (naturezaDe(x) === 'pesadelo' ? 'Pesadelo' : 'Sonho') : 'Estrutura'),
           casa && (casa.tipo === 'regiao' ? h('a', { href: `#sonhar/${MAPA}` }, regiaoComLado(casa)) : h('a', { href: `#sonhar/${casa.id}` }, casa.nome)),
+          !casa && x.mapa && h('a', { href: `#sonhar/${MAPA}` }, 'No mapa'),
           x.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado')),
         h('h2', null, x.nome),
         // De qual mitologia ela vem (coluna mitologia): logo abaixo do nome.
@@ -593,17 +594,20 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     trocarCena({ id: SERES, el, volta: { href: '#sonhar', nome: 'voltar ao mapa' } }, jaEsta);
   }
 
-  // A tela das estruturas: as construções e marcos do Sonhar, juntos pelo lugar onde ficam (a região do mapa).
-  function abrirEstruturas(jaEsta) {
-    const todas = dos('estrutura'), onde = x => (x.lugar_id ? por(x.lugar_id) : null);
+  // As estruturas juntas por onde ficam: num lugar ou região, soltas no mapa (têm um ponto nele) ou em nenhum lugar certo.
+  function gruposDeEstruturas() {
     const grupos = [];
-    for (const x of todas) {
-      const casa = onde(x), chave = casa?.id ?? 0;
+    for (const x of dos('estrutura')) {
+      const casa = x.lugar_id ? por(x.lugar_id) : null, chave = casa?.id ?? (x.mapa ? 'mapa' : 0);
       let g = grupos.find(o => o.chave === chave);
-      if (!g) grupos.push(g = { chave, casa, itens: [] });
+      if (!g) grupos.push(g = { chave, ordem: casa ? casa.ordem ?? 0 : x.mapa ? 1e6 : 2e6, nome: casa ? regiaoComLado(casa) : x.mapa ? 'No mapa' : 'Em nenhum lugar certo', itens: [] });
       g.itens.push(x);
     }
-    grupos.sort((a, b) => (a.chave === 0) - (b.chave === 0) || (a.casa?.ordem ?? 0) - (b.casa?.ordem ?? 0));
+    return grupos.sort((a, b) => a.ordem - b.ordem);
+  }
+  // A tela das estruturas: as construções e marcos do Sonhar, juntos pelo lugar onde ficam (a região do mapa).
+  function abrirEstruturas(jaEsta) {
+    const grupos = gruposDeEstruturas();
     const p = paisagem('fumo');
     const el = h('section', { class: 'sonhar-cena de-estruturas', 'aria-label': 'Estruturas' },
       h('div', { class: 'sonhar-cena-fundo' }, imagem(p.foto, p.foco), filme(p, 'sonhar-filme', true)),
@@ -611,7 +615,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       rolavel(h('div', { class: 'sonhar-estruturas' },
         h('h2', null, 'Estruturas', api && h('button', { type: 'button', class: 'sonhar-mais', title: 'Nova estrutura', 'aria-label': 'Nova estrutura', onclick: () => abrirForma(null, null, 'estrutura') }, '+')),
         grupos.length ? grupos.map(g => h('section', { class: 'sonhar-grupo' },
-          h('h3', null, g.casa ? regiaoComLado(g.casa) : 'Em nenhum lugar certo'),
+          h('h3', null, g.nome),
           h('ul', null, g.itens.map(x => h('li', null,
             h('a', { href: `#sonhar/${x.id}` }, x.nome),
             x.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado'),
@@ -681,18 +685,11 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
           })) : h('p', { class: 'sonhar-vazio' }, l.vazio));
       }));
     } else {
-      const grupos = [];
-      for (const x of dos('estrutura')) {
-        const casa = x.lugar_id ? por(x.lugar_id) : null, chave = casa?.id ?? 0;
-        let g = grupos.find(o => o.chave === chave);
-        if (!g) grupos.push(g = { chave, casa, itens: [] });
-        g.itens.push(x);
-      }
-      grupos.sort((a, b) => (a.chave === 0) - (b.chave === 0) || (a.casa?.ordem ?? 0) - (b.casa?.ordem ?? 0));
+      const grupos = gruposDeEstruturas();
       gaveta.replaceChildren(h('section', { class: 'sonhar-gaveta-grupo de-obras' },
         h('h3', null, 'Estruturas', novo('Nova estrutura', () => abrirForma(null, null, 'estrutura'))),
         grupos.length ? grupos.map(g => h('div', { class: 'sonhar-obras' },
-          h('h4', null, g.casa ? regiaoComLado(g.casa) : 'Em nenhum lugar certo'),
+          h('h4', null, g.nome),
           g.itens.map(x => h('a', { class: 'sonhar-obra', href: `#sonhar/${x.id}` }, h('span', null, x.nome), x.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado')))))
           : h('p', { class: 'sonhar-vazio' }, 'Nenhuma estrutura anotada ainda.')));
     }

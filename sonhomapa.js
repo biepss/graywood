@@ -8,16 +8,16 @@
 // respondem ao mouse. Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 // Olha-se em volta arrastando; a rodinha do mouse (ou dois dedos) aproxima e afasta.
 
-import { ligarMarENevoa } from './sonhomar.js?v=153';
-import { ligarMovimento } from './sonhovivo.js?v=153';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=153';
-import * as MUNDO from './sonhomundo.js?v=153';
+import { ligarMarENevoa } from './sonhomar.js?v=154';
+import { ligarMovimento } from './sonhovivo.js?v=154';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=154';
+import * as MUNDO from './sonhomundo.js?v=154';
 
 // O mundo, em unidades: W × H. A ilha de perto continua num quadro de 1600 × 900 (QW × HQ), como a imagem dela foi montada.
 const { W, H } = MUNDO;
 const QW = 1600, HQ = 900;
 const PASTA = './fundo/sonhar/continente/';
-const VERSAO = 'v=153';
+const VERSAO = 'v=154';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v, total) => `${((v / total) * 100).toFixed(4)}%`;
@@ -47,13 +47,15 @@ const REGIOES = [
   { chave: 'floresta-4', nome: NOMES_DO_MAPA['floresta-4'], ...terra('floresta-4') },
   { chave: 'floresta-2', nome: NOMES_DO_MAPA['floresta-2'], ...terra('floresta-2') },
   { chave: 'pantano', nome: 'Pântano', ...terra('pantano') },
+  // só uma porta para a cena; o nome não está pintado no mapa, então aparece ao passar o mouse
+  { chave: 'casa-no-riacho', nome: 'Casa no riacho', ...terra('casa-no-riacho'), porta: true, letreiro: [2330, 3345] },
 ];
 const caixaDe = r => ({ x: r.foco[0], y: r.foco[1], w: r.foco[2], h: r.foco[3] });
 
 // As regiões: a camada que o mouse toca (invisível até o mouse passar; os nomes já estão no desenho).
-function svgRegioes(nomeDe) {
-  return `<svg class="sm-camada sm-regioes" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${REGIOES.map(r =>
-    `<g class="sm-regiao" data-chave="${r.chave}" tabindex="0" role="button" aria-label="${esc(nomeDe(r))}"><path d="${r.d}" class="sm-toque"/><path d="${r.d}" class="sm-realce"/></g>`).join('')}</svg>`;
+function svgRegioes(nomeDe, regioes) {
+  return `<svg class="sm-camada sm-regioes" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${regioes.map(r =>
+    `<g class="sm-regiao${r.porta ? ' sm-porta' : ''}" data-chave="${r.chave}" tabindex="0" role="button" aria-label="${esc(nomeDe(r))}"><path d="${r.d}" class="sm-toque"/><path d="${r.d}" class="sm-realce"/>${r.letreiro ? `<text x="${r.letreiro[0]}" y="${r.letreiro[1]}" class="sm-letreiro">${esc(nomeDe(r))}</text>` : ''}</g>`).join('')}</svg>`;
 }
 
 // ---------- O movimento ----------
@@ -86,6 +88,8 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
   // (o pântano não é uma região no banco: é o lugar "O Pântano", que tem mapa = 'pantano')
   const linhaDe = r => regioes.find(x => x.mapa === r.chave) || itens.find(x => x.mapa === r.chave) || null;
   const nomeDe = r => r.nome;
+  // A região que é uma porta: um lugar ou uma estrutura com mapa = "porta-<região>" (o "mapa" não se repete no banco).
+  const entradaDe = chave => (entrar && itens.find(x => ['lugar', 'estrutura'].includes(x.tipo) && x.mapa === `porta-${chave}`)) || null;
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Embaixo, o mapa: ele todo pequeno (já aparece de longe) e os ladrilhos nítidos por cima, e a ilha do Jardim.
@@ -96,7 +100,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
   const camadas = h('div', { class: 'sm-desenho' }, terreno, ladrilhos, mini);
   // Em cima (depois do movimento), as regiões, numa segunda câmera que anda junto com a primeira.
   const camadasCima = h('div', { class: 'sm-desenho' });
-  camadasCima.innerHTML = svgRegioes(nomeDe);
+  camadasCima.innerHTML = svgRegioes(nomeDe, REGIOES.filter(r => !r.porta || entradaDe(r.chave)));
   const proporcao = `aspect-ratio:${W} / ${H}`;
   const camera = h('div', { class: 'sm-camera', style: proporcao }, camadas);
   const cameraCima = h('div', { class: 'sm-camera sm-camera-cima', style: proporcao }, camadasCima);
@@ -415,10 +419,6 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
     if (aberta && pontoEscolhido) { pontoEscolhido = null; preencher(aberta); }
     else afastar();
   };
-  // A região que é uma porta: um lugar com mapa = "porta-<região>" (o "mapa" não se repete no banco). Só as regiões
-  // do banco; o pântano, que é um lugar, continua abrindo o painel.
-  const entradaDe = chave => (entrar && regioes.some(x => x.mapa === chave)
-    ? itens.find(x => x.tipo === 'lugar' && x.mapa === `porta-${chave}`) || null : null);
   let entrando = false;
   function entrarNa(chave, ponto) {
     const x = entradaDe(chave), r = REGIOES.find(o => o.chave === chave);
