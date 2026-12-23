@@ -10,13 +10,13 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=150';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=150';
-import { tocarPeso, tocarFalha } from './sonho.js?v=150';
-import { emPassagem } from './nevoa.js?v=150';
-import { criarMapa } from './sonhomapa.js?v=150';
+import { TEMAS } from './temas.js?v=151';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=151';
+import { tocarPeso, tocarFalha } from './sonho.js?v=151';
+import { emPassagem } from './nevoa.js?v=151';
+import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=151';
 
-const VERSAO = 'v=150';
+const VERSAO = 'v=151';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -604,7 +604,6 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       g.itens.push(x);
     }
     grupos.sort((a, b) => (a.chave === 0) - (b.chave === 0) || (a.casa?.ordem ?? 0) - (b.casa?.ordem ?? 0));
-    const regioes = dos('regiao'), lado = r => (regioes.filter(o => o.nome === r.nome).length > 1 ? ({ 'floresta-4': ' (oeste)', 'floresta-2': ' (leste)' }[r.mapa] || '') : '');
     const p = paisagem('fumo');
     const el = h('section', { class: 'sonhar-cena de-estruturas', 'aria-label': 'Estruturas' },
       h('div', { class: 'sonhar-cena-fundo' }, imagem(p.foto, p.foco), filme(p, 'sonhar-filme', true)),
@@ -612,7 +611,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
       rolavel(h('div', { class: 'sonhar-estruturas' },
         h('h2', null, 'Estruturas', api && h('button', { type: 'button', class: 'sonhar-mais', title: 'Nova estrutura', 'aria-label': 'Nova estrutura', onclick: () => abrirForma(null, null, 'estrutura') }, '+')),
         grupos.length ? grupos.map(g => h('section', { class: 'sonhar-grupo' },
-          h('h3', null, g.casa ? g.casa.nome + (g.casa.tipo === 'regiao' ? lado(g.casa) : '') : 'Em nenhum lugar certo'),
+          h('h3', null, g.casa ? regiaoComLado(g.casa) : 'Em nenhum lugar certo'),
           h('ul', null, g.itens.map(x => h('li', null,
             h('a', { href: `#sonhar/${x.id}` }, x.nome),
             x.planejado && h('span', { class: 'sonhar-planejado' }, 'Planejado'),
@@ -663,8 +662,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   // ---------- As gavetas do alto ----------
   // Criaturas: os ícones, sonhos de um lado e pesadelos do outro. Estruturas: os nomes, juntos pela região onde ficam.
   const regiaoComLado = r => {
-    const regioes = dos('regiao');
-    return r.nome + (r.tipo === 'regiao' && regioes.filter(o => o.nome === r.nome).length > 1 ? ({ 'floresta-4': ' (oeste)', 'floresta-2': ' (leste)' }[r.mapa] || '') : '');
+    return (r.tipo === 'regiao' && NOMES_DO_MAPA[r.mapa]) || r.nome;
   };
   function encherGaveta(qual) {
     const novo = (rotulo, fazer) => api && h('button', { type: 'button', class: 'sonhar-gaveta-mais', title: rotulo, 'aria-label': rotulo, onclick: () => { fecharGaveta(); fazer(); } }, '+');
@@ -820,10 +818,10 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const rotuloNome = h('span', null, 'Nome');
     const campoTexto = h('textarea', { rows: '3', maxlength: '4000' });
     campoTexto.value = x?.texto || '';
-    // A casa pode ser um lugar do céu ou uma região do mapa (as duas florestas levam o lado para não se confundirem).
-    const regioes = dos('regiao'), lado = r => (regioes.filter(o => o.nome === r.nome).length > 1 ? ({ 'floresta-4': ' (oeste)', 'floresta-2': ' (leste)' }[r.mapa] || '') : '');
+    // A casa pode ser um lugar do céu ou uma região do mapa, com o nome que está pintado nele.
+    const noMapa = dos('regiao').filter(r => r.mapa !== 'intersecao' || r.id === x?.lugar_id);
     const casa = h('select', null, h('option', { value: '' }, 'Em nenhum lugar certo'), dos('lugar').map(l => h('option', { value: String(l.id) }, l.nome)),
-      regioes.length > 0 && h('optgroup', { label: 'No mapa' }, regioes.map(r => h('option', { value: String(r.id) }, r.nome + lado(r)))));
+      noMapa.length > 0 && h('optgroup', { label: 'No mapa' }, noMapa.map(r => h('option', { value: String(r.id) }, regiaoComLado(r)))));
     casa.value = String((x ? x.lugar_id : casaInicial) ?? '');
     const rotuloCasa = h('span', null, 'Onde vive');
     // Todas as paisagens à vista, cada uma com o nome; a escolhida aparece no rótulo.

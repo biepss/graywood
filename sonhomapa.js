@@ -1,29 +1,23 @@
-// O mapa do Sonhar (aba escondida, #sonhar/mapa). Desde a v150 é um mundo inteiro, gerado por simulação (relevo,
-// erosão, rios que descem até o mar, clima, biomas): o continente do esboço do usuário (fragmento 108) é o do meio, com
-// as regiões conhecidas na costa norte, e em volta há outros continentes, o gelo do norte, ilhas e vulcões.
-// As regiões do esboço: o Jardim das Hespérides (1, a ilha), floresta (4), a intersecção com o chalé (3), floresta (2)
-// e o pântano dentro dela. Cada uma é uma linha da tabela "sonhar" (tipo regiao, coluna mapa = a chave abaixo); o que
-// mora nela (criaturas, estruturas, lugares) aponta para ela pelo lugar_id.
+// O mapa do Sonhar (aba escondida, #sonhar/mapa). Desde a v151 é o continente feito no Inkarnate, com os nomes já pintados.
+// As regiões clicáveis: o Jardim das Hespérides (a ilha), o Vale Verde, a Floresta do Leste e o Pântano. Cada uma é uma linha
+// da tabela "sonhar" (coluna mapa = a chave abaixo); o que mora nela (criaturas, estruturas, lugares) aponta para ela
+// pelo lugar_id. A antiga "intersecao" continua no banco, mas não é mais um lugar do mapa (pedido do usuário).
 //
-// O desenho é feito em camadas:
-//   o mar (sonhomar.js, atrás: ondas, rios e lagos com correnteza, gelo no norte), o terreno pintado (uma imagem
-//   pequena do mundo todo e, por cima, ladrilhos nítidos que carregam só onde se olha), a vida (sonhovida.js: árvores
-//   que balançam com o vento, fumaça, névoa das cachoeiras, sombras de nuvens), as demarcações e os nomes (SVG que
-//   responde ao mouse), a neblina da borda, a hora azul e, por cima dela, o que brilha (lava, janelas, vaga-lumes).
-// Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
-// O mundo é muito maior que a tela: olha-se em volta arrastando com o mouse ou o dedo, nunca com a rodinha.
+// O desenho é feito em camadas: o mapa (uma imagem pequena dele todo e, por cima, ladrilhos nítidos que carregam só onde se
+// olha), a ilha do Jardim, o movimento leve (sonhovivo.js: a água, a lava, a sombra das nuvens, a névoa) e as regiões, que
+// respondem ao mouse. Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
+// Olha-se em volta arrastando; a rodinha do mouse (ou dois dedos) aproxima e afasta.
 
-import { ligarMarENevoa } from './sonhomar.js?v=150';
-import { ligarVida } from './sonhovida.js?v=150';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=150';
-import * as MUNDO from './sonhomundo.js?v=150';
+import { ligarMarENevoa } from './sonhomar.js?v=151';
+import { ligarMovimento } from './sonhovivo.js?v=151';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=151';
+import * as MUNDO from './sonhomundo.js?v=151';
 
 // O mundo, em unidades: W × H. A ilha de perto continua num quadro de 1600 × 900 (QW × HQ), como a imagem dela foi montada.
 const { W, H } = MUNDO;
 const QW = 1600, HQ = 900;
-const PASTA = './fundo/sonhar/mundo/';
-const VERSAO = 'v=150';
-let instancia = 0;           // os ids mudam a cada mapa, para dois mapas na tela não se confundirem
+const PASTA = './fundo/sonhar/continente/';
+const VERSAO = 'v=151';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v, total) => `${((v / total) * 100).toFixed(4)}%`;
@@ -40,50 +34,31 @@ function suave(pts, fechada = true) {
 }
 
 // ---------- A geografia ----------
-// O Jardim das Hespérides: a própria imagem da ilha (a do Inkarnate), pequenininha, no mar ao norte; o contorno abaixo
-// só serve para o toque e o realce, do tamanho dela.
+// O Jardim das Hespérides: a própria imagem da ilha (a do Inkarnate), pequenininha, no mar ao norte.
 const JARDIM = MUNDO.JARDIM;
-const MINI = retanguloNoMapa(JARDIM, 120);
-const CONTORNO_JARDIM = [[-46, 2], [-38, -14], [-18, -22], [6, -20], [26, -24], [44, -14], [50, 2], [40, 16], [18, 20], [-4, 24], [-28, 20], [-42, 12]]
-  .map(([x, y]) => [JARDIM[0] + x * 1.22, JARDIM[1] + y * 1.3]);
-// As duas linhas tracejadas do esboço (descem até o fim das regiões; só aparecem sobre elas).
-const ate = div => [...div, [div[div.length - 1][0], div[div.length - 1][1] + 600]];
-const DIVISAS = [ate(MUNDO.DIVISA_A), ate(MUNDO.DIVISA_B)];
-// As regiões: a chave (a coluna mapa no banco), o nome até o banco dar outro, a forma (contorno exato da terra de
-// cada uma, tirado do mundo gerado), onde vai o nome e para onde a câmera olha (centro e tamanho do recorte).
+// Como as duas florestas (que no banco se chamam só "Floresta") estão escritas no mapa.
+export const NOMES_DO_MAPA = { 'floresta-4': 'Vale Verde', 'floresta-2': 'Floresta do Leste' };
+const MINI = retanguloNoMapa(JARDIM, MUNDO.LARGURA_JARDIM);
+// As regiões: a chave (a coluna mapa no banco), o nome como está pintado no mapa, a forma e para onde a câmera olha.
 const F = MUNDO.REGIOES;
+const terra = chave => ({ d: suave(F[chave].pontos), foco: F[chave].foco });
 const REGIOES = [
-  { chave: 'jardim', nome: 'Jardim das Hespérides', d: suave(CONTORNO_JARDIM), toque: 34, rotulo: [JARDIM[0], JARDIM[1] + 60], foco: [JARDIM[0], JARDIM[1] + 30, 340, 220] },
-  { chave: 'floresta-4', nome: 'Floresta', ...F['floresta-4'] },
-  { chave: 'intersecao', nome: 'A intersecção', ...F.intersecao },
-  { chave: 'floresta-2', nome: 'Floresta', ...F['floresta-2'] },
-  // o pântano fica dentro da floresta-2 (vem depois, para ficar por cima)
-  { chave: 'pantano', nome: 'O Pântano', dentro: 'floresta-2', ...F.pantano },
+  { chave: 'jardim', nome: 'Jardim das Hespérides', d: suave(MUNDO.CONTORNO_JARDIM), foco: [JARDIM[0], JARDIM[1], 900, 560] },
+  { chave: 'floresta-4', nome: NOMES_DO_MAPA['floresta-4'], ...terra('floresta-4') },
+  { chave: 'floresta-2', nome: NOMES_DO_MAPA['floresta-2'], ...terra('floresta-2') },
+  { chave: 'pantano', nome: 'Pântano', ...terra('pantano') },
 ];
 const caixaDe = r => ({ x: r.foco[0], y: r.foco[1], w: r.foco[2], h: r.foco[3] });
 
-// As demarcações e os nomes: a camada que o mouse toca.
-function svgRegioes(n, nomeDe) {
-  const terras = REGIOES.filter(r => r.chave !== 'jardim').map(r => `<path d="${r.d}"/>`).join('');
-  const divisa = pts => `<path d="${suave(pts, false)}" class="sm-divisa-sombra"/><path d="${suave(pts, false)}" class="sm-divisa"/>`;
-  const regioes = REGIOES.map(r => {
-    const toque = r.toque ? `<ellipse cx="${JARDIM[0]}" cy="${JARDIM[1] + 12}" rx="${r.toque * 2.4}" ry="${r.toque * 1.9}" class="sm-toque"/>` : '';
-    return `<g class="sm-regiao" data-chave="${r.chave}" tabindex="0" role="button" aria-label="${esc(nomeDe(r))}">
-      <path d="${r.d}" class="sm-toque"/>${toque}
-      <path d="${r.d}" class="sm-realce"/>
-      <text x="${r.rotulo[0].toFixed(0)}" y="${r.rotulo[1].toFixed(0)}" text-anchor="middle" class="sm-rotulo">${esc(nomeDe(r))}</text>
-    </g>`;
-  });
-  return `<svg class="sm-camada sm-regioes" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-  <defs><clipPath id="sm-so-regioes-${n}">${terras}</clipPath></defs>
-  <g class="sm-divisas" clip-path="url(#sm-so-regioes-${n})">${DIVISAS.map(divisa).join('')}</g>
-  ${regioes.join('')}
-</svg>`;
+// As regiões: a camada que o mouse toca (invisível até o mouse passar; os nomes já estão no desenho).
+function svgRegioes(nomeDe) {
+  return `<svg class="sm-camada sm-regioes" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${REGIOES.map(r =>
+    `<g class="sm-regiao" data-chave="${r.chave}" tabindex="0" role="button" aria-label="${esc(nomeDe(r))}"><path d="${r.d}" class="sm-toque"/><path d="${r.d}" class="sm-realce"/></g>`).join('')}</svg>`;
 }
 
 // ---------- O movimento ----------
-// Tudo que anda (a câmera e a ilha voando) anda por aqui, quadro a quadro, no mesmo passo em que o mar é desenhado
-// (o mar chama passo() antes de se desenhar), para a terra e o mar nunca ficarem um quadro desencontrados.
+// Tudo que anda (a câmera e a ilha voando) anda por aqui, quadro a quadro, no mesmo passo em que a água é desenhada
+// (ela chama passo() antes de se desenhar), para o mapa e a água nunca ficarem um quadro desencontrados.
 function curvaBezier(x1, y1, x2, y2) {
   const B = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
   return x => {
@@ -96,6 +71,8 @@ function curvaBezier(x1, y1, x2, y2) {
 }
 const SUAVE = curvaBezier(0.62, 0, 0.2, 1);
 const DURACAO = 1600;
+// A rodinha: a câmera alcança a aproximação pedida depressa e freia no fim.
+const FREIO = x => 1 - (1 - x) ** 3;
 const CHEIO = { x: 0, y: 0, s: 1 };
 const comoTransform = v => `translate(${v.x.toFixed(2)}px, ${v.y.toFixed(2)}px) scale(${v.s.toFixed(5)})`;
 
@@ -106,41 +83,38 @@ const comoTransform = v => `translate(${v.x.toFixed(2)}px, ${v.y.toFixed(2)}px) 
 // entrar(x, ponto): uma região do banco que tem um lugar com mapa "porta-<região>" (ex.: o Vale Verde, porta-floresta-4) não abre o
 // painel: a câmera vai até ela e o lugar se abre em tela cheia, rasgando de onde se clicou.
 export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, aoMudar = () => {}, entrar = null }) {
-  const n = ++instancia;
   // (o pântano não é uma região no banco: é o lugar "O Pântano", que tem mapa = 'pantano')
   const linhaDe = r => regioes.find(x => x.mapa === r.chave) || itens.find(x => x.mapa === r.chave) || null;
-  const nomeDe = r => linhaDe(r)?.nome || r.nome;
+  const nomeDe = r => r.nome;
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Embaixo, o terreno: o mundo todo pequeno (já aparece de longe) e os ladrilhos nítidos por cima, e a ilhota do Jardim.
-  const terreno = h('img', { class: 'sm-camada sm-terreno', src: `${PASTA}terreno-base.webp?${VERSAO}`, alt: '', draggable: 'false', decoding: 'async' });
+  // Embaixo, o mapa: ele todo pequeno (já aparece de longe) e os ladrilhos nítidos por cima, e a ilha do Jardim.
+  const terreno = h('img', { class: 'sm-camada sm-terreno', src: `${PASTA}inteiro.webp?${VERSAO}`, alt: '', draggable: 'false', decoding: 'async' });
   const ladrilhos = h('div', { class: 'sm-ladrilhos', 'aria-hidden': 'true' });
   const mini = h('img', { class: 'sm-ilha-mini', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
     style: `left:${pct(MINI.x, W)};top:${pct(MINI.y, H)};width:${pct(MINI.w, W)}` });
   const camadas = h('div', { class: 'sm-desenho' }, terreno, ladrilhos, mini);
-  // Em cima (depois das árvores), as demarcações e os nomes, numa segunda câmera que anda junto com a primeira.
+  // Em cima (depois do movimento), as regiões, numa segunda câmera que anda junto com a primeira.
   const camadasCima = h('div', { class: 'sm-desenho' });
-  camadasCima.innerHTML = svgRegioes(n, nomeDe);
+  camadasCima.innerHTML = svgRegioes(nomeDe);
   const proporcao = `aspect-ratio:${W} / ${H}`;
   const camera = h('div', { class: 'sm-camera', style: proporcao }, camadas);
   const cameraCima = h('div', { class: 'sm-camera sm-camera-cima', style: proporcao }, camadasCima);
-  const telaVida = h('canvas', { class: 'sm-vida', 'aria-hidden': 'true' });
-  const palco = h('div', { class: 'sm-palco' }, camera, telaVida, cameraCima);
-  // O mar, atrás de tudo, e a névoa só na beirada da tela, na frente do mapa (sonhomar.js); o brilho fica sobre a hora azul.
-  const telaMar = h('canvas', { class: 'sm-agua', 'aria-hidden': 'true' });
+  const telaVivo = h('canvas', { class: 'sm-vivo', 'aria-hidden': 'true' });
+  const palco = h('div', { class: 'sm-palco' }, camera, telaVivo, cameraCima);
+  // A névoa na beirada da tela só aparece com a ilha do Jardim de perto (sonhomar.js).
   const telaNevoa = h('canvas', { class: 'sm-nevoa', 'aria-hidden': 'true' });
-  const telaBrilho = h('canvas', { class: 'sm-brilho', 'aria-hidden': 'true' });
 
   // ---------- O motor do movimento ----------
   const andando = new Map();
   let laco = 0;
-  function andar(chave, de, para, aplicar, fim) {
-    andando.set(chave, { de: { ...de }, para, aplicar, fim, t0: performance.now(), dur: parado ? 1 : DURACAO });
+  function andar(chave, de, para, aplicar, fim, dur = DURACAO, curva = SUAVE) {
+    andando.set(chave, { de: { ...de }, para, aplicar, fim, curva, t0: performance.now(), dur: parado ? 1 : dur });
     if (!laco) laco = requestAnimationFrame(rodar);
   }
   function passo(agora = performance.now()) {
     for (const [chave, a] of andando) {
-      const f = Math.min(1, Math.max(0, (agora - a.t0) / a.dur)), e = SUAVE(f);
+      const f = Math.min(1, Math.max(0, (agora - a.t0) / a.dur)), e = a.curva(f);
       a.aplicar({ x: a.de.x + (a.para.x - a.de.x) * e, y: a.de.y + (a.para.y - a.de.y) * e, s: a.de.s + (a.para.s - a.de.s) * e });
       if (f >= 1) { andando.delete(chave); a.fim?.(); }
     }
@@ -161,7 +135,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
     const paragrafos = String(linha?.texto || '').split(/\n\s*\n/).filter(t => t.trim());
     const lugares = de('lugar');
     conteudo.replaceChildren(...[
-      h('p', { class: 'sm-painel-tipo' }, r.chave === 'jardim' ? 'Ilha do Sonhar' : r.dentro ? 'Na floresta do leste' : 'Região do Sonhar'),
+      h('p', { class: 'sm-painel-tipo' }, r.chave === 'jardim' ? 'Ilha do Sonhar' : 'Região do Sonhar'),
       h('h2', null, nomeDe(r)),
       paragrafos.length ? h('div', { class: 'sm-explica' }, paragrafos.map(t => h('p', null, t)))
         : h('p', { class: 'sm-vazio' }, 'Ainda não há uma explicação para este lugar.'),
@@ -214,12 +188,22 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
     const b = base(), k = b.w / W;
     return { left: b.x + v.x + v.s * ret.x * k, top: b.y + v.y + v.s * ret.y * k, width: v.s * ret.w * k };
   }
-  // A câmera parada onde o mapa foi arrastado (sempre cobrindo a tela).
+  // O quanto dá para aproximar: até um pouco além do tamanho em que o mapa foi desenhado.
+  const maximo = () => Math.max(2, (W * 1.35) / camera.offsetWidth);
+  // A câmera parada onde o mapa foi arrastado e aproximado (sempre cobrindo a tela).
   function prenderOlhar() {
-    olhar.x = entre(olhar.x, Math.min(0, palco.clientWidth - camera.offsetWidth), 0);
-    olhar.y = entre(olhar.y, Math.min(0, palco.clientHeight - camera.offsetHeight), 0);
+    olhar.s = entre(olhar.s, 1, maximo());
+    olhar.x = entre(olhar.x, Math.min(0, palco.clientWidth - camera.offsetWidth * olhar.s), 0);
+    olhar.y = entre(olhar.y, Math.min(0, palco.clientHeight - camera.offsetHeight * olhar.s), 0);
   }
-  const camLivre = () => (olhar ? { x: olhar.x, y: olhar.y, s: 1 } : { ...CHEIO });
+  const camLivre = () => (olhar ? { ...olhar } : { ...CHEIO });
+  // Aproxima (fator > 1) ou afasta com o ponto (px, py) da tela parado no lugar.
+  function aproximar(px, py, fator, jaJa = false) {
+    const b = base(), s = entre(olhar.s * fator, 1, maximo()), f = s / olhar.s, qx = px - b.x, qy = py - b.y;
+    olhar = { x: qx - (qx - olhar.x) * f, y: qy - (qy - olhar.y) * f, s };
+    prenderOlhar();
+    if (jaJa) { andando.delete('camera'); porCamera(camLivre()); } else andar('camera', cam, camLivre(), porCamera, null, 260, FREIO);
+  }
   // Para onde a câmera vai para mostrar uma região (o miolo dela, sem passar da beira do mapa).
   function alvoDe(r) {
     const b = base(), k = b.w / W, c = caixaDe(r);
@@ -227,7 +211,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
       ? { x0: 0, x1: innerWidth - painel.offsetWidth - 24, y0: 0, y1: innerHeight }
       : { x0: 0, x1: innerWidth, y0: 56, y1: innerHeight - painel.offsetHeight };
     const aw = area.x1 - area.x0, ah = area.y1 - area.y0;
-    const s = Math.max(1.3, Math.min(2.8, Math.min((aw * 0.86) / (c.w * k), (ah * 0.86) / (c.h * k))));
+    const s = entre(Math.min((aw * 0.8) / (c.w * k), (ah * 0.8) / (c.h * k)), 1.3, maximo());
     const p = palco.getBoundingClientRect();
     return {
       x: entre((area.x0 + aw / 2) - b.x - s * c.x * k, p.right - b.x - s * b.w, p.left - b.x),
@@ -243,23 +227,21 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
     const alvo = !r ? camLivre() : PERTO[r.chave] ? PERTO[r.chave].alvo() : alvoDe(r);
     if (jaJa) { andando.delete('camera'); porCamera(alvo); } else andar('camera', cam, alvo, porCamera);
   }
-  // Onde começa: as regiões conhecidas no meio da tela (o esboço, como antes); numa tela em pé, na intersecção.
+  // Onde começa: o mapa cobrindo a tela, com o norte do continente (os lugares com nome) à vista.
   function comecarOlhar() {
     if (!palco.isConnected || !palco.clientWidth) { requestAnimationFrame(comecarOlhar); return; }
-    const cw = camera.offsetWidth, ch = camera.offsetHeight, pw = palco.clientWidth, ph = palco.clientHeight;
-    const emPe = matchMedia('(max-aspect-ratio: 1/1)').matches;
-    const [cx, cy] = emPe ? MUNDO.INICIO_EM_PE : MUNDO.INICIO;
-    olhar = { x: pw / 2 - (cx / W) * cw, y: ph / 2 - (cy / H) * ch };
+    const cw = camera.offsetWidth, ch = camera.offsetHeight, [cx, cy] = MUNDO.INICIO;
+    olhar = { x: palco.clientWidth / 2 - (cx / W) * cw, y: palco.clientHeight / 2 - (cy / H) * ch, s: 1 };
     prenderOlhar();
     if (!aberta) porCamera(camLivre());
   }
   requestAnimationFrame(comecarOlhar);
 
-  // ---------- Os ladrilhos do terreno ----------
-  // O mundo pintado tem 16 × 12 ladrilhos nítidos; só os que aparecem (e uma folga em volta) são carregados, e os que
-  // ficaram longe saem da memória quando há muitos. Por baixo deles, a imagem pequena do mundo todo tapa qualquer fresta.
-  const T = MUNDO.LADRILHO, EXISTE = new Set(MUNDO.LADRILHOS);
-  const LIMITE = matchMedia('(pointer: coarse)').matches ? 30 : 56;
+  // ---------- Os ladrilhos do mapa ----------
+  // Conforme se aproxima, entram ladrilhos mais nítidos (NIVEIS), só os que aparecem e uma folga em volta; os que ficaram
+  // longe saem da memória quando há muitos. Por baixo deles, a imagem pequena do mapa todo tapa qualquer fresta.
+  const LIMITE = matchMedia('(pointer: coarse)').matches ? 18 : 36;
+  const SOBRA = 3;       // cada ladrilho entra um fio em cima do vizinho, para a emenda não aparecer
   const carregados = new Map();
   let pedidoLadrilhos = 0;
   function verLadrilhos() { if (!pedidoLadrilhos) pedidoLadrilhos = requestAnimationFrame(atualizarLadrilhos); }
@@ -267,26 +249,26 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
     pedidoLadrilhos = 0;
     if (!palco.isConnected || !camera.offsetWidth) return;
     const p = palco.getBoundingClientRect(), b = base(), k = (b.w / W) * cam.s;
-    const u = (sx, sy) => [(sx - b.x - cam.x) / k, (sy - b.y - cam.y) / k];
-    const [ux0, uy0] = u(p.left, p.top), [ux1, uy1] = u(p.right, p.bottom);
-    const folga = T * 0.35, agora = performance.now(), vistos = new Set();
-    for (let ty = Math.max(0, Math.floor((uy0 - folga) / T)); ty <= Math.floor((uy1 + folga) / T); ty++) {
-      for (let tx = Math.max(0, Math.floor((ux0 - folga) / T)); tx <= Math.floor((ux1 + folga) / T); tx++) {
-        const chave = `${tx}-${ty}`;
-        if (!EXISTE.has(chave)) continue;
-        vistos.add(chave);
-        let l = carregados.get(chave);
-        if (!l) {
-          const img = h('img', { class: 'sm-ladrilho', alt: '', draggable: 'false', decoding: 'async',
-            style: `left:${pct(tx * T, W)};top:${pct(ty * T, H)};width:${pct(T, W)};height:${pct(T, H)}` });
-          img.addEventListener('load', () => img.classList.add('pronto'), { once: true });
-          img.src = `${PASTA}ladrilhos/${chave}.webp?${VERSAO}`;
-          ladrilhos.append(img);
-          l = { img, uso: agora };
-          carregados.set(chave, l);
-        }
-        l.uso = agora;
+    const nitidez = k * Math.min(devicePixelRatio || 1, 2), nivel = MUNDO.NIVEIS.findLast(o => nitidez > o[2]);
+    if (!nivel) return;
+    const [pasta, lados] = nivel, T = W / lados, folga = T * 0.2, agora = performance.now(), vistos = new Set();
+    const ate = v => entre(Math.floor(v / T), 0, lados - 1);
+    const x0 = ate((p.left - b.x - cam.x) / k - folga), x1 = ate((p.right - b.x - cam.x) / k + folga);
+    const y0 = ate((p.top - b.y - cam.y) / k - folga), y1 = ate((p.bottom - b.y - cam.y) / k + folga);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const chave = `${pasta}/${tx}-${ty}`;
+      vistos.add(chave);
+      let l = carregados.get(chave);
+      if (!l) {
+        const img = h('img', { class: 'sm-ladrilho', alt: '', draggable: 'false', decoding: 'async',
+          style: `left:${pct(tx * T, W)};top:${pct(ty * T, H)};width:${pct(T + SOBRA, W)};height:${pct(T + SOBRA, H)};z-index:${pasta}` });
+        img.addEventListener('load', () => img.classList.add('pronto'), { once: true });
+        img.addEventListener('error', () => { img.remove(); carregados.delete(chave); }, { once: true });   // a rede falhou: tenta de novo no próximo passo
+        img.src = `${PASTA}${chave}.webp?${VERSAO}`;
+        ladrilhos.append(img);
+        carregados.set(chave, l = { img });
       }
+      l.uso = agora;
     }
     if (carregados.size > LIMITE) {
       const velhos = [...carregados].filter(([c]) => !vistos.has(c)).sort((a, b2) => a[1].uso - b2[1].uso);
@@ -379,24 +361,18 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
   // o que tem tela de perto, pela chave da região (as outras só aproximam a câmera)
   const PERTO = { jardim: ILHA };
 
-  const raiz = h('div', { class: 'sm-mapa' }, telaMar, palco, ilha, telaNevoa,
-    h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), telaBrilho, ilhaLuz, painel);
-  // As texturas da água: a costa (o quanto cada ponto do mar está perto da terra, já com a ilhota) e a água doce.
-  const carregar = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  const raiz = h('div', { class: 'sm-mapa' }, palco, ilha, telaNevoa,
+    h('div', { class: 'sm-hora-azul', 'aria-hidden': 'true' }), ilhaLuz, painel);
+  const carregar = src => new Promise(certo => { const i = new Image(); i.onload = () => certo(i); i.onerror = () => certo(null); i.src = src; });
   requestAnimationFrame(function ligar() {
     if (!raiz.isConnected) { requestAnimationFrame(ligar); return; }
-    Promise.all([pronta, carregar(`${PASTA}costa.webp?${VERSAO}`), carregar(`${PASTA}doce.webp?${VERSAO}`)]).then(([ok, costa, doce]) => {
+    Promise.all([pronta, carregar(`${PASTA}movimento.webp?${VERSAO}`)]).then(([ok, mascara]) => {
       if (!raiz.isConnected) return;
-      // sem a imagem da costa, o mar a tira do próprio terreno (mais grosseira)
-      const imagens = costa ? [] : [{ img: terreno, x: 0, y: 0, w: W, h: H }, ...(ok ? [{ img: imgIlha, ...MINI }] : [])];
-      if (!ligarMarENevoa({ telaMar, telaNevoa, mapa: camera, raiz, imagens, W, H, antes: passo, costaPronta: costa, doce, clima: 1,
-        ativo: () => !ilhaCheia })) raiz.classList.add('sem-webgl');
-      ligarVida({ telaVida, telaBrilho, mapa: camera, raiz, base: PASTA, versao: VERSAO, ativo: () => !ilhaCheia })
-        .then(certo => { if (!certo) raiz.classList.add('sem-vida'); });
+      if (mascara) ligarMovimento({ tela: telaVivo, mascara, mapa: camera, raiz, lado: W, antes: passo, ativo: () => !ilhaCheia });
       if (!ok) return;
       emTerra = criarMascara(imgIlha);
       // o mar da ilha de perto tem ondas do tamanho da ilha grande
-      ligarMarENevoa({ telaMar: telaMarIlha, mapa: quadroIlha, raiz, imagens: [{ img: imgIlha, ...RETANGULO }], W: QW, H: HQ, antes: passo,
+      ligarMarENevoa({ telaMar: telaMarIlha, telaNevoa, mapa: quadroIlha, raiz, imagens: [{ img: imgIlha, ...RETANGULO }], W: QW, H: HQ, antes: passo,
         ativo: () => ilhaVisivel });
       animarIlha({ telaBaixo: telaFolhas, telaCima: telaLuz, quadro: quadroIlha, raiz, emTerra: (x, y) => emTerra(x, y), ativo: () => ilhaVisivel,
         realce: () => {
@@ -470,37 +446,66 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
   palco.addEventListener('click', e => { if (e.target === palco) afastar(); });
   fechar.addEventListener('click', afastar);
 
-  // ---------- Arrastar para olhar ----------
-  // Segurar e puxar (mouse ou dedo) move o mapa; a rodinha não faz nada. Só depois de andar uns pixels conta como
-  // arrastar, e aí o clique que vem ao soltar não abre a região onde o mouse parou.
+  // ---------- Arrastar para olhar, rodinha ou dois dedos para aproximar ----------
+  // Só depois de andar uns pixels conta como arrastar, e aí o clique que vem ao soltar não abre a região onde o mouse parou.
   let puxando = null, acabouDeArrastar = false;
+  const dedos = new Map();     // os ponteiros encostados no mapa (dois = pinça)
+  const segurar = (id, x, y, andou) => { puxando = { id, x, y, ox: olhar.x, oy: olhar.y, andou }; };
+  function comecouArrasto(id) {
+    try { palco.setPointerCapture(id); } catch { /* o dedo já saiu */ }
+    raiz.classList.add('arrastando');
+    // se a rodinha ainda estava andando, continua de onde a câmera está
+    if (andando.delete('camera')) { olhar = { ...cam }; puxando.ox = olhar.x; puxando.oy = olhar.y; }
+  }
   palco.addEventListener('pointerdown', e => {
     if (aberta || !olhar || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    puxando = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: olhar.x, oy: olhar.y, andou: false };
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (dedos.size === 1) segurar(e.pointerId, e.clientX, e.clientY, false);
+    else if (dedos.size === 2) { puxando = null; for (const id of dedos.keys()) { try { palco.setPointerCapture(id); } catch { /* o dedo já saiu */ } } }
   });
   palco.addEventListener('pointermove', e => {
+    const d = dedos.get(e.pointerId);
+    if (!d) return;
+    if (dedos.size === 2) {
+      const outro = [...dedos].find(([id]) => id !== e.pointerId)[1];
+      const antes = Math.hypot(d.x - outro.x, d.y - outro.y), mx = (d.x + outro.x) / 2, my = (d.y + outro.y) / 2;
+      d.x = e.clientX; d.y = e.clientY;
+      const depois = Math.hypot(d.x - outro.x, d.y - outro.y), nx = (d.x + outro.x) / 2, ny = (d.y + outro.y) / 2;
+      olhar.x += nx - mx; olhar.y += ny - my;
+      if (antes > 8) aproximar(nx, ny, depois / antes, true);
+      acabouDeArrastar = true;
+      return;
+    }
+    d.x = e.clientX; d.y = e.clientY;
     if (!puxando || e.pointerId !== puxando.id) return;
     const dx = e.clientX - puxando.x, dy = e.clientY - puxando.y;
     if (!puxando.andou) {
       if (Math.hypot(dx, dy) < 6) return;
       puxando.andou = true;
-      try { palco.setPointerCapture(e.pointerId); } catch { /* o dedo já saiu */ }
-      raiz.classList.add('arrastando');
-      andando.delete('camera');
+      comecouArrasto(e.pointerId);
     }
     olhar.x = puxando.ox + dx; olhar.y = puxando.oy + dy;
     prenderOlhar(); porCamera(camLivre());
   });
   const soltar = e => {
-    if (!puxando || e.pointerId !== puxando.id) return;
-    if (puxando.andou) { acabouDeArrastar = true; setTimeout(() => { acabouDeArrastar = false; }, 0); }
+    if (!dedos.delete(e.pointerId)) return;
+    if (puxando?.andou) acabouDeArrastar = true;
+    if (acabouDeArrastar && !dedos.size) setTimeout(() => { acabouDeArrastar = false; }, 0);
     puxando = null;
-    raiz.classList.remove('arrastando');
+    // da pinça sobra um dedo: ele continua arrastando
+    if (dedos.size === 1) { const [id, d] = [...dedos][0]; segurar(id, d.x, d.y, true); } else raiz.classList.remove('arrastando');
   };
   palco.addEventListener('pointerup', soltar);
   palco.addEventListener('pointercancel', soltar);
+  // A rodinha aproxima onde o cursor está; com uma região aberta, afastar volta para o mapa.
+  palco.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (!olhar || puxando?.andou || entrando) return;
+    if (aberta) { if (e.deltaY > 0) afastar(); return; }
+    const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    aproximar(e.clientX, e.clientY, Math.exp(entre(-d, -240, 240) * (e.ctrlKey ? 0.01 : 0.0021)));
+  }, { passive: false });
   raiz.addEventListener('click', e => { if (acabouDeArrastar) { acabouDeArrastar = false; e.preventDefault(); e.stopPropagation(); } }, true);
-  palco.addEventListener('wheel', e => e.preventDefault(), { passive: false });
   palco.addEventListener('dragstart', e => e.preventDefault());
 
   // Esc dá um passo para trás antes de sair do mapa.
