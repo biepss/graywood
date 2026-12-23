@@ -6,7 +6,7 @@
 // Cada caixinha mostra uma foto de verdade que muda com o quanto ela tem (fotos da Unsplash, licença livre,
 // carregadas de lá). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=144';
+import { perguntar } from './pergunta.js?v=145';
 
 const FOTO = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&h=540&q=70`;
 // Da caixinha vazia ao tesouro.
@@ -18,8 +18,8 @@ const ETAPAS = [
   { nome: 'Tesouro', foto: 'photo-1768429670472-c37090eb7e37' },           // ouro antigo entre cacos de pote
 ];
 // Com meta, a etapa vem da parte da meta já guardada. Sem meta, do valor contado em PO (20, 100 e 500 PO), com a
-// troca de sempre (1 PL = 10 PO, 1 PO = 10 PP = 100 PC); o tibar conta como 1 PO só para escolher a foto.
-const EM_PO = { pl: 10, po: 1, t: 1, pp: 0.1, pc: 0.01 };
+// câmbio do jogo (1 T$ = 10 PC = 1 PP = 0,2 PE = 0,1 PO = 0,01 PL).
+const EM_PO = { pl: 10, po: 1, pe: 0.5, t: 0.1, pp: 0.1, pc: 0.01 };
 function etapaDe(saldo, c) {
   if (!(saldo > 0)) return 0;
   const meta = Number(c.meta);
@@ -34,9 +34,9 @@ const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 // ctx: { h, lista, movimentos, api, apiMov, apiFinancas, bolsa, hoje, MESES, util, aoMudarLivro }
 // api/apiMov: { carregar, adicionar, mudar, remover } das tabelas caixinhas e caixinhas_mov; apiFinancas: a do
 // livro-caixa (com criar, que devolve a linha criada). Sem elas, só mostra. aoMudarLivro(): recarrega o livro-caixa.
-// Devolve { elemento, aoMostrar }.
+// Devolve { elemento, aoMostrar, desenhar } (desenhar: quando muda o "Ver tudo em T$").
 export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas, bolsa, hoje, MESES, util, aoMudarLivro }) {
-  const { MOEDAS, dinheiro, lerValor, numero, num } = util;
+  const { MOEDAS, dinheiro, lerValor, numero, num, somaTexto, emTibar, modo } = util;
   const SIGLA = Object.fromEntries(MOEDAS);
   const pode = !!(api && apiMov && apiFinancas);
   let caixas = lista || [];
@@ -63,9 +63,9 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
   function desenharResumo() {
     const total = new Map();
     for (const c of caixas) total.set(c.moeda, (total.get(c.moeda) || 0) + saldoDe(c));
-    const guardado = MOEDAS.filter(([k]) => total.get(k) > 0).map(([k]) => dinheiro(redondo(total.get(k)), k)).join(' e ') || 'nada ainda';
+    const guardado = somaTexto(MOEDAS.filter(([k]) => total.get(k) > 0).map(([k]) => [k, total.get(k)])) || 'nada ainda';
     const b = bolsa?.ler();
-    const naBolsa = b && (MOEDAS.filter(([k]) => num(b[k])).map(([k]) => dinheiro(b[k], k)).join(', ') || 'vazia');
+    const naBolsa = b && (somaTexto(MOEDAS.map(([k]) => [k, b[k]]), ', ') || 'vazia');
     resumo.replaceChildren(
       h('p', null, h('span', null, 'Guardado nas caixinhas'), h('strong', null, guardado)),
       naBolsa && h('p', null, h('span', null, 'Na bolsa da ficha'), h('strong', null, naBolsa)));
@@ -354,8 +354,11 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     const etapa = etapaDe(saldo, c);
     const anim = efeito?.id === c.id ? efeito : null;
     const trocou = !!anim && anim.etapaDe !== etapa;
-    const numeroEl = h('strong', null, numero(anim ? anim.de : saldo));
-    if (anim) requestAnimationFrame(() => contar(numeroEl, anim.de, saldo));
+    // Em "Ver tudo em T$", o saldo aparece convertido em tibares.
+    const emT = modo?.tibar && c.moeda !== 't';
+    const mostra = v => (emT ? emTibar(v, c.moeda) : v);
+    const numeroEl = h('strong', null, numero(mostra(anim ? anim.de : saldo)));
+    if (anim) requestAnimationFrame(() => contar(numeroEl, mostra(anim.de), mostra(saldo)));
     const meta = num(c.meta);
     const pct = meta > 0 ? Math.round((saldo / meta) * 100) : 0;
     const todos = [...movsDe(c)].sort(maisRecente);
@@ -380,7 +383,8 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
               onclick: () => { editando = c.id; acao = null; editandoMov = null; avisar(''); desenhar(); } }, '✎'),
             h('button', { type: 'button', class: 'discreto', title: 'Apagar', 'aria-label': `Apagar a caixinha: ${c.nome}`, onclick: () => apagar(c) }, '×'))),
         h('p', { class: 'cx-saldo' },
-          c.moeda === 't' && h('span', { class: 'cx-sigla' }, 'T$ '), numeroEl, c.moeda !== 't' && h('span', { class: 'cx-sigla' }, ` ${SIGLA[c.moeda]}`)),
+          (c.moeda === 't' || emT) && h('span', { class: 'cx-sigla' }, 'T$ '), numeroEl, c.moeda !== 't' && !emT && h('span', { class: 'cx-sigla' }, ` ${SIGLA[c.moeda]}`)),
+        emT && h('p', { class: 'cx-original' }, `guardado em ${SIGLA[c.moeda]}: ${numero(saldo)} ${SIGLA[c.moeda]}`),
         meta > 0 && h('div', { class: 'cx-meta' },
           h('div', { class: 'cx-barra', role: 'progressbar', 'aria-label': 'Parte da meta já guardada', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.min(100, pct) },
             h('i', { style: `width: ${Math.min(100, Math.max(0, pct))}%` })),
@@ -427,5 +431,5 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
       h('p', { class: 'neg-intro' }, 'O dinheiro separado para cada coisa. Guardar tira as moedas da bolsa da ficha e tirar devolve; pagar com a caixinha vira uma saída no livro-caixa.'),
       pode && h('button', { type: 'button', class: 'botao', onclick: () => { editando = 'nova'; acao = null; avisar(''); desenhar(); } }, '+ Nova caixinha')),
     resumo, status, grade);
-  return { elemento, aoMostrar };
+  return { elemento, aoMostrar, desenhar };
 }

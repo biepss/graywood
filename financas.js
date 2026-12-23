@@ -9,10 +9,10 @@
 // O quanto entrou e saiu de cada um é somado dos lançamentos do livro-caixa ligados a ele.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { parteCaixinhas } from './caixinhas.js?v=144';
-import { parteDespesas } from './despesas.js?v=144';
-import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=144';
-import { perguntar } from './pergunta.js?v=144';
+import { parteCaixinhas } from './caixinhas.js?v=145';
+import { parteDespesas } from './despesas.js?v=145';
+import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=145';
+import { perguntar } from './pergunta.js?v=145';
 
 const MOEDAS = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
 const SIGLA = Object.fromEntries(MOEDAS);
@@ -32,19 +32,34 @@ function lerValor(texto) {
   return Math.round(Number(t) * 100) / 100;
 }
 const numero = n => num(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const dinheiro = (n, moeda) => (moeda === 't' ? `T$ ${numero(n)}` : `${numero(n)} ${SIGLA[moeda] || moeda}`);
 const redondo = n => Math.round(n * 100) / 100;
+// Câmbio do jogo: 1 T$ = 10 PC = 1 PP = 0,2 PE = 0,1 PO = 0,01 PL (1 PE = T$ 5, 1 PO = T$ 10, 1 PL = T$ 100).
+const EM_TIBAR = { t: 1, pc: 0.1, pp: 1, pe: 5, po: 10, pl: 100 };
+const emTibar = (n, moeda) => redondo(num(n) * (EM_TIBAR[moeda] ?? 1));
+// "Ver tudo em T$" (botão em cima da aba): só muda o que aparece. O banco e a bolsa continuam com as moedas de verdade,
+// e os campos de digitar continuam na moeda escolhida.
+const modo = { tibar: localStorage.getItem('fin-em-tibar') === '1' };
+const dinheiro = (n, moeda) => (moeda === 't' ? `T$ ${numero(n)}`
+  : modo.tibar ? `T$ ${numero(emTibar(n, moeda))}` : `${numero(n)} ${SIGLA[moeda] || moeda}`);
+// [[moeda, valor], ...] em texto: "10 PO e T$ 500" (só o que não é zero); em T$, um total só.
+const somaTexto = (pares, sep = ' e ') => {
+  const com = pares.filter(([, v]) => num(v));
+  if (!com.length) return '';
+  if (modo.tibar) return dinheiro(redondo(com.reduce((s, [k, v]) => s + emTibar(v, k), 0)), 't');
+  return com.map(([k, v]) => dinheiro(redondo(num(v)), k)).join(sep);
+};
 // "10 PO e T$ 500" (só as moedas que aparecem).
 const somaPorMoeda = lista => {
   const total = new Map();
   for (const l of lista) total.set(l.moeda, (total.get(l.moeda) || 0) + num(l.valor));
-  return MOEDAS.filter(([k]) => total.has(k)).map(([k]) => dinheiro(redondo(total.get(k)), k)).join(' e ');
+  return somaTexto(MOEDAS.filter(([k]) => total.has(k)).map(([k]) => [k, total.get(k)]));
 };
-// Entradas menos saídas, moeda por moeda: [[moeda, saldo], ...].
+// Entradas menos saídas, moeda por moeda: [[moeda, saldo], ...]. Em T$, um saldo só, em tibares.
 const resultadoPorMoeda = lista => {
   const total = new Map();
   for (const l of lista) total.set(l.moeda, (total.get(l.moeda) || 0) + (l.tipo === 'entrada' ? 1 : -1) * num(l.valor));
-  return MOEDAS.filter(([k]) => total.has(k)).map(([k]) => [k, redondo(total.get(k))]);
+  const pares = MOEDAS.filter(([k]) => total.has(k)).map(([k]) => [k, redondo(total.get(k))]);
+  return modo.tibar && pares.length ? [['t', redondo(pares.reduce((s, [k, v]) => s + emTibar(v, k), 0))]] : pares;
 };
 // Do mais novo para o mais velho; sem data vai para o fim.
 const maisRecente = (a, b) => (a.ano == null) - (b.ano == null) || num(b.ano) - num(a.ano) || num(b.mes) - num(a.mes) || num(b.dia) - num(a.dia) || b.id - a.id;
@@ -79,8 +94,11 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
       moedasBolsa.replaceChildren(h('p', { class: 'fin-sem-bolsa' }, 'A ficha do Vesper não está no site, então a bolsa não aparece.'));
       return;
     }
-    moedasBolsa.replaceChildren(...MOEDAS.map(([k, r]) => h('div', { class: `fin-moeda${num(atual[k]) ? '' : ' zerada'}${num(atual[k]) < 0 ? ' negativa' : ''}`, title: NOME_MOEDA[k] },
-      h('span', { class: 'fin-moeda-sigla' }, r), h('strong', null, numero(atual[k])))));
+    // As moedas ficam como estão na bolsa (são as de verdade); em T$, embaixo aparece quanto dá tudo junto.
+    const total = somaTexto(MOEDAS.map(([k]) => [k, atual[k]]));
+    moedasBolsa.replaceChildren(...MOEDAS.map(([k, r]) => h('div', { class: `fin-moeda${num(atual[k]) ? '' : ' zerada'}${num(atual[k]) < 0 ? ' negativa' : ''}`, title: modo.tibar && k !== 't' ? `${NOME_MOEDA[k]}: ${dinheiro(atual[k], k)}` : NOME_MOEDA[k] },
+      h('span', { class: 'fin-moeda-sigla' }, r), h('strong', null, numero(atual[k])))),
+      ...(modo.tibar ? [h('p', { class: 'fin-bolsa-total' }, 'Tudo junto: ', h('b', null, total || 'T$ 0'))] : []));
   }
   bolsa?.aoMudar(desenharBolsa);
   desenharBolsa();
@@ -392,13 +410,13 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
   // Pagar com uma caixinha lança uma saída no livro-caixa: o livro e os negócios se redesenham.
   const parteCx = parteCaixinhas({
     h, lista: caixinhas, movimentos, api: api && apiCaixinhas, apiMov: api && apiMov, apiFinancas: api, bolsa, hoje, MESES,
-    util: { MOEDAS, dinheiro, lerValor, numero, num },
+    util: { MOEDAS, dinheiro, lerValor, numero, num, somaTexto, emTibar, modo },
     aoMudarLivro: async () => { itens = await api.carregar(); desenharLivro(); desenharNegocios(); },
   });
   // Pagar uma despesa também lança uma saída no livro-caixa.
   const parteDp = parteDespesas({
     h, lista: despesas, pagamentos, api: api && apiDespesas, apiPag: api && apiPagamentos, apiFinancas: api, bolsa, hoje, MESES,
-    util: { MOEDAS, dinheiro, lerValor, numero },
+    util: { MOEDAS, dinheiro, lerValor, numero, somaTexto },
     aoMudarLivro: async () => { itens = await api.carregar(); desenharLivro(); desenharNegocios(); },
   });
   const botoesParte = PARTES.map(([id, rotulo]) => h('button', {
@@ -410,6 +428,17 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
       mostrarParte();
     },
   }, rotulo));
+  // Ver tudo em T$: liga e desliga, e o site lembra da escolha.
+  const botaoTibar = h('button', {
+    type: 'button', class: 'chip fin-ver-tibar', 'aria-pressed': String(modo.tibar),
+    title: 'Mostra todos os valores convertidos em tibares: 1 PO = T$ 10, 1 PP = T$ 1, 1 PC = T$ 0,1, 1 PL = T$ 100. Não muda nada guardado.',
+    onclick: () => {
+      modo.tibar = !modo.tibar;
+      localStorage.setItem('fin-em-tibar', modo.tibar ? '1' : '0');
+      botaoTibar.setAttribute('aria-pressed', String(modo.tibar));
+      desenharBolsa(); desenharLivro(); desenharNegocios(); parteCx.desenhar(); parteDp.desenhar();
+    },
+  }, 'Ver tudo em T$');
   function mostrarParte() {
     for (const b of botoesParte) b.setAttribute('aria-pressed', String(b.dataset.parte === parte));
     parteLivro.hidden = parte !== 'livro';
@@ -422,7 +451,9 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
 
   const raizPainel = painel('financas', 'Finanças',
     'O dinheiro do Vesper: o livro-caixa, anotado como ele aprendeu na loja do pai, os negócios dele, as caixinhas e as despesas do mês.',
-    h('nav', { class: 'fin-partes', 'aria-label': 'Partes de Finanças' }, botoesParte),
+    h('div', { class: 'fin-partes-linha' },
+      h('nav', { class: 'fin-partes', 'aria-label': 'Partes de Finanças' }, botoesParte),
+      botaoTibar),
     parteLivro, parteNegocios, parteCx.elemento, parteDp.elemento);
   // Chamado pela rota (render.js): #financas/negocio/3 abre a página do negócio 3; #financas volta à lista.
   raizPainel.abrirRota = (alvo, sub) => {

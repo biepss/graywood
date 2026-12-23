@@ -6,7 +6,7 @@
 // lança a saída no livro-caixa; desfazer apaga o lançamento e devolve as moedas. Apagar o lançamento no livro-caixa
 // também desfaz o pagamento (o banco apaga os dois juntos). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=144';
+import { perguntar } from './pergunta.js?v=145';
 
 const num = v => Number(v) || 0;
 const redondo = n => Math.round(n * 100) / 100;
@@ -20,7 +20,7 @@ const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 // livro-caixa (com criar, que devolve a linha criada). Sem elas, só mostra. aoMudarLivro(): recarrega o livro-caixa.
 // Devolve { elemento, recarregar } (recarregar: depois que o livro-caixa apagou um lançamento).
 export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, bolsa, hoje, MESES, util, aoMudarLivro }) {
-  const { MOEDAS, dinheiro, lerValor, numero } = util;
+  const { MOEDAS, dinheiro, lerValor, numero, somaTexto } = util;
   const pode = !!(api && apiPag && apiFinancas);
   let despesas = lista || [];
   let pags = pagamentos || [];
@@ -62,7 +62,7 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
     for (const x of itens) total.set(x.moeda, redondo((total.get(x.moeda) || 0) + num(x.valor)));
     return total;
   }
-  const textoSoma = total => MOEDAS.filter(([k]) => total.get(k) > 0).map(([k]) => dinheiro(total.get(k), k)).join(' e ');
+  const textoSoma = total => somaTexto(MOEDAS.filter(([k]) => total.get(k) > 0).map(([k]) => [k, total.get(k)]));
   const quando = p => (p.dia ? `dia ${p.dia} de ${nomeMes(p.mes)}${num(p.ano) !== visto.ano ? ` de ${p.ano}` : ''}` : 'sem data');
 
   function situacao(d, m) {
@@ -82,7 +82,7 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
   function desenharResumo() {
     const ativas = despesas.filter(d => d.ativa !== false);
     const b = bolsa?.ler();
-    const naBolsa = b && (MOEDAS.filter(([k]) => num(b[k])).map(([k]) => dinheiro(b[k], k)).join(', ') || 'vazia');
+    const naBolsa = b && (somaTexto(MOEDAS.map(([k]) => [k, b[k]]), ', ') || 'vazia');
     resumo.replaceChildren(...[
       h('p', null, h('span', null, 'As contas somam, por mês'), h('strong', null, textoSoma(somar(ativas)) || 'nada ainda')),
       naBolsa && h('p', null, h('span', null, 'Na bolsa da ficha'), h('strong', null, naBolsa)),
@@ -474,5 +474,5 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
     try { pags = await apiPag.carregar(); } catch { /* fica o que estava */ }
     if (!ocupado) desenhar();
   }
-  return { elemento, recarregar: recarregarDeFora };
+  return { elemento, recarregar: recarregarDeFora, desenhar: () => { if (!ocupado) desenhar(); } };
 }
