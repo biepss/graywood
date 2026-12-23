@@ -10,13 +10,13 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=147';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=147';
-import { tocarPeso, tocarFalha } from './sonho.js?v=147';
-import { emPassagem } from './nevoa.js?v=147';
-import { criarMapa } from './sonhomapa.js?v=147';
+import { TEMAS } from './temas.js?v=148';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=148';
+import { tocarPeso, tocarFalha } from './sonho.js?v=148';
+import { emPassagem } from './nevoa.js?v=148';
+import { criarMapa } from './sonhomapa.js?v=148';
 
-const VERSAO = 'v=109';
+const VERSAO = 'v=148';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -26,12 +26,15 @@ const economiza = () => !!navigator.connection?.saveData;
 const PAISAGENS = { livros: '42% 70%', pantano: '52% 50%', campos: '45% 60%', fumo: '40% 60%', lago: '55% 50%', nuvens: '50% 60%', cosmos: '30% 50%', sonhos: '55% 50%', pesadelos: '50% 50%', abismo: '40% 50%',
   // O Reino de Yggdrasil (cenas animadas da Czepeku, pedido do usuário): um par dia/noite. Quem tem uma das duas
   // como fundo ganha o botão de trocar entre o dia e a noite (ver parDiaNoite).
-  'yggdrasil-dia': '43% 35%', 'yggdrasil-noite': '43% 35%' };
+  'yggdrasil-dia': '43% 35%', 'yggdrasil-noite': '43% 35%',
+  // O Vale Verde (Overgrown Magic Forest, da Czepeku): é para onde leva a floresta da esquerda do mapa.
+  'vale-verde-dia': '50% 50%', 'vale-verde-noite': '50% 50%' };
 const LIVRES = [...Object.keys(PAISAGENS), ...Object.keys(TEMAS)];
 // Como cada paisagem se chama na hora de escolher.
 const NOMES = { livros: 'Livros', pantano: 'Pântano', campos: 'Campos', fumo: 'Fumaça', lago: 'Lago', nuvens: 'Nuvens', cosmos: 'Cosmos', sonhos: 'Sonhos', pesadelos: 'Pesadelos', abismo: 'Tinta na água',
   arvore: 'Árvore', enso: 'Sol vermelho', olhos: 'Olhos', velas: 'Velas', chuva: 'Chuva', seda: 'Seda', vinhas: 'Vinhas', corvos: 'Corvos', mariposas: 'Mariposa', vale: 'Vale', cha: 'Chá', pulso: 'Bolhas', fada: 'Fada', tinta: 'Tinta',
-  'yggdrasil-dia': 'Yggdrasil (dia)', 'yggdrasil-noite': 'Yggdrasil (noite)' };
+  'yggdrasil-dia': 'Yggdrasil (dia)', 'yggdrasil-noite': 'Yggdrasil (noite)',
+  'vale-verde-dia': 'Vale Verde (dia)', 'vale-verde-noite': 'Vale Verde (noite)' };
 // Paisagem com versão de dia e de noite ("x-dia" e "x-noite"): devolve as duas, ou null.
 const parDiaNoite = nome => {
   const m = /^(.+)-(dia|noite)$/.exec(nome || '');
@@ -623,6 +626,12 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
         voltar.hidden = !aberto;
         voltar.textContent = 'voltar';
         voltar.setAttribute('href', '#sonhar');
+      },
+      // Uma região que é porta (ex.: a floresta da esquerda leva ao Vale Verde): o lugar se rasga de onde se clicou.
+      entrar: (x, ponto) => {
+        const href = `#sonhar/${x.id}`;
+        deIcone = { href, x: ponto.x, y: ponto.y, w: 160 };
+        location.hash = href;
       } });
     mapaVivo = mapa;
     const el = h('section', { class: 'sonhar-cena de-mapa', 'aria-label': 'Mapa do Sonhar' }, mapa);

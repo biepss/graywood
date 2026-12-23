@@ -11,10 +11,10 @@
 // O mapa é maior que a tela (mais terra ao sul, onde fica o pântano): olha-se em volta arrastando com o mouse ou o
 // dedo, nunca com a rodinha.
 
-import { ligarMarENevoa } from './sonhomar.js?v=147';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=147';
-import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=147';
-import { prepararPantano, carregarAguaDoPantano, animarPantano } from './sonhopantano.js?v=147';
+import { ligarMarENevoa } from './sonhomar.js?v=148';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=148';
+import { IW, IH, prepararFloresta, carregarAgua, animarFloresta } from './sonhofloresta.js?v=148';
+import { prepararPantano, carregarAguaDoPantano, animarPantano } from './sonhopantano.js?v=148';
 
 // O mapa: 1600 de largura e 1360 de altura (os 900 de cima são o esboço; o resto é a terra que desce para o sul).
 // A ilha de perto continua num quadro de 1600 × 900 (HQ), como a imagem dela foi montada.
@@ -160,7 +160,7 @@ function svgRegioes(n, nomeDe) {
 // Para refazer a imagem (se a costa mudar): uma página com <link sonhar.css> e um <div> do tamanho da janela com
 // desenhoDoTerreno() dentro, fotografada pelo Edge sem janela: --headless=new --disable-gpu
 // --default-background-color=00000000 --window-size=3200,2720 --screenshot; e depois convertida para webp.
-export const TERRENO = './fundo/sonhar/terreno.webp?v=147';
+export const TERRENO = './fundo/sonhar/terreno.webp?v=148';
 
 // ---------- O movimento ----------
 // Tudo que anda (a câmera, a ilha e os pedaços de perto voando) anda por aqui, quadro a quadro, no mesmo passo em que
@@ -185,7 +185,9 @@ const comoTransform = v => `translate(${v.x.toFixed(2)}px, ${v.y.toFixed(2)}px) 
 // regioes: as linhas tipo regiao do banco; itens: todo o Sonhar (para achar o que mora em cada região);
 // hrefDe(x): para onde leva clicar numa criatura ou num lugar; aoMudar(aberto): avisa quando uma região abre ou
 // fecha (o Sonhar mostra então o "voltar" no alto). O elemento devolvido tem .voltar(): um passo para trás.
-export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, aoMudar = () => {} }) {
+// entrar(x, ponto): uma região do banco que tem um lugar com mapa "porta-<região>" (ex.: o Vale Verde, porta-floresta-4) não abre o
+// painel: a câmera vai até ela e o lugar se abre em tela cheia, rasgando de onde se clicou.
+export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, aoMudar = () => {}, entrar = null }) {
   const n = ++instancia;
   // (o pântano não é uma região no banco: é o lugar "O Pântano", que tem mapa = 'pantano')
   const linhaDe = r => regioes.find(x => x.mapa === r.chave) || itens.find(x => x.mapa === r.chave) || null;
@@ -544,14 +546,33 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
     if (aberta && pontoEscolhido) { pontoEscolhido = null; preencher(aberta); }
     else afastar();
   };
+  // A região que é uma porta: um lugar com mapa = "porta-<região>" (o "mapa" não se repete no banco). Só as regiões
+  // do banco; o pântano, que é um lugar, continua abrindo o painel.
+  const entradaDe = chave => (entrar && regioes.some(x => x.mapa === chave)
+    ? itens.find(x => x.tipo === 'lugar' && x.mapa === `porta-${chave}`) || null : null);
+  let entrando = false;
+  function entrarNa(chave, ponto) {
+    const x = entradaDe(chave), r = REGIOES.find(o => o.chave === chave);
+    if (!x || !r || entrando) return false;
+    entrando = true;
+    for (const g of camadas.querySelectorAll('.sm-regiao')) g.classList.toggle('escolhida', g.dataset.chave === chave);
+    mirar(r);
+    setTimeout(() => { entrando = false; if (raiz.isConnected) entrar(x, ponto); }, parado ? 0 : DURACAO * 0.7);
+    return true;
+  }
   camadas.addEventListener('click', e => {
     const g = e.target.closest?.('.sm-regiao');
+    if (g && !aberta && entrarNa(g.dataset.chave, { x: e.clientX, y: e.clientY })) return;
     if (g) { if (aberta?.chave === g.dataset.chave) afastar(); else abrir(g.dataset.chave); }
     else afastar();
   });
   camadas.addEventListener('keydown', e => {
     const g = e.target.closest?.('.sm-regiao');
-    if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(g.dataset.chave); }
+    if (g && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      const ret = g.getBoundingClientRect();
+      if (!entrarNa(g.dataset.chave, { x: ret.left + ret.width / 2, y: ret.top + ret.height / 2 })) abrir(g.dataset.chave);
+    }
   });
   palco.addEventListener('click', e => { if (e.target === palco) afastar(); });
   fechar.addEventListener('click', afastar);
