@@ -55,32 +55,45 @@ void main(){
 // Quanto o desenho passa da palavra, em alturas de letra: o fogo precisa de espaço em cima.
 const FOLGA = { cima: 1.05, lado: .45, baixo: .35 };
 
-export function palavraEmChamas(palavra) {
+const CHAMAS = { classe: 'em-chamas', cor: COR, folga: FOLGA };
+export const palavraEmChamas = palavra => palavraViva(palavra, CHAMAS);
+
+// Uma palavra desenhada em WebGL por cima do texto de verdade. A receita diz como:
+//   classe: a do estilo.css; cor: o desenho (GLSL); folga: quanto ele passa da palavra, em alturas de letra;
+//   traco: opcional, engrossa a letra (em alturas de letra); nitidez: opcional, o mínimo de pontos do desenho por pixel;
+//   preparar(gl, prog): opcional, devolve { medir(c, medidas), quadro(gl, agora) } para o que for próprio da palavra.
+export function palavraViva(palavra, receita) {
   const letras = document.createElement('span');
   letras.textContent = palavra;
   letras.className = 'em-chamas-letras';
   const tela = document.createElement('canvas');
   tela.setAttribute('aria-hidden', 'true');
   const raiz = document.createElement('span');
-  raiz.className = 'em-chamas';
+  raiz.className = receita.classe;
   raiz.append(letras, tela);
   // Só começa depois de entrar na página e com a letra carregada.
   requestAnimationFrame(async () => {
     if (!raiz.isConnected) return;
     const s = getComputedStyle(letras);
     try { await document.fonts.load(`${s.fontWeight} 40px ${s.fontFamily}`, palavra); } catch { /* fica a letra reserva */ }
-    if (raiz.isConnected) acender(raiz, letras, tela, palavra);
+    if (raiz.isConnected) acender(raiz, letras, tela, palavra, receita);
   });
   return raiz;
 }
 
-function acender(raiz, letras, tela, palavra) {
+// As palavras acesas. Ao mudar de página, as que saíram dela largam a placa de vídeo: escondidas numa aba fechada,
+// elas não recebem aviso nenhum quando são tiradas.
+const acesas = new Map();
+addEventListener('hashchange', () => setTimeout(() => { for (const [raiz, apagar] of acesas) if (!raiz.isConnected) apagar(); }, 700));
+
+function acender(raiz, letras, tela, palavra, receita) {
+  const FOLGA = receita.folga;
   const gl = tela.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
   if (!gl) return;
   const peca = (tipo, fonte) => { const o = gl.createShader(tipo); gl.shaderSource(o, fonte); gl.compileShader(o); return o; };
   const prog = gl.createProgram();
   gl.attachShader(prog, peca(gl.VERTEX_SHADER, VERTICE));
-  gl.attachShader(prog, peca(gl.FRAGMENT_SHADER, COR));
+  gl.attachShader(prog, peca(gl.FRAGMENT_SHADER, receita.cor));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
   gl.useProgram(prog);
@@ -92,12 +105,13 @@ function acender(raiz, letras, tela, palavra) {
   for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const tempo = gl.getUniformLocation(prog, 't'), tamanho = gl.getUniformLocation(prog, 'em');
+  const proprio = receita.preparar?.(gl, prog);
 
   // A palavra desenhada numa imagem, no mesmo lugar e tamanho do texto da página.
   function medir() {
     const s = getComputedStyle(letras), em = parseFloat(s.fontSize), w = letras.offsetWidth, a = letras.offsetHeight;
     if (!w || !em) return;
-    const L = w + 2 * FOLGA.lado * em, A = a + (FOLGA.cima + FOLGA.baixo) * em, k = Math.min(devicePixelRatio || 1, 2);
+    const L = w + 2 * FOLGA.lado * em, A = a + (FOLGA.cima + FOLGA.baixo) * em, k = Math.min(Math.max(devicePixelRatio || 1, receita.nitidez || 1), 2);
     Object.assign(tela.style, { left: `${-FOLGA.lado * em}px`, top: `${-FOLGA.cima * em}px`, width: `${L}px`, height: `${A}px` });
     tela.width = Math.round(L * k); tela.height = Math.round(A * k);
     const molde = document.createElement('canvas'), c = molde.getContext('2d');
@@ -108,10 +122,12 @@ function acender(raiz, letras, tela, palavra) {
     const m = c.measureText(palavra), sobe = m.fontBoundingBoxAscent, desce = m.fontBoundingBoxDescent;
     const x = FOLGA.lado * em * k, y = FOLGA.cima * em * k + (a * k - sobe - desce) / 2 + sobe;
     c.fillStyle = '#f00'; c.fillText(palavra, x, y);
+    if (receita.traco) { c.strokeStyle = '#f00'; c.lineJoin = 'round'; c.lineWidth = receita.traco * em * k; c.strokeText(palavra, x, y); }
     // o halo: só a sombra da palavra, desenhada fora da imagem
     const longe = molde.width * 2;
     c.shadowColor = '#00f'; c.shadowBlur = em * k * .42; c.shadowOffsetX = longe; c.fillStyle = '#00f';
     c.fillText(palavra, x - longe, y);
+    proprio?.medir(c, { x, y, em: em * k, altura: tela.height, letras });
     gl.viewport(0, 0, tela.width, tela.height);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, molde);
     gl.uniform2f(tamanho, (em * k) / tela.width, (em * k) / tela.height);
@@ -119,7 +135,7 @@ function acender(raiz, letras, tela, palavra) {
     raiz.classList.add('acesa');   // a partir daqui a letra que se vê é a do desenho
   }
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches, comeco = performance.now() - 5000;
-  function pintar(agora) { gl.uniform1f(tempo, parado ? 5 : ((agora - comeco) / 1000) % 600); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  function pintar(agora) { gl.uniform1f(tempo, parado ? 5 : ((agora - comeco) / 1000) % 600); proprio?.quadro(gl, agora); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
   let laco = 0, ultimo = 0, visto = true;
   function rodar(agora) {
@@ -130,7 +146,7 @@ function acender(raiz, letras, tela, palavra) {
   }
   function seguir() { if (!laco && visto && !parado) laco = requestAnimationFrame(rodar); }
   // Saiu da página (outra aba do site): larga a placa de vídeo.
-  function apagar() { olho.disconnect(); regua.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+  function apagar() { acesas.delete(raiz); cancelAnimationFrame(laco); olho.disconnect(); regua.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); }
   const olho = new IntersectionObserver(es => {
     if (!raiz.isConnected) { cancelAnimationFrame(laco); laco = 0; apagar(); return; }
     visto = es.at(-1).isIntersecting; if (visto) seguir();
@@ -138,6 +154,7 @@ function acender(raiz, letras, tela, palavra) {
   const regua = new ResizeObserver(() => { if (raiz.isConnected) medir(); });
   tela.addEventListener('webglcontextlost', () => { visto = false; raiz.classList.remove('acesa'); });
   medir();
+  acesas.set(raiz, apagar);
   olho.observe(raiz); regua.observe(letras);
   seguir();
 }

@@ -7,7 +7,7 @@
 // v138 (pedido do usuário): só o jornal abre como um jornal de verdade, duas páginas lado a lado e a folha virando
 // presa na dobra do meio; e dá para mandar um PDF, que vira uma imagem por página antes de subir.
 
-import { perguntar } from './pergunta.js?v=159';
+import { perguntar } from './pergunta.js?v=160';
 
 const ESPERA = 1200; // tempo parado de escrever até salvar (ms)
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
