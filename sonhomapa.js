@@ -8,16 +8,16 @@
 // respondem ao mouse. Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 // Olha-se em volta arrastando; a rodinha do mouse (ou dois dedos) aproxima e afasta.
 
-import { ligarMarENevoa } from './sonhomar.js?v=161';
-import { ligarMovimento } from './sonhovivo.js?v=161';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=161';
-import * as MUNDO from './sonhomundo.js?v=161';
+import { ligarMarENevoa } from './sonhomar.js?v=162';
+import { ligarMovimento } from './sonhovivo.js?v=162';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=162';
+import * as MUNDO from './sonhomundo.js?v=162';
 
 // O mundo, em unidades: W × H. A ilha de perto continua num quadro de 1600 × 900 (QW × HQ), como a imagem dela foi montada.
 const { W, H } = MUNDO;
 const QW = 1600, HQ = 900;
 const PASTA = './fundo/sonhar/continente/';
-const VERSAO = 'v=161';
+const VERSAO = 'v=162';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v, total) => `${((v / total) * 100).toFixed(4)}%`;
@@ -85,7 +85,8 @@ const comoTransform = v => `translate(${v.x.toFixed(2)}px, ${v.y.toFixed(2)}px) 
 // entrar(x, ponto): uma região do banco que tem um lugar com mapa "porta-<região>" (ex.: o Vale Verde, porta-floresta-4) não abre o
 // painel: a câmera vai até ela e o lugar se abre em tela cheia, rasgando de onde se clicou.
 export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, aoMudar = () => {}, entrar = null }) {
-  // (o pântano não é uma região no banco: é o lugar "O Pântano", que tem mapa = 'pantano')
+  // (o pântano não é uma região no banco: é o lugar "O Pântano", que tem mapa = 'pantano'; ele não tem mais cena, mas o
+  // texto dele continua no painel da região)
   const linhaDe = r => regioes.find(x => x.mapa === r.chave) || itens.find(x => x.mapa === r.chave) || null;
   const nomeDe = r => r.nome;
   // A região que é uma porta: um lugar ou uma estrutura com mapa = "porta-<região>" (o "mapa" não se repete no banco).
@@ -136,7 +137,7 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
     coisas.length ? h('ul', null, coisas.map(item)) : h('p', { class: 'sm-vazio' }, vazio));
   function preencher(r) {
     const linha = linhaDe(r);
-    const de = tipo => (linha ? itens.filter(x => x.tipo === tipo && Number(x.lugar_id) === Number(linha.id)) : []);
+    const de = tipo => (linha ? itens.filter(x => x.tipo === tipo && !x.oculto && Number(x.lugar_id) === Number(linha.id)) : []);
     const ligacao = x => { const href = hrefDe(x); return href ? h('a', { href }, x.nome) : h('span', null, x.nome); };
     const paragrafos = String(linha?.texto || '').split(/\n\s*\n/).filter(t => t.trim());
     const lugares = de('lugar');

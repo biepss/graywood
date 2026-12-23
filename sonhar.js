@@ -10,13 +10,13 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=161';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=161';
-import { tocarPeso, tocarFalha } from './sonho.js?v=161';
-import { emPassagem } from './nevoa.js?v=161';
-import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=161';
+import { TEMAS } from './temas.js?v=162';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=162';
+import { tocarPeso, tocarFalha } from './sonho.js?v=162';
+import { emPassagem } from './nevoa.js?v=162';
+import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=162';
 
-const VERSAO = 'v=161';
+const VERSAO = 'v=162';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -72,7 +72,9 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   let enderecos = new Map();          // caminho da foto no armazém -> endereço
   let portais = [], vagantes = [];
   const por = id => itens.find(x => x.id === Number(id));
-  const dos = tipo => itens.filter(x => x.tipo === tipo).sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+  const temCena = x => !!x && !x.oculto && ['lugar', 'criatura', 'estrutura'].includes(x.tipo);
+  // Os ocultos (coluna oculto: O Trono, O Refúgio e O Pântano, pedido do usuário) não têm cena nem aparecem nas listas.
+  const dos = tipo => itens.filter(x => x.tipo === tipo && !x.oculto).sort((a, b) => a.ordem - b.ordem || a.id - b.id);
 
   // ---------- Peças ----------
   function filme(p, classe, comecar) {
@@ -626,7 +628,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
 
   // O mapa (sonhomapa.js): as regiões são as linhas tipo regiao; clicar numa aproxima e mostra o que mora nela.
   function abrirMapa(jaEsta) {
-    const mapa = criarMapa({ h, regioes: dos('regiao'), itens, hrefDe: x => (['lugar', 'criatura', 'estrutura'].includes(x.tipo) ? `#sonhar/${x.id}` : null),
+    const mapa = criarMapa({ h, regioes: dos('regiao'), itens, hrefDe: x => (temCena(x) ? `#sonhar/${x.id}` : null),
       aoMudar: aberto => {
         if (cena?.id !== MAPA || mapaVivo !== mapa) return;
         voltar.hidden = !aberto;
@@ -953,14 +955,14 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     if (id === ESTRUTURAS) { abrirEstruturas(true); return; }
     if (id === MAPA) { abrirMapa(true); return; }
     const x = por(id);
-    if (x) abrirCena(x, true); else fecharCena(true);
+    if (temCena(x)) abrirCena(x, true); else fecharCena(true);
   }
 
   // ---------- Abrir e fechar ----------
   function abrir(alvo) {
     // Sem alvo (ou um que não abre nada, como um eco), é o mapa: ele é a casa do Sonhar.
     const seres = alvo === SERES, obras = alvo === ESTRUTURAS, x = alvo && !seres && !obras && alvo !== MAPA ? por(alvo) : null;
-    const abreCena = x && ['lugar', 'criatura', 'estrutura'].includes(x.tipo);
+    const abreCena = temCena(x);
     const mapa = !seres && !obras && !abreCena;
     if (!aberto) {
       aberto = true;
