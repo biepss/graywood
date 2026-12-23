@@ -10,11 +10,11 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=148';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=148';
-import { tocarPeso, tocarFalha } from './sonho.js?v=148';
-import { emPassagem } from './nevoa.js?v=148';
-import { criarMapa } from './sonhomapa.js?v=148';
+import { TEMAS } from './temas.js?v=149';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=149';
+import { tocarPeso, tocarFalha } from './sonho.js?v=149';
+import { emPassagem } from './nevoa.js?v=149';
+import { criarMapa } from './sonhomapa.js?v=149';
 
 const VERSAO = 'v=148';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -28,13 +28,16 @@ const PAISAGENS = { livros: '42% 70%', pantano: '52% 50%', campos: '45% 60%', fu
   // como fundo ganha o botão de trocar entre o dia e a noite (ver parDiaNoite).
   'yggdrasil-dia': '43% 35%', 'yggdrasil-noite': '43% 35%',
   // O Vale Verde (Overgrown Magic Forest, da Czepeku): é para onde leva a floresta da esquerda do mapa.
-  'vale-verde-dia': '50% 50%', 'vale-verde-noite': '50% 50%' };
+  'vale-verde-dia': '50% 50%', 'vale-verde-noite': '50% 50%',
+  // A Casa no riacho (Serene Lakeside, da Czepeku): ainda sem lugar certo no mapa.
+  'casa-no-riacho-dia': '35% 60%', 'casa-no-riacho-noite': '35% 60%' };
 const LIVRES = [...Object.keys(PAISAGENS), ...Object.keys(TEMAS)];
 // Como cada paisagem se chama na hora de escolher.
 const NOMES = { livros: 'Livros', pantano: 'Pântano', campos: 'Campos', fumo: 'Fumaça', lago: 'Lago', nuvens: 'Nuvens', cosmos: 'Cosmos', sonhos: 'Sonhos', pesadelos: 'Pesadelos', abismo: 'Tinta na água',
   arvore: 'Árvore', enso: 'Sol vermelho', olhos: 'Olhos', velas: 'Velas', chuva: 'Chuva', seda: 'Seda', vinhas: 'Vinhas', corvos: 'Corvos', mariposas: 'Mariposa', vale: 'Vale', cha: 'Chá', pulso: 'Bolhas', fada: 'Fada', tinta: 'Tinta',
   'yggdrasil-dia': 'Yggdrasil (dia)', 'yggdrasil-noite': 'Yggdrasil (noite)',
-  'vale-verde-dia': 'Vale Verde (dia)', 'vale-verde-noite': 'Vale Verde (noite)' };
+  'vale-verde-dia': 'Vale Verde (dia)', 'vale-verde-noite': 'Vale Verde (noite)',
+  'casa-no-riacho-dia': 'Casa no riacho (dia)', 'casa-no-riacho-noite': 'Casa no riacho (noite)' };
 // Paisagem com versão de dia e de noite ("x-dia" e "x-noite"): devolve as duas, ou null.
 const parDiaNoite = nome => {
   const m = /^(.+)-(dia|noite)$/.exec(nome || '');
