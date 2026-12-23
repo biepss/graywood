@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=154';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=154';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=154';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=154';
+import { perguntar } from './pergunta.js?v=155';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=155';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=155';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=155';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -217,7 +217,7 @@ function calcular(f, poderes, vinc) {
 
   return {
     nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque, recurso, maestria, modCon: modDe('con'),
-    iniciativa: pericia('Iniciativa').total, passiva: pericia('Percepção').passiva,
+    iniciativa: pericia('Iniciativa').total, passiva: pericia('Percepção').passiva, investigacaoPassiva: pericia('Investigação').passiva,
   };
 }
 
@@ -515,6 +515,7 @@ export function painelFichaJogo(linha, ctx) {
       tile('CA', () => ({ texto: c.ca, dica: c.caTexto })),
       tile('Iniciativa', () => ({ texto: fmt(c.iniciativa), dica: c.pericia('Iniciativa').dica })),
       tile('Percepção passiva', () => ({ texto: c.passiva, dica: c.pericia('Percepção').dicaPassiva })),
+      tile('Investigação passiva', () => ({ texto: c.investigacaoPassiva, dica: c.pericia('Investigação').dicaPassiva })),
       tile('Movimento', () => `${c.movimento} m`),
       tile('Proficiência', () => fmt(c.proficiencia)),
       f.recursos.filter(r => r !== pm).map(r => quadroRecurso(r, r.nome || 'Recurso')));

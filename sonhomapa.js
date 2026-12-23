@@ -8,16 +8,16 @@
 // respondem ao mouse. Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 // Olha-se em volta arrastando; a rodinha do mouse (ou dois dedos) aproxima e afasta.
 
-import { ligarMarENevoa } from './sonhomar.js?v=154';
-import { ligarMovimento } from './sonhovivo.js?v=154';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=154';
-import * as MUNDO from './sonhomundo.js?v=154';
+import { ligarMarENevoa } from './sonhomar.js?v=155';
+import { ligarMovimento } from './sonhovivo.js?v=155';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=155';
+import * as MUNDO from './sonhomundo.js?v=155';
 
 // O mundo, em unidades: W × H. A ilha de perto continua num quadro de 1600 × 900 (QW × HQ), como a imagem dela foi montada.
 const { W, H } = MUNDO;
 const QW = 1600, HQ = 900;
 const PASTA = './fundo/sonhar/continente/';
-const VERSAO = 'v=154';
+const VERSAO = 'v=155';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v, total) => `${((v / total) * 100).toFixed(4)}%`;
@@ -47,7 +47,7 @@ const REGIOES = [
   { chave: 'floresta-4', nome: NOMES_DO_MAPA['floresta-4'], ...terra('floresta-4') },
   { chave: 'floresta-2', nome: NOMES_DO_MAPA['floresta-2'], ...terra('floresta-2') },
   { chave: 'pantano', nome: 'Pântano', ...terra('pantano') },
-  // só uma porta para a cena; o nome não está pintado no mapa, então aparece ao passar o mouse
+  // só uma porta para a cena; o nome não está pintado no mapa, então é escrito aqui
   { chave: 'casa-no-riacho', nome: 'Casa no riacho', ...terra('casa-no-riacho'), porta: true, letreiro: [2330, 3345] },
 ];
 const caixaDe = r => ({ x: r.foco[0], y: r.foco[1], w: r.foco[2], h: r.foco[3] });
@@ -94,6 +94,8 @@ export function criarMapa({ h, regioes = [], itens = [], hrefDe = () => null, ao
 
   // Embaixo, o mapa: ele todo pequeno (já aparece de longe) e os ladrilhos nítidos por cima, e a ilha do Jardim.
   const terreno = h('img', { class: 'sm-camada sm-terreno', src: `${PASTA}inteiro.webp?${VERSAO}`, alt: '', draggable: 'false', decoding: 'async' });
+  // Se a imagem chegou cortada (a conexão caiu no meio), o navegador guarda a cópia ruim e o mapa ficaria em branco: busca outra vez, com outro endereço.
+  terreno.decode().catch(() => { terreno.src = `${PASTA}inteiro.webp?${VERSAO}&denovo=${Date.now()}`; });
   const ladrilhos = h('div', { class: 'sm-ladrilhos', 'aria-hidden': 'true' });
   const mini = h('img', { class: 'sm-ilha-mini', src: IMAGEM, alt: '', draggable: 'false', decoding: 'async',
     style: `left:${pct(MINI.x, W)};top:${pct(MINI.y, H)};width:${pct(MINI.w, W)}` });
