@@ -24,8 +24,20 @@ uniform vec2 uTam;       // o tamanho do mapa em unidades do desenho
 uniform vec2 uDe;        // onde o canto de cima à esquerda fica, nessas unidades (o mar da ilha de perto é o mesmo do mapa)
 uniform float uT;
 uniform sampler2D uCosta; // r: perto da costa, g: um pouco mais longe, b: bem longe (borrões da terra)
+uniform sampler2D uDoce;  // rios e lagos: rg = direção da correnteza, b = quanto é água doce
+uniform float uTemDoce, uClima;   // uClima: 1 no mundo grande (gelo no norte, água morna no sul)
 ${RUIDO}
 float nuvem(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * ruido(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; } return s; }
+// Células (Voronoi): x = distância ao centro mais perto, y = folga até a borda com a vizinha, z = um acaso da célula.
+vec3 celula(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(float(x), float(y)), c = o + vec2(acaso(i + o), acaso(i + o + 31.7)) * 0.85 + 0.075;
+    float d = length(c - f);
+    if (d < d1) { d2 = d1; d1 = d; id = acaso(i + o + 7.1); } else if (d < d2) d2 = d;
+  }
+  return vec3(d1, d2 - d1, id);
+}
 // As ondas: muitas ondas somadas, cada uma vinda de um lado (quase todas com o vento, de cima à esquerda),
 // com crista fina e vale largo; as compridas (o mar de fundo) andam mais depressa que as curtas, como no mar de
 // verdade. agito: quanto vento há ali (as ondas curtas crescem com ele; nas calmarias a água fica quase lisa).
@@ -59,6 +71,12 @@ void main() {
   agua = mix(agua, vec3(0.16, 0.44, 0.49), rasinho * 0.85);
   agua = mix(agua, vec3(0.27, 0.46, 0.43), rasinho * 0.3 * smoothstep(0.3, 0.8, ruido(p * 0.045)));
   agua *= 0.88 + 0.24 * ruido(p * 0.006 + vec2(uT * 0.02, 0.0));   // manchas grandes de correnteza
+  // a beira da plataforma: onde o raso acaba, a água escurece de repente (o fundo some)
+  agua *= 1.0 - 0.12 * smoothstep(0.03, 0.09, c.b) * (1.0 - smoothstep(0.1, 0.22, c.b)) * uClima;
+  // o clima: mar morno e turquesa no sul, frio e cinza-azulado no norte
+  float morno = smoothstep(3800.0, 5200.0, p.y) * uClima, frio = (1.0 - smoothstep(450.0, 1050.0, p.y)) * uClima;
+  agua = mix(agua, vec3(0.08, 0.42, 0.48), rasinho * morno * 0.55);
+  agua = mix(agua, agua * vec3(0.8, 0.92, 1.0) + vec3(0.03, 0.04, 0.05), frio * 0.7);
 
   // A terra fica acima do mar: faz sombra na água, do lado oposto ao resto de luz (que vem do alto, à esquerda).
   float sombra = texture2D(uCosta, clamp(m - vec2(7.0, 9.0) / uTam, 0.0, 1.0)).r;
@@ -98,6 +116,51 @@ void main() {
   cor *= 1.0 - 0.18 * smoothstep(0.3, 0.5, c.r) * (1.0 - smoothstep(0.22 + vai, 0.44 + vai, c.r));   // a areia molhada
   espuma += smoothstep(1.45, 1.8, h0) * 0.45 * rendado * (1.0 - raso) * smoothstep(0.9, 1.3, agito);   // carneirinhos onde venta
   cor = mix(cor, vec3(0.82, 0.87, 0.94), clamp(espuma, 0.0, 1.0) * 0.75);
+
+  // O gelo do norte: placas soltas (células, como gelo de verdade quebrado), com canais de água entre elas, que andam
+  // devagar; mais juntas e maiores perto do polo, poucas e pequenas onde o frio acaba.
+  if (frio > 0.01) {
+    vec2 q = p + vec2(uT * 0.8, uT * 0.25);
+    float quer = frio * 1.15 + c.b * 0.25 - 0.2 + 0.5 * (nuvem(q * 0.0035) - 0.5);
+    float placa = 0.0, borda = 0.0;
+    for (int k = 0; k < 2; k++) {
+      float esc = k == 0 ? 0.011 : 0.03;
+      vec3 v = celula(q * esc + float(k) * 7.7);
+      float fica = step(v.z, quer - float(k) * 0.12);
+      float s = smoothstep(0.05, 0.1, v.y) * fica;
+      borda = max(borda, smoothstep(0.0, 0.05, v.y) * fica * (1.0 - s));
+      placa = max(placa, s);
+    }
+    vec3 corGelo = mix(vec3(0.76, 0.85, 0.93), vec3(0.93, 0.96, 1.0), ruido(q * 0.12)) * (0.88 + 0.2 * difusa);
+    cor = mix(cor, vec3(0.3, 0.52, 0.64), borda * 0.6);
+    cor = mix(cor, corGelo, placa);
+  }
+  // Os rios e os lagos (aparecem pelos buracos do terreno): água doce, mais verde; nos rios as ondinhas
+  // descem com a correnteza, nos lagos o vento faz ondinhas lentas e o céu se espelha.
+  if (uTemDoce > 0.5) {
+    vec4 dz = texture2D(uDoce, clamp(m, 0.0, 1.0));
+    float doce = smoothstep(0.04, 0.3, dz.b);
+    if (doce > 0.001) {
+      vec2 fl = (dz.rg - 128.0 / 255.0) * 2.0;
+      float vel = clamp(length(fl) * 1.2, 0.0, 1.0);
+      float t1 = fract(uT * 0.2), t2 = fract(uT * 0.2 + 0.5), pf = abs(t1 - 0.5) * 2.0;
+      vec2 a1 = p - fl * t1 * 18.0, a2 = p - fl * t2 * 18.0 + vec2(5.3, 2.1);
+      float r1 = ruido(a1 * 0.32) * 0.55 + ruido(a1 * 0.85) * 0.3 + ruido(a1 * 2.1) * 0.15;
+      float r2 = ruido(a2 * 0.32) * 0.55 + ruido(a2 * 0.85) * 0.3 + ruido(a2 * 2.1) * 0.15;
+      float corre = mix(r1, r2, pf);
+      float lago = ruido(p * 0.1 + vec2(uT * 0.05, uT * 0.03)) * 0.55 + ruido(p * 0.3 - vec2(uT * 0.06, -uT * 0.05)) * 0.3 + ruido(p * 0.9 + vec2(uT * 0.1, 0.0)) * 0.15;
+      float o = mix(lago, corre, vel);
+      float fundo = smoothstep(0.35, 1.0, dz.b);
+      vec3 cd = mix(vec3(0.15, 0.33, 0.33), vec3(0.06, 0.19, 0.24), fundo);
+      cd = mix(cd, cd * vec3(0.85, 0.95, 1.05), frio);
+      cd *= 0.86 + 0.28 * o;
+      vec3 ceuD = mix(vec3(0.3, 0.38, 0.62), vec3(0.6, 0.66, 0.9), o);
+      cd += ceuD * (0.1 + 0.08 * (1.0 - vel));
+      cd += vec3(0.75, 0.82, 1.0) * pow(smoothstep(0.62, 0.95, o), 3.0) * (0.3 + 0.25 * vel);   // brilhos
+      cd = mix(cd, vec3(0.75, 0.84, 0.86), smoothstep(0.85, 1.0, corre) * vel * 0.35);           // espuminha na correnteza
+      cor = mix(cor, cd, doce);
+    }
+  }
   gl_FragColor = vec4(cor, 1.0);
 }`;
 
@@ -190,7 +253,7 @@ function mapaDaCosta(caminhos, W, H, imagens = []) {
 // (a câmera), raiz é o mapa inteiro (quando sai da página, tudo para). Devolve false se não houver WebGL.
 // telaNevoa é opcional; ativo() diz se vale desenhar agora (um mar escondido atrás de outro não precisa).
 // antes(agora) roda no começo de cada quadro: é onde o mapa anda, para o mar ler a posição já do mesmo quadro.
-export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos, imagens = [], W, H, ativo = () => true, antes = null, ondas = null }) {
+export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos = [], imagens = [], W, H, ativo = () => true, antes = null, ondas = null, costaPronta = null, doce = null, clima = 0 }) {
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const opcoes = { antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false };
   const glMar = telaMar.getContext('webgl', { ...opcoes, alpha: false });
@@ -199,12 +262,28 @@ export function ligarMarENevoa({ telaMar, telaNevoa = null, mapa, raiz, caminhos
   let mar, nevoa;
   try { mar = programa(glMar, MAR); nevoa = glNevoa ? programa(glNevoa, NEVOA) : null; } catch (erro) { console.warn('Mar do Sonhar:', erro); return false; }
 
-  const costa = mapaDaCosta(caminhos, W, H, imagens);
+  // a costa: pronta (uma imagem com os três borrões, no mapa grande) ou calculada aqui
+  const filtros = () => { for (const [k, v] of [[glMar.TEXTURE_MIN_FILTER, glMar.LINEAR], [glMar.TEXTURE_MAG_FILTER, glMar.LINEAR], [glMar.TEXTURE_WRAP_S, glMar.CLAMP_TO_EDGE], [glMar.TEXTURE_WRAP_T, glMar.CLAMP_TO_EDGE]]) glMar.texParameteri(glMar.TEXTURE_2D, k, v); };
+  glMar.pixelStorei(glMar.UNPACK_COLORSPACE_CONVERSION_WEBGL, glMar.NONE);
+  glMar.pixelStorei(glMar.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const tex = glMar.createTexture();
+  glMar.activeTexture(glMar.TEXTURE0);
   glMar.bindTexture(glMar.TEXTURE_2D, tex);
-  glMar.texImage2D(glMar.TEXTURE_2D, 0, glMar.RGBA, costa.w, costa.h, 0, glMar.RGBA, glMar.UNSIGNED_BYTE, costa.pixels);
-  for (const [k, v] of [[glMar.TEXTURE_MIN_FILTER, glMar.LINEAR], [glMar.TEXTURE_MAG_FILTER, glMar.LINEAR], [glMar.TEXTURE_WRAP_S, glMar.CLAMP_TO_EDGE], [glMar.TEXTURE_WRAP_T, glMar.CLAMP_TO_EDGE]]) glMar.texParameteri(glMar.TEXTURE_2D, k, v);
+  if (costaPronta) glMar.texImage2D(glMar.TEXTURE_2D, 0, glMar.RGBA, glMar.RGBA, glMar.UNSIGNED_BYTE, costaPronta);
+  else { const costa = mapaDaCosta(caminhos, W, H, imagens); glMar.texImage2D(glMar.TEXTURE_2D, 0, glMar.RGBA, costa.w, costa.h, 0, glMar.RGBA, glMar.UNSIGNED_BYTE, costa.pixels); }
+  filtros();
   glMar.uniform1i(mar('uCosta'), 0);
+  // a água doce (rios e lagos), se houver
+  glMar.uniform1f(mar('uTemDoce'), doce ? 1 : 0);
+  glMar.uniform1f(mar('uClima'), clima);
+  glMar.uniform1i(mar('uDoce'), 1);
+  const texDoce = glMar.createTexture();
+  glMar.activeTexture(glMar.TEXTURE1);
+  glMar.bindTexture(glMar.TEXTURE_2D, texDoce);
+  if (doce) glMar.texImage2D(glMar.TEXTURE_2D, 0, glMar.RGBA, glMar.RGBA, glMar.UNSIGNED_BYTE, doce);
+  else glMar.texImage2D(glMar.TEXTURE_2D, 0, glMar.RGBA, 1, 1, 0, glMar.RGBA, glMar.UNSIGNED_BYTE, new Uint8Array([128, 128, 0, 255]));
+  filtros();
+  glMar.activeTexture(glMar.TEXTURE0);
   // ondas: { de: [x, y], tam: [w, h] } põe este mar no mesmo lugar e na mesma escala de outro (sem isso, o próprio W × H)
   glMar.uniform2f(mar('uTam'), ...(ondas?.tam || [W, H]));
   glMar.uniform2f(mar('uDe'), ...(ondas?.de || [0, 0]));
