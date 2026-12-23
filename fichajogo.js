@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=152';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=152';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=152';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=152';
+import { perguntar } from './pergunta.js?v=153';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=153';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=153';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=153';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -32,7 +32,7 @@ const PROGRESSAO = [
 ];
 
 const TIPOS_EFEITO = [
-  ['skill', 'Perícia'], ['attribute', 'Atributo'], ['ac', 'CA'], ['maxHp', 'PV máximo'], ['hpPerLevel', 'PV por nível'],
+  ['skill', 'Perícia'], ['passive', 'Perícia passiva'], ['attribute', 'Atributo'], ['ac', 'CA'], ['maxHp', 'PV máximo'], ['hpPerLevel', 'PV por nível'],
   ['attack', 'Ataques'], ['threat', 'Margem de ameaça'], ['maxResource', 'Máximo de recurso'], ['spell', 'Conjuração'],
   ['movement', 'Movimento'], ['carryCapacity', 'Peso carregável'],
 ];
@@ -139,7 +139,11 @@ function calcular(f, poderes, vinc) {
     }
     if (especializada) linhas.push('', `Treinada: ${fmt(simples)}`, `Especialização: × 2`);
     linhas.push('', `Total: ${fmt(total)}`);
-    return { total, treinada, especializada, k, prog, efs, dica: linhas.join('\n') };
+    // O valor passivo: 10 + a perícia + o que só vale para ele (ex.: o talento Observador).
+    const efsPassiva = de('passive').filter(e => e.pericia === nome), passiva = 10 + total + soma(efsPassiva);
+    const dicaPassiva = [`10 + ${nome} (${fmt(total)})`, ...efsPassiva.map(e => `• ${e.fonte}: ${fmt(num(e.bonus))}`), ...(efsPassiva.length ? [`Total: ${passiva}`] : [])].join('\n');
+    if (efsPassiva.length) linhas.push(`Passiva: ${passiva} (10 ${fmt(total)}${efsPassiva.map(e => `, ${e.fonte} ${fmt(num(e.bonus))}`).join('')})`);
+    return { total, treinada, especializada, k, prog, efs, passiva, dicaPassiva, dica: linhas.join('\n') };
   };
 
   // PV máximo: nível 1 + (níveis seguintes × (PV por nível + bônus por nível)) + bônus no máximo.
@@ -213,7 +217,7 @@ function calcular(f, poderes, vinc) {
 
   return {
     nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque, recurso, maestria, modCon: modDe('con'),
-    iniciativa: pericia('Iniciativa').total, passiva: 10 + pericia('Percepção').total,
+    iniciativa: pericia('Iniciativa').total, passiva: pericia('Percepção').passiva,
   };
 }
 
@@ -440,7 +444,7 @@ export function painelFichaJogo(linha, ctx) {
     const linhaEfeito = e => h('div', { class: 'fj-efeito' },
       escolha(e, 'tipo', TIPOS_EFEITO, 'Tipo do efeito'),
       e.tipo === 'attribute' && escolha(e, 'atributo', ATRIBUTOS.map(([k, s]) => [k, s]), 'Atributo', () => mudou()),
-      e.tipo === 'skill' && escolha(e, 'pericia', PERICIAS.map(([n]) => [n, n]), 'Perícia', () => mudou()),
+      (e.tipo === 'skill' || e.tipo === 'passive') && escolha(e, 'pericia', PERICIAS.map(([n]) => [n, n]), 'Perícia', () => mudou()),
       e.tipo === 'maxResource' && escolha(e, 'recurso', f.recursos.map(r => [r.id, r.nome || 'Recurso']), 'Recurso', () => mudou()),
       rotulado(e.tipo === 'attack' ? 'Acerto' : e.tipo === 'spell' ? 'CD' : e.tipo === 'threat' ? 'Aumento' : 'Bônus', campo(e, 'bonus', { tipo: 'number', rotulo: 'Bônus' })),
       e.tipo === 'attack' && rotulado('Dano', campo(e, 'dano', { rotulo: 'Dano extra (ex.: 1d6)', classe: 'fj-txt fj-curto' })),
@@ -479,7 +483,7 @@ export function painelFichaJogo(linha, ctx) {
     return [u.nome, custo && r ? `${custo} de ${r.nome}` : 'sem custo', u.vez && `uma vez por ${u.vez}`].filter(Boolean).join(' · ');
   };
   const resumoEfeitos = lista => {
-    const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, ac: () => 'CA', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
+    const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, passive: e => `${e.pericia} passiva`, ac: () => 'CA', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
       attack: () => 'ataques', spell: () => 'CD', movement: () => 'movimento', carryCapacity: () => 'carga', threat: () => 'ameaça',
       maxResource: e => `${f.recursos.find(r => r.id === e.recurso)?.nome || 'recurso'} máx.` };
     const partes = lista.filter(e => num(e.bonus) || e.dano).map(e => `${(nomes[e.tipo] || (() => e.tipo))(e)} ${fmt(num(e.bonus))}${e.dano ? ` +${e.dano}` : ''}${e.marcador ? '*' : ''}`);
@@ -510,7 +514,7 @@ export function painelFichaJogo(linha, ctx) {
       pm && quadroRecurso(pm, 'PM'),
       tile('CA', () => ({ texto: c.ca, dica: c.caTexto })),
       tile('Iniciativa', () => ({ texto: fmt(c.iniciativa), dica: c.pericia('Iniciativa').dica })),
-      tile('Percepção passiva', () => ({ texto: c.passiva, dica: `10 + Percepção (${fmt(c.pericia('Percepção').total)})` })),
+      tile('Percepção passiva', () => ({ texto: c.passiva, dica: c.pericia('Percepção').dicaPassiva })),
       tile('Movimento', () => `${c.movimento} m`),
       tile('Proficiência', () => fmt(c.proficiencia)),
       f.recursos.filter(r => r !== pm).map(r => quadroRecurso(r, r.nome || 'Recurso')));
@@ -980,7 +984,7 @@ export function painelFichaJogo(linha, ctx) {
   }
 
   function descreverEfeito(e) {
-    const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia || 'Perícia', ac: 'CA', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
+    const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia || 'Perícia', passive: `${e.pericia || 'Perícia'} passiva`, ac: 'CA', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
       attack: 'Acerto dos ataques', spell: 'CD de magia', movement: 'Movimento', carryCapacity: 'Peso carregável',
       threat: 'Margem de ameaça', maxResource: `${f.recursos.find(r => r.id === e.recurso)?.nome || 'Recurso'} máximo` }[e.tipo] || e.tipo;
     const marcador = e.marcador && f.marcadores.find(m => m.id === e.marcador)?.nome;
