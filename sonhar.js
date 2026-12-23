@@ -10,11 +10,11 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=145';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=145';
-import { tocarPeso, tocarFalha } from './sonho.js?v=145';
-import { emPassagem } from './nevoa.js?v=145';
-import { criarMapa } from './sonhomapa.js?v=145';
+import { TEMAS } from './temas.js?v=146';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=146';
+import { tocarPeso, tocarFalha } from './sonho.js?v=146';
+import { emPassagem } from './nevoa.js?v=146';
+import { criarMapa } from './sonhomapa.js?v=146';
 
 const VERSAO = 'v=109';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,11 +23,20 @@ const economiza = () => !!navigator.connection?.saveData;
 
 // As paisagens que um lugar (ou uma criatura) pode ter: as daqui e as cenas do Núcleo. O valor é a parte do
 // vídeo que fica à vista quando a tela é estreita.
-const PAISAGENS = { livros: '42% 70%', pantano: '52% 50%', campos: '45% 60%', fumo: '40% 60%', lago: '55% 50%', nuvens: '50% 60%', cosmos: '30% 50%', sonhos: '55% 50%', pesadelos: '50% 50%', abismo: '40% 50%' };
+const PAISAGENS = { livros: '42% 70%', pantano: '52% 50%', campos: '45% 60%', fumo: '40% 60%', lago: '55% 50%', nuvens: '50% 60%', cosmos: '30% 50%', sonhos: '55% 50%', pesadelos: '50% 50%', abismo: '40% 50%',
+  // O Reino de Yggdrasil (cenas animadas da Czepeku, pedido do usuário): um par dia/noite. Quem tem uma das duas
+  // como fundo ganha o botão de trocar entre o dia e a noite (ver parDiaNoite).
+  'yggdrasil-dia': '43% 35%', 'yggdrasil-noite': '43% 35%' };
 const LIVRES = [...Object.keys(PAISAGENS), ...Object.keys(TEMAS)];
 // Como cada paisagem se chama na hora de escolher.
 const NOMES = { livros: 'Livros', pantano: 'Pântano', campos: 'Campos', fumo: 'Fumaça', lago: 'Lago', nuvens: 'Nuvens', cosmos: 'Cosmos', sonhos: 'Sonhos', pesadelos: 'Pesadelos', abismo: 'Tinta na água',
-  arvore: 'Árvore', enso: 'Sol vermelho', olhos: 'Olhos', velas: 'Velas', chuva: 'Chuva', seda: 'Seda', vinhas: 'Vinhas', corvos: 'Corvos', mariposas: 'Mariposa', vale: 'Vale', cha: 'Chá', pulso: 'Bolhas', fada: 'Fada', tinta: 'Tinta' };
+  arvore: 'Árvore', enso: 'Sol vermelho', olhos: 'Olhos', velas: 'Velas', chuva: 'Chuva', seda: 'Seda', vinhas: 'Vinhas', corvos: 'Corvos', mariposas: 'Mariposa', vale: 'Vale', cha: 'Chá', pulso: 'Bolhas', fada: 'Fada', tinta: 'Tinta',
+  'yggdrasil-dia': 'Yggdrasil (dia)', 'yggdrasil-noite': 'Yggdrasil (noite)' };
+// Paisagem com versão de dia e de noite ("x-dia" e "x-noite"): devolve as duas, ou null.
+const parDiaNoite = nome => {
+  const m = /^(.+)-(dia|noite)$/.exec(nome || '');
+  return m && `${m[1]}-dia` in PAISAGENS && `${m[1]}-noite` in PAISAGENS ? { dia: `${m[1]}-dia`, noite: `${m[1]}-noite` } : null;
+};
 const nomeDaPaisagem = n => NOMES[n] || n[0].toUpperCase() + n.slice(1);
 function paisagem(nome) {
   const daqui = nome in PAISAGENS;
@@ -478,7 +487,24 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   function abrirCena(x, jaEsta) {
     const deCriatura = x.tipo === 'criatura', casa = deCriatura ? por(x.lugar_id) : null;
     const foto = fotoDe(x);
-    const p = paisagem(x.fundo) || paisagem(casa?.fundo) || (deCriatura ? daNatureza(x) : foto ? null : paisagem('nuvens'));
+    // Fundo com dia e noite: abre conforme a hora de quem olha (das 6h às 18h, dia) e um botão troca.
+    const par = parDiaNoite(x.fundo);
+    let turno = par ? ((hora => hora >= 6 && hora < 18)(new Date().getHours()) ? 'dia' : 'noite') : null;
+    const p = (par && paisagem(par[turno])) || paisagem(x.fundo) || paisagem(casa?.fundo) || (deCriatura ? daNatureza(x) : foto ? null : paisagem('nuvens'));
+    const fundoEl = h('div', { class: 'sonhar-cena-fundo' }, p ? [imagem(p.foto, p.foco), filme(p, 'sonhar-filme', true)] : imagem(foto));
+    const botaoTurno = par && h('button', { type: 'button', class: 'sonhar-origem-tipo sonhar-turno', onclick: () => trocarTurno() });
+    const rotularTurno = () => { botaoTurno.textContent = turno === 'dia' ? '☾ ver à noite' : '☀ ver de dia'; };
+    function trocarTurno() {
+      turno = turno === 'dia' ? 'noite' : 'dia';
+      rotularTurno();
+      const q = paisagem(par[turno]), velhos = [...fundoEl.children];
+      const novo = h('div', { class: 'sonhar-turno-camada' }, imagem(q.foto, q.foco), filme(q, 'sonhar-filme', true));
+      fundoEl.append(novo);
+      novo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: movimento() ? 1400 : 1, easing: 'ease-in-out' }).finished.then(() => {
+        for (const v of velhos) { for (const f of v.querySelectorAll?.('video') || []) { f.pause(); f.removeAttribute('src'); f.load(); } if (v.tagName === 'VIDEO') { v.pause(); v.removeAttribute('src'); v.load(); } v.remove(); }
+      });
+    }
+    if (botaoTurno) rotularTurno();
     // A criatura volta para de onde se chegou nela: o lugar onde vive ou a tela das criaturas.
     const volta = cena?.id === x.id ? cena.volta
       : casa && cena?.id === casa.id ? { href: `#sonhar/${casa.id}`, nome: casa.nome }
@@ -491,7 +517,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
     const paragrafos = String(x.texto || '').split(/\n\s*\n/).filter(t => t.trim()).map(t => h('p', null, t));
     const relato = paragrafos.length ? rolavel(h('div', { class: 'sonhar-relato' }, paragrafos)) : null;
     nova.el = h('section', { class: `sonhar-cena${deCriatura ? ` de-criatura de-${naturezaDe(x)}` : ''}${deCriatura && foto ? ' com-retrato' : ''}`, 'aria-label': x.nome },
-      h('div', { class: 'sonhar-cena-fundo' }, p ? [imagem(p.foto, p.foco), filme(p, 'sonhar-filme', true)] : imagem(foto)),
+      fundoEl,
       h('div', { class: 'sonhar-cena-veu' }),
       deCriatura && foto && h('div', { class: 'sonhar-retrato' }, imagem(foto)),
       soltos.map(v => v.el),
@@ -504,6 +530,7 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
         h('h2', null, x.nome),
         // De qual mitologia ela vem (coluna mitologia): logo abaixo do nome.
         x.mitologia && h('p', { class: 'sonhar-mitologia' }, x.mitologia),
+        botaoTurno,
         relato));
     vagantes.push(...soltos);
     trocarCena(nova, jaEsta);
