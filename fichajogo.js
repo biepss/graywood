@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=164';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=164';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=164';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=164';
+import { perguntar } from './pergunta.js?v=165';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=165';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=165';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=165';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -55,6 +55,10 @@ const ehBandoleira = i => /bandoleira/i.test(String(i.nome || ''));
 const CABE_NA_BANDOLEIRA = 5; // regra da mesa (o usuário pediu): a bandoleira leva no máximo 5 frascos
 
 const PARTES = [['ficha', 'Ficha'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['inventario', 'Inventário'], ['maestria', 'Maestria'], ['notas', 'Anotações']];
+
+// Um grupo de habilidades marcado com "aba" sai de Habilidades e ganha uma parte só dele (ex.: a Amanda).
+const comAba = f => f.grupos.filter(g => g.aba);
+const parteDoGrupo = g => `grupo-${g.id}`;
 
 const num = v => Number(v) || 0;
 const mod = total => Math.floor((total - 10) / 2);
@@ -857,7 +861,8 @@ export function painelFichaJogo(linha, ctx) {
       h('div', { class: 'grade-blocos' }, recursos, marcadores)];
   }
 
-  function parteHabilidades() {
+  // Com um grupo, desenha só ele (a parte própria); sem grupo, todos os que não têm parte própria.
+  function parteHabilidades(soDele = null) {
     const cartaoHabilidade = (g, it) => {
       const id = `h-${it.id}`;
       const emEdicao = editando.has(id);
@@ -889,7 +894,7 @@ export function painelFichaJogo(linha, ctx) {
     // Poderes sem Obsidiana entram no grupo Raça (regra do usuário: o que não cabe em outra categoria vai para Raça).
     const daRaca = poderes.filter(x => x.obsidiana == null).sort((a, b) => a.ordem - b.ordem);
     const grupoRaca = f.grupos.find(g => /^ra[çc]a$/i.test(g.nome.trim()));
-    const grupos = f.grupos.map(g => {
+    const grupos = f.grupos.filter(g => (soDele ? g === soDele : !g.aba)).map(g => {
       const id = `g-${g.id}`;
       const emEdicao = editando.has(id);
       return h('section', { class: 'fj-grupo' },
@@ -898,6 +903,10 @@ export function painelFichaJogo(linha, ctx) {
           botao(emEdicao ? 'Pronto' : 'Mudar grupo', () => { emEdicao ? editando.delete(id) : editando.add(id); desenhar(); }),
           emEdicao && botao('↑', mover(f.grupos, g, -1), 'discreto', 'Subir grupo'),
           emEdicao && botao('↓', mover(f.grupos, g, 1), 'discreto', 'Descer grupo'),
+          emEdicao && botao(g.aba ? 'Voltar para Habilidades' : 'Dar uma aba própria', () => {
+            g.aba = !g.aba; parte = g.aba ? parteDoGrupo(g) : 'habilidades';
+            sessionStorage.setItem('fj-parte', parte); editando.delete(id); mudou(true);
+          }, 'discreto'),
           emEdicao && botao('Apagar grupo', async () => {
             if (g.itens.length && !(await perguntar({
               titulo: `Apagar o grupo ${g.nome}?`,
@@ -970,6 +979,8 @@ export function painelFichaJogo(linha, ctx) {
         n !== 'raca' && botao(editando.has(id) ? 'Pronto' : `Efeitos gerais da Obsidiana ${n}`, () => { editando.has(id) ? editando.delete(id) : editando.add(id); desenhar(); }));
     });
 
+    const acoes = h('datalist', { id: 'fj-acoes' }, ['Ação padrão', 'Ação de movimento', 'Ação bônus', 'Ação livre', 'Ação completa', 'Reação'].map(v => h('option', { value: v })));
+    if (soDele) return [h('p', { class: 'papel' }, 'Clique para abrir; "Editar" muda o texto.'), grupos, acoes];
     return [
       h('p', { class: 'papel' }, 'Clique numa habilidade para abrir; "Editar" muda o texto e os efeitos (bônus que entram nas contas da ficha).'),
       grupos,
@@ -980,7 +991,7 @@ export function painelFichaJogo(linha, ctx) {
         f.grupos.push(g); editando.add(`g-${g.id}`); mudou(true);
       }),
       obsidianas,
-      h('datalist', { id: 'fj-acoes' }, ['Ação padrão', 'Ação de movimento', 'Ação bônus', 'Ação livre', 'Ação completa', 'Reação'].map(v => h('option', { value: v }))),
+      acoes,
     ];
   }
 
@@ -1106,8 +1117,11 @@ export function painelFichaJogo(linha, ctx) {
     const rotulo = ativo?.getAttribute('aria-label');
     const iguais = () => [...corpo.querySelectorAll(`[aria-label="${CSS.escape(rotulo)}"]`)];
     const qual = rotulo ? iguais().indexOf(ativo) : -1;
-    const conteudo = { ficha: parteFicha, combate: parteCombate, habilidades: parteHabilidades, inventario: parteInventario, maestria: parteMaestria, notas: parteNotas }[parte] || parteFicha;
-    const nav = h('nav', { class: 'fj-partes', 'aria-label': 'Partes da ficha' }, PARTES.map(([id, rotulo]) =>
+    const dele = comAba(f).find(g => parteDoGrupo(g) === parte);
+    if (!dele && !PARTES.some(([id]) => id === parte)) parte = 'ficha'; // a aba do grupo pode ter sido apagada
+    const partes = PARTES.flatMap(p => (p[0] === 'habilidades' ? [p, ...comAba(f).map(g => [parteDoGrupo(g), g.nome || 'Grupo'])] : [p]));
+    const conteudo = dele ? () => parteHabilidades(dele) : { ficha: parteFicha, combate: parteCombate, habilidades: () => parteHabilidades(), inventario: parteInventario, maestria: parteMaestria, notas: parteNotas }[parte] || parteFicha;
+    const nav = h('nav', { class: 'fj-partes', 'aria-label': 'Partes da ficha' }, partes.map(([id, rotulo]) =>
       h('button', { type: 'button', class: 'chip', 'aria-pressed': String(id === parte), onclick: () => { parte = id; sessionStorage.setItem('fj-parte', id); desenhar(); } }, rotulo)));
     corpo.replaceChildren(...cabecalho(), nav, h('div', { class: 'fj-parte' }, conteudo()),
       h('p', { class: 'fontes mec-origem' }, f.copia || '', f.copia ? ' · ' : '', 'Modelo da ficha La Magie.'));

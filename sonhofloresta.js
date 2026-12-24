@@ -5,8 +5,8 @@
 // Aqui fica a vida da cena: pétalas das cerejeiras caindo (as que caem no riacho descem boiando), o brilho da água
 // e a névoa das bordas. A máscara da água (floresta-leste-agua.png, 500 × 334) foi tirada das cores da imagem.
 
-export const IMAGEM_FLORESTA = './fundo/sonhar/floresta-leste.webp?v=164';
-const MASCARA_AGUA = './fundo/sonhar/floresta-leste-agua.png?v=164';
+export const IMAGEM_FLORESTA = './fundo/sonhar/floresta-leste.webp?v=165';
+const MASCARA_AGUA = './fundo/sonhar/floresta-leste-agua.png?v=165';
 export const IW = 2000, IH = 1336;
 
 // As cerejeiras (centro e raio, em pixels da imagem): de onde caem as pétalas.
