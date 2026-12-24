@@ -1,22 +1,22 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=166';
-import { montarCalendario, MESES } from './calendario.js?v=166';
-import { montarCompras } from './compras.js?v=166';
-import { painelFichaJogo } from './fichajogo.js?v=166';
-import { painelFinancas } from './financas.js?v=166';
-import * as musica from './musica.js?v=166';
-import { ICONES } from './icones.js?v=166';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=166';
-import { painelMapa } from './mapa.js?v=166';
-import { criarMural } from './mural.js?v=166';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=166';
-import { criarSonhar } from './sonhar.js?v=166';
-import { perguntar, avisarNaTela } from './pergunta.js?v=166';
-import { painelJornais } from './jornais.js?v=166';
-import { letreiroDoVesper } from './letreiro.js?v=166';
-import { cortarFoto } from './corte.js?v=166';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=167';
+import { montarCalendario, MESES } from './calendario.js?v=167';
+import { montarCompras } from './compras.js?v=167';
+import { painelFichaJogo } from './fichajogo.js?v=167';
+import { painelFinancas } from './financas.js?v=167';
+import * as musica from './musica.js?v=167';
+import { ICONES } from './icones.js?v=167';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=167';
+import { painelMapa } from './mapa.js?v=167';
+import { criarMural } from './mural.js?v=167';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=167';
+import { criarSonhar } from './sonhar.js?v=167';
+import { perguntar, avisarNaTela } from './pergunta.js?v=167';
+import { painelJornais } from './jornais.js?v=167';
+import { letreiroDoVesper } from './letreiro.js?v=167';
+import { cortarFoto } from './corte.js?v=167';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -41,6 +41,7 @@ const SECOES_FICHA = [
   ['Gostos e símbolos', 'gostos', 'Cores, comidas, lugares, manias e memórias'],
   ['Combate', 'combate', 'Como luta e com o quê'],
   ['Poderes', 'poderes', 'Os dons de cada Obsidiana'],
+  ['Habilidades', 'habilidades', 'O que faz em combate'],
   ['Restrições', 'restricoes', 'O que cada uma segura'],
   ['Segredos', 'segredos', 'Informações reservadas ao mestre'],
   ['Intimidade', 'intimidade', 'Conteúdo +18'],
@@ -406,13 +407,15 @@ function montarSecoes(p, campos) {
     const daSecao = campos.filter(c => c.secao === nome);
     const poderes = chave === 'poderes' ? d.poderes.filter(x => Number(x.pessoa_id) === p.id) : [];
     const restricoes = chave === 'restricoes' ? (d.restricoes || []).filter(x => Number(x.pessoa_id) === p.id) : [];
-    if (!daSecao.length && !poderes.length && !restricoes.length) continue;
+    const habilidades = chave === 'habilidades' ? (d.habilidades || []).filter(x => Number(x.pessoa_id) === p.id) : [];
+    if (!daSecao.length && !poderes.length && !restricoes.length && !habilidades.length) continue;
     // Nas Restrições, a conta é só a delas; o pacto e o resto ficam embaixo, sem entrar no número.
-    secoes.push({ chave, titulo: nome, descricao, quantos: restricoes.length || daSecao.length + poderes.length, adulto: chave === 'intimidade',
+    secoes.push({ chave, titulo: nome, descricao, quantos: restricoes.length || daSecao.length + poderes.length + habilidades.length, adulto: chave === 'intimidade',
       conteudo: () => {
         const todas = fotosDe(p);
         const daqui = todas.filter(f => f.secao === nome);
-        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), restricoes.length > 0 && listaRestricoes(restricoes), listaCampos(daSecao),
+        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), restricoes.length > 0 && listaRestricoes(restricoes),
+          habilidades.length > 0 && listaHabilidades(habilidades), listaCampos(daSecao),
           poderes.length > 0 && listaPoderes(p, poderes), leiturasDaSecao(p, nome)];
       } });
   }
@@ -476,6 +479,20 @@ function listaRestricoes(lista) {
           r.entrelinhas_porque && h('details', null, h('summary', null, 'De onde tirei isso'), h('p', null, r.entrelinhas_porque))),
         fontes(r.fontes)));
   }));
+}
+
+// ---------- Habilidades ----------
+// Tabela "habilidades": o que a pessoa sabe fazer em combate, separado por grupo (ex.: de dentro do Vesper, do lado de fora).
+function listaHabilidades(lista) {
+  const ordenadas = [...lista].sort((a, b) => a.ordem - b.ordem);
+  const dado = (rotulo, texto) => texto && h('div', null, h('dt', null, rotulo), h('dd', null, texto));
+  return [...agrupar(ordenadas, 'grupo')].map(([grupo, itens]) => h('section', { class: 'habilidades-grupo' },
+    h('h3', { class: 'grupo' }, grupo),
+    h('ul', { class: 'habilidades' }, itens.map(x => h('li', { class: 'habilidade' },
+      h('h4', null, x.nome, x.acao && h('span', { class: 'habilidade-acao' }, x.acao)),
+      h('p', null, x.faz),
+      (x.onde || x.custo || x.limite) && h('dl', null, dado('Onde', x.onde), dado('Custo', x.custo), dado('Atenção', x.limite)),
+      fontes(x.fontes))))));
 }
 
 // ---------- Poderes ----------
@@ -1486,8 +1503,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=166' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=166' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=167' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=167' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
