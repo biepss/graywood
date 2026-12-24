@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=163';
-import { pedirTema } from './musica.js?v=163';
+import { desenharTudo } from './render.js?v=164';
+import { pedirTema } from './musica.js?v=164';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -13,7 +13,7 @@ const CHAVE_PUBLICA = 'sb_publishable_-vRmHChd1NyE3JA3y8GOXg_uUUVpu-L';
 const TABELAS = {
   perfil: 'id', pessoas: 'id', relacoes: 'id', lugares: 'id', eventos: 'ordem',
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
-  poderes: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
+  poderes: 'ordem', restricoes: 'id', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
   calendario_estado: 'id', lembretes: 'id', compras: 'id', financas: 'id', negocios: 'id', negocios_meses: 'id', caixinhas: 'ordem', caixinhas_mov: 'id',
   despesas: 'id', despesas_pagamentos: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',

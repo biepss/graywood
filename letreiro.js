@@ -4,7 +4,7 @@
 //   - no fim, o "Hellsing" em gótica, queimando baixo (chamas.js).
 // O texto de verdade continua por baixo. Quem pediu menos movimento no aparelho vê tudo parado.
 
-import { palavraEmChamas, palavraViva } from './chamas.js?v=163';
+import { palavraEmChamas, palavraViva } from './chamas.js?v=164';
 
 const LUAR = `precision highp float;
 varying vec2 v; uniform sampler2D texto; uniform float t; uniform vec2 em;

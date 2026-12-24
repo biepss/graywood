@@ -1895,7 +1895,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
   --letra-maquina: 'Special Elite', 'Courier New', monospace;
   --letra-mao: 'Caveat Variable', 'Segoe Print', cursive;
   padding: 16px; margin: 0 0 18px; border-radius: 8px;
-  background: #2b1e12 url("fundo/mural/madeira.webp?v=163") 0 0 / 360px;
+  background: #2b1e12 url("fundo/mural/madeira.webp?v=164") 0 0 / 360px;
   box-shadow: 0 22px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 220, 170, .18), inset 0 -2px 4px rgba(0, 0, 0, .6);
 }
 .mural button:disabled, .mural input:disabled { opacity: 1; cursor: progress; }
@@ -1904,7 +1904,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .mural-vista {
   /* clip, e não hidden: com hidden o navegador rola o quadro por dentro ao levar um papel para a tela. */
   position: relative; overflow: hidden; overflow: clip; height: clamp(440px, calc(100dvh - 200px), 1100px); border-radius: 3px; isolation: isolate;
-  background: #57402a url("fundo/mural/cortica.webp?v=163") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
+  background: #57402a url("fundo/mural/cortica.webp?v=164") var(--cx, 0px) var(--cy, 0px) / calc(410px * var(--cz, 1));
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 160, .12);
   user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; outline: none;
 }
@@ -2009,7 +2009,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 
 .polaroide {
   width: 120px; padding: 8px 8px 3px; color: #2c2118; text-decoration: none;
-  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=163") center / cover;
+  background: #ece4d4 url("fundo/mural/papel-foto.webp?v=164") center / cover;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
 .polaroide-foto { display: block; position: relative; height: 116px; overflow: hidden; background: #2a211b; }
@@ -2025,7 +2025,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .pino { position: absolute; width: 24px; height: 50px; margin: -50px 0 0 -21px; filter: drop-shadow(4px 5px 2px rgba(0, 0, 0, .45)); }
 .fio-vermelho {
   position: absolute; left: 0; top: 0; height: 10px; margin-top: -5px; transform-origin: 0 50%; transition: opacity .25s;
-  background: url("fundo/mural/fio.webp?v=163") 0 50% / auto 100% repeat-x;
+  background: url("fundo/mural/fio.webp?v=164") 0 50% / auto 100% repeat-x;
 }
 /* Mouse em cima: fica aceso o que o fio liga, o resto recua. */
 .foca .m-papel:not(.acesa), .foca .polaroide:not(.acesa) { filter: brightness(.62) drop-shadow(2px 5px 5px rgba(0, 0, 0, .45)); }
@@ -2079,7 +2079,7 @@ button.tema-botao:hover, button.tema-botao[aria-expanded="true"] { border-color:
 .m-lugar {
   position: absolute; z-index: 1; display: grid; gap: 1px; width: max-content; max-width: 176px; padding: 11px 15px 10px;
   transform: rotate(var(--giro, 0deg)); transform-origin: 50% 15px; transition: filter .25s, scale .2s;
-  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=163") center / cover;
+  color: #2c2118; text-decoration: none; background: #e6dcc6 url("fundo/mural/papel-foto.webp?v=164") center / cover;
   border-top: 8px solid rgba(140, 34, 27, .82);
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .35)) drop-shadow(3px 8px 8px rgba(0, 0, 0, .45));
 }
@@ -3263,4 +3263,85 @@ button.pin-assunto[aria-pressed="true"] { border-color: var(--cor); background: 
   .corte-previas { grid-row: span 3; align-items: center; }
   .corte-ver-retrato { width: 80px; height: 102px; }
   .corte-ver-circulo { width: 50px; height: 50px; }
+}
+
+/* ---------- v164: a busca da aba Pessoas ---------- */
+.pessoas-busca { position: relative; max-width: 420px; margin: 0 0 18px; }
+.pessoas-busca-campo {
+  -webkit-appearance: none; appearance: none; font-size: max(16px, 1rem); line-height: 1.4;
+  padding: 10px 46px 10px 44px; border-radius: 999px; transition: border-color .3s, box-shadow .4s;
+}
+.pessoas-busca-campo::-webkit-search-cancel-button { display: none; }
+.pessoas-busca-campo::placeholder { color: var(--suave); opacity: 1; }
+.pessoas-busca-campo:focus { outline: none; border-color: var(--ouro); box-shadow: 0 0 24px -8px rgba(201, 164, 106, .6); }
+.pessoas-busca-lupa {
+  position: absolute; left: 16px; top: 50%; width: 18px; height: 18px; margin-top: -9px; pointer-events: none;
+  fill: none; stroke: var(--suave); stroke-width: 1.8; stroke-linecap: round; transition: stroke .3s;
+}
+.pessoas-busca:focus-within .pessoas-busca-lupa { stroke: var(--ouro); }
+.pessoas-busca-limpar {
+  position: absolute; right: 2px; top: 50%; width: 42px; height: 42px; margin-top: -21px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--suave); font-size: 1.8rem; line-height: 1;
+}
+.pessoas-busca-limpar:hover, .pessoas-busca-limpar:focus-visible { color: var(--ouro); }
+.pessoas-busca-limpar:focus-visible { outline: 2px solid var(--ouro); outline-offset: -5px; }
+.pessoas-busca-vazia { margin: 26px 0; color: var(--suave); }
+.pessoa-link .tambem { color: var(--ouro); }
+.painel.ja-chegou:not([hidden]) .grade > .carta { animation: none; }
+
+/* ---------- v164: as restrições (listaRestricoes em render.js) ----------
+   Uma corrente desce de selo em selo. Fechada: elos inteiros, de ferro. Já aberta: a corrente se parte e apaga. */
+.restricoes {
+  --elos: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='36'%3E%3Cdefs%3E%3ClinearGradient id='m' x1='0' x2='1'%3E%3Cstop stop-color='%2355515c'/%3E%3Cstop offset='.35' stop-color='%23b5afba'/%3E%3Cstop offset='.7' stop-color='%236d6874'/%3E%3Cstop offset='1' stop-color='%233b3842'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='1.5' width='10' height='21' rx='5' fill='none' stroke='url(%23m)' stroke-width='2.6'/%3E%3Crect x='6.7' y='18' width='2.8' height='18' rx='1.4' fill='url(%23m)'/%3E%3Crect x='6.7' y='-3' width='2.8' height='9' rx='1.4' fill='url(%23m)'/%3E%3C/svg%3E");
+  list-style: none; margin: 0 0 26px; padding: 0;
+}
+.restricao { display: grid; grid-template-columns: 58px minmax(0, 1fr); column-gap: 20px; }
+.restricao-corrente { position: relative; }
+.restricao-corrente::before {
+  content: ''; position: absolute; left: 50%; top: 56px; bottom: 0; width: 16px; margin-left: -8px;
+  background: var(--elos) center top / 16px 36px repeat-y; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+}
+.restricao:last-child .restricao-corrente::before { display: none; }
+.restricao-selo {
+  position: relative; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  font: 500 1.45rem/1 'Cinzel Variable', Georgia, serif; color: #a7a1ad;
+  background: radial-gradient(circle at 36% 28%, #3d3944, #1d1b21 70%); border: 2px solid #5c5763;
+  box-shadow: inset 0 0 0 4px #1a181d, inset 0 0 0 5px rgba(255, 255, 255, .09), 0 6px 16px -6px rgba(0, 0, 0, .9);
+}
+.restricao-corpo { min-width: 0; padding: 12px 0 34px; }
+.restricao:last-child .restricao-corpo { padding-bottom: 6px; }
+.restricao-corpo h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 6px; font-size: 1.12rem; }
+.restricao-corpo p { margin: 0; }
+.restricao-situacao {
+  font: 500 .74rem/1.5 'Cormorant Garamond Variable', Georgia, serif; letter-spacing: .04em;
+  padding: 1px 10px; border-radius: 999px; border: 1px solid var(--borda); color: var(--suave);
+}
+.restricao-corpo dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 22px; margin: 12px 0 0; }
+.restricao-corpo dt { font-size: .74rem; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); }
+.restricao-corpo dd { margin: 2px 0 0; font-size: .95rem; line-height: 1.45; }
+.restricao-corpo .nao-contado { color: var(--suave); font-style: italic; }
+.restricao-lida { margin-top: 14px; padding-left: 12px; border-left: 2px dashed var(--borda); font-size: .95rem; }
+.restricao-lida .etiqueta { margin: 0 8px 0 0; }
+.restricao-lida summary { width: fit-content; margin-top: 4px; cursor: pointer; font-size: .85rem; color: var(--suave); }
+.restricao-lida summary:hover { color: var(--ouro); }
+.restricao-lida details p { font-size: .9rem; color: var(--suave); }
+/* A de hoje: o selo aceso. */
+.restricao.hoje .restricao-selo {
+  color: #f3e3bd; border-color: var(--ouro); background: radial-gradient(circle at 36% 28%, #6b5230, #2a2118 72%);
+  box-shadow: inset 0 0 0 4px #1d1711, inset 0 0 0 5px rgba(240, 217, 164, .3), 0 0 26px -4px rgba(201, 164, 106, .65);
+}
+.restricao.hoje .restricao-situacao { color: var(--ouro); border-color: var(--ouro); }
+/* As que já caíram: selo apagado e a corrente partida no meio. */
+.restricao.aberta .restricao-selo { opacity: .5; border-style: dashed; }
+.restricao.aberta .restricao-corrente::before {
+  opacity: .4; -webkit-mask-image: linear-gradient(#000 30%, transparent 44%, transparent 58%, #000 72%); mask-image: linear-gradient(#000 30%, transparent 44%, transparent 58%, #000 72%);
+}
+/* A zero é a última: ferro avermelhado. */
+.restricao:last-child:not(.hoje) .restricao-selo { color: #d39a96; border-color: #7a3a37; background: radial-gradient(circle at 36% 28%, #45272a, #1d1618 70%); }
+@media (max-width: 640px) {
+  .restricao { grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; }
+  .restricao-selo { width: 44px; height: 44px; font-size: 1.15rem; }
+  .restricao-corrente::before { top: 43px; }
+  .restricao-corpo { padding: 8px 0 28px; }
+  .restricao-corpo dl { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }

@@ -1,22 +1,22 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=163';
-import { montarCalendario, MESES } from './calendario.js?v=163';
-import { montarCompras } from './compras.js?v=163';
-import { painelFichaJogo } from './fichajogo.js?v=163';
-import { painelFinancas } from './financas.js?v=163';
-import * as musica from './musica.js?v=163';
-import { ICONES } from './icones.js?v=163';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=163';
-import { painelMapa } from './mapa.js?v=163';
-import { criarMural } from './mural.js?v=163';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=163';
-import { criarSonhar } from './sonhar.js?v=163';
-import { perguntar, avisarNaTela } from './pergunta.js?v=163';
-import { painelJornais } from './jornais.js?v=163';
-import { letreiroDoVesper } from './letreiro.js?v=163';
-import { cortarFoto } from './corte.js?v=163';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=164';
+import { montarCalendario, MESES } from './calendario.js?v=164';
+import { montarCompras } from './compras.js?v=164';
+import { painelFichaJogo } from './fichajogo.js?v=164';
+import { painelFinancas } from './financas.js?v=164';
+import * as musica from './musica.js?v=164';
+import { ICONES } from './icones.js?v=164';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=164';
+import { painelMapa } from './mapa.js?v=164';
+import { criarMural } from './mural.js?v=164';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=164';
+import { criarSonhar } from './sonhar.js?v=164';
+import { perguntar, avisarNaTela } from './pergunta.js?v=164';
+import { painelJornais } from './jornais.js?v=164';
+import { letreiroDoVesper } from './letreiro.js?v=164';
+import { cortarFoto } from './corte.js?v=164';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -41,6 +41,7 @@ const SECOES_FICHA = [
   ['Gostos e símbolos', 'gostos', 'Cores, comidas, lugares, manias e memórias'],
   ['Combate', 'combate', 'Como luta e com o quê'],
   ['Poderes', 'poderes', 'Os dons de cada Obsidiana'],
+  ['Restrições', 'restricoes', 'O que cada uma segura'],
   ['Segredos', 'segredos', 'Informações reservadas ao mestre'],
   ['Intimidade', 'intimidade', 'Conteúdo +18'],
 ];
@@ -404,12 +405,14 @@ function montarSecoes(p, campos) {
   for (const [nome, chave, descricao] of [...SECOES_FICHA, ...extras.map((s, i) => [s, `extra-${i}`, ''])]) {
     const daSecao = campos.filter(c => c.secao === nome);
     const poderes = chave === 'poderes' ? d.poderes.filter(x => Number(x.pessoa_id) === p.id) : [];
-    if (!daSecao.length && !poderes.length) continue;
-    secoes.push({ chave, titulo: nome, descricao, quantos: daSecao.length + poderes.length, adulto: chave === 'intimidade',
+    const restricoes = chave === 'restricoes' ? (d.restricoes || []).filter(x => Number(x.pessoa_id) === p.id) : [];
+    if (!daSecao.length && !poderes.length && !restricoes.length) continue;
+    // Nas Restrições, a conta é só a delas; o pacto e o resto ficam embaixo, sem entrar no número.
+    secoes.push({ chave, titulo: nome, descricao, quantos: restricoes.length || daSecao.length + poderes.length, adulto: chave === 'intimidade',
       conteudo: () => {
         const todas = fotosDe(p);
         const daqui = todas.filter(f => f.secao === nome);
-        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), listaCampos(daSecao),
+        return [daqui.length > 0 && faixaFotos(p, daqui, todas, 'fotos-secao'), restricoes.length > 0 && listaRestricoes(restricoes), listaCampos(daSecao),
           poderes.length > 0 && listaPoderes(p, poderes), leiturasDaSecao(p, nome)];
       } });
   }
@@ -448,6 +451,31 @@ function montarSecoes(p, campos) {
       h('a', { href: `#arquivo/${Number(f.id)}` }, `nº ${f.id}`), ' · ', f.assunto || 'Sem assunto'))) });
   // O conteúdo +18 fica sempre por último.
   return [...secoes.filter(s => !s.adulto), ...secoes.filter(s => s.adulto)];
+}
+
+// ---------- Restrições ----------
+// Tabela "restricoes": cada uma é um selo preso à corrente, da maior para a zero. A marcada como "atual" é a de hoje;
+// os selos acima dela já se abriram (corrente partida) e os de baixo continuam fechados.
+// O que a história não contou fica vazio no banco e aparece como "Ainda não contado".
+function listaRestricoes(lista) {
+  const ordenadas = [...lista].sort((a, b) => b.numero - a.numero);
+  const hoje = ordenadas.find(r => r.atual)?.numero ?? null;
+  const dado = (rotulo, texto) => h('div', null, h('dt', null, rotulo),
+    h('dd', { class: texto ? null : 'nao-contado' }, texto || 'Ainda não contado'));
+  return h('ol', { class: 'restricoes' }, ordenadas.map(r => {
+    const situacao = hoje == null ? null : r.numero === hoje ? 'hoje' : r.numero > hoje ? 'aberta' : 'fechada';
+    return h('li', { class: `restricao ${situacao || ''}`, 'aria-current': situacao === 'hoje' ? 'true' : null },
+      h('div', { class: 'restricao-corrente', 'aria-hidden': 'true' }, h('span', { class: 'restricao-selo' }, String(r.numero))),
+      h('div', { class: 'restricao-corpo' },
+        h('h3', null, h('span', { class: 'esconder' }, `Restrição ${r.numero}: `), r.titulo,
+          situacao && h('span', { class: 'restricao-situacao' }, { hoje: 'Em vigor hoje', aberta: 'Já aberta', fechada: 'Ainda fechada' }[situacao])),
+        h('p', { class: r.libera ? null : 'nao-contado' }, r.libera || 'Ainda não contado'),
+        h('dl', null, dado('Continua preso', r.segura), dado('Quem solta', r.soltura), dado('Custo ou risco', r.risco)),
+        r.entrelinhas && h('div', { class: 'restricao-lida' },
+          h('p', null, h('span', { class: 'etiqueta entrelinhas', title: 'Leitura do Claude a partir do subtexto' }, 'nas entrelinhas'), r.entrelinhas),
+          r.entrelinhas_porque && h('details', null, h('summary', null, 'De onde tirei isso'), h('p', null, r.entrelinhas_porque))),
+        fontes(r.fontes)));
+  }));
 }
 
 // ---------- Poderes ----------
@@ -816,6 +844,18 @@ const GRUPOS_OCULTOS = new Set(['A loja do pai', 'Vargradia']);
 // Para pôr alguém num deles, a pessoa precisa ter exatamente esse nome na coluna grupo.
 const GRUPOS_FIXOS = ['Família da Sarah'];
 
+// A busca da aba Pessoas: qualquer pedaço do nome, sem ligar para acento, maiúscula ou sinais ("rekno" acha "Rek'no").
+// Também procura nos outros nomes da pessoa (coluna outros_nomes: "Valthar" acha o Malashar).
+// O texto fica guardado aqui porque a aba é refeita quando uma foto muda.
+let textoBuscaPessoas = '';
+const semSinais = texto => String(texto).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’`]/g, '')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function combinaCom(texto) {
+  const procurado = semSinais(texto);
+  // Só sinais ("???", o homem da máscara rachada): compara do jeito que foi escrito.
+  return procurado ? nome => semSinais(nome).includes(procurado) : nome => String(nome).includes(texto.trim());
+}
+
 function painelPessoas() {
   const d = estado.d;
   const visiveis = d.pessoas.filter(p => !ehProtagonista(p) && !GRUPOS_OCULTOS.has(p.grupo));
@@ -827,24 +867,90 @@ function painelPessoas() {
   const porGrupo = agrupar(visiveis, 'grupo');
   for (const g of GRUPOS_FIXOS) if (!porGrupo.has(g)) porGrupo.set(g, []);
   const ordenados = [...porGrupo].sort(([a], [b]) => posicao(a) - posicao(b));
-  const cartoes = pessoas => h('div', { class: 'grade' }, pessoas.map((p, i) => h('a', { class: 'cartao pessoa-link carta', href: `#pessoa/${p.id}`, style: `--i:${Math.min(i, 14)}` },
-    retrato(p, 'mini'),
-    h('div', null,
-      h('strong', null, seloVilao(p), p.nome),
-      situacaoVisivel(p.situacao) && h('span', { class: `situacao ${/^mort[oa]\b/i.test(p.situacao) ? 'morto' : ''}` }, situacaoVisivel(p.situacao)),
-      p.papel && h('span', { class: 'papel' }, p.papel)))));
+  // Para a busca: cada cartão com a pessoa dele, e cada título (de grupo ou de nível) com os cartões que ficam embaixo.
+  const fichas = [], titulos = [];
+  const cartoes = (pessoas, ...acima) => {
+    const itens = pessoas.map((p, i) => {
+      const tambem = h('span', { class: 'papel tambem', hidden: true });
+      const cartao = h('a', { class: 'cartao pessoa-link carta', href: `#pessoa/${p.id}`, style: `--i:${Math.min(i, 14)}` },
+        retrato(p, 'mini'),
+        h('div', null,
+          h('strong', null, seloVilao(p), p.nome),
+          situacaoVisivel(p.situacao) && h('span', { class: `situacao ${/^mort[oa]\b/i.test(p.situacao) ? 'morto' : ''}` }, situacaoVisivel(p.situacao)),
+          tambem,
+          p.papel && h('span', { class: 'papel' }, p.papel)));
+      const ficha = { p, cartao, tambem };
+      fichas.push(ficha);
+      return ficha;
+    });
+    const grade = h('div', { class: 'grade' }, itens.map(x => x.cartao));
+    for (const el of [grade, ...acima]) titulos.push({ el, itens });
+    return grade;
+  };
   for (const [grupo, pessoas] of ordenados) {
-    grupos.push(h('h3', { class: 'grupo' }, grupo));
-    if (!pessoas.length) { grupos.push(h('p', { class: 'papel' }, 'Ninguém cadastrado aqui ainda.')); continue; }
-    if (grupo !== 'O núcleo') { grupos.push(cartoes(pessoas)); continue; }
+    const titulo = h('h3', { class: 'grupo' }, grupo);
+    grupos.push(titulo);
+    if (!pessoas.length) {
+      const ninguem = h('p', { class: 'papel' }, 'Ninguém cadastrado aqui ainda.');
+      grupos.push(ninguem);
+      titulos.push({ el: titulo, itens: [] }, { el: ninguem, itens: [] });
+      continue;
+    }
+    if (grupo !== 'O núcleo') { grupos.push(cartoes(pessoas, titulo)); continue; }
     // O núcleo vem separado por nível, como nos círculos da aba Núcleo.
+    const antes = fichas.length;
     for (const nivel of [1, 2, 3, null]) {
       const deste = pessoas.filter(p => nivelNoNucleo(p) === nivel);
       if (!deste.length) continue;
-      grupos.push(h('h4', { class: 'subgrupo' }, nivel ? NOMES_CIRCULO[nivel] : 'Ainda sem nível'), cartoes(deste));
+      const subtitulo = h('h4', { class: 'subgrupo' }, nivel ? NOMES_CIRCULO[nivel] : 'Ainda sem nível');
+      grupos.push(subtitulo, cartoes(deste, subtitulo));
     }
+    titulos.push({ el: titulo, itens: fichas.slice(antes) });
   }
-  return painel('pessoas', 'Pessoas', 'Clique em alguém para abrir a ficha completa.', grupos);
+
+  const campo = h('input', { type: 'search', class: 'pessoas-busca-campo', 'aria-label': 'Procurar uma pessoa pelo nome', placeholder: 'Procurar pelo nome',
+    autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'go' });
+  const limpar = h('button', { type: 'button', class: 'pessoas-busca-limpar', 'aria-label': 'Limpar a busca', title: 'Limpar', hidden: true,
+    onclick: () => { campo.value = ''; filtrar(); campo.focus(); } }, '×');
+  const aviso = h('p', { class: 'esconder', role: 'status' });
+  const achados = () => fichas.filter(x => !x.cartao.hidden);
+  function filtrar() {
+    textoBuscaPessoas = campo.value;
+    const buscando = !!campo.value.trim(), combina = combinaCom(campo.value);
+    for (const x of fichas) {
+      const peloNome = !buscando || combina(x.p.nome);
+      const outro = peloNome ? null : (x.p.outros_nomes || []).find(combina);
+      x.cartao.hidden = !peloNome && !outro;
+      x.tambem.hidden = !outro;
+      x.tambem.textContent = outro ? `também ${outro}` : '';
+    }
+    for (const { el, itens } of titulos) el.hidden = buscando && itens.every(x => x.cartao.hidden);
+    limpar.hidden = !campo.value;
+    const n = achados().length;
+    aviso.textContent = !buscando ? '' : !n ? 'Ninguém com esse nome.' : n === 1 ? '1 pessoa' : `${n} pessoas`;
+    aviso.className = buscando && !n ? 'pessoas-busca-vazia' : 'esconder';
+  }
+  campo.addEventListener('input', () => {
+    // Quem já está na tela não "chega" de novo a cada letra; a chegada volta quando a aba reabre (mostrarRota).
+    secao.classList.add('ja-chegou');
+    filtrar();
+  });
+  campo.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Escape' && campo.value) { e.preventDefault(); campo.value = ''; filtrar(); }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const sobrou = achados();
+      if (campo.value.trim() && sobrou.length === 1) { campo.blur(); sobrou[0].cartao.click(); }
+    }
+  });
+  const busca = h('div', { class: 'pessoas-busca', role: 'search' },
+    s('svg', { class: 'pessoas-busca-lupa', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+      s('circle', { cx: 10.5, cy: 10.5, r: 6 }), s('path', { d: 'M15 15l5.5 5.5' })),
+    campo, limpar);
+  const secao = painel('pessoas', 'Pessoas', 'Clique em alguém para abrir a ficha completa.', busca, aviso, grupos);
+  if (textoBuscaPessoas) { campo.value = textoBuscaPessoas; filtrar(); }
+  return secao;
 }
 
 function redesenharPessoas() {
@@ -1380,8 +1486,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=163' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=163' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=164' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=164' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2774,7 +2880,10 @@ function mostrarRota(rolar) {
     abaMarcada = pessoa && !ehProtagonista(pessoa) ? 'pessoas' : 'visao';
   }
 
-  for (const p of document.querySelectorAll('.painel')) p.hidden = p.id !== `painel-${painelAtivo}`;
+  for (const p of document.querySelectorAll('.painel')) {
+    p.hidden = p.id !== `painel-${painelAtivo}`;
+    if (p.hidden) p.classList.remove('ja-chegou');
+  }
   if (painelAtivo !== 'ficha') window.dispatchEvent(new CustomEvent('cor-fundo', { detail: { cor: null } }));
   entrarNoTema(painelAtivo === 'ficha' ? pessoaAberta : null);
   // O Núcleo em 3D só anima com a aba aberta (fechada, não gasta bateria).
