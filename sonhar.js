@@ -10,13 +10,13 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=167';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=167';
-import { tocarPeso, tocarFalha } from './sonho.js?v=167';
-import { emPassagem } from './nevoa.js?v=167';
-import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=167';
+import { TEMAS } from './temas.js?v=168';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=168';
+import { tocarPeso, tocarFalha } from './sonho.js?v=168';
+import { emPassagem } from './nevoa.js?v=168';
+import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=168';
 
-const VERSAO = 'v=167';
+const VERSAO = 'v=168';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
