@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=169';
-import { pedirTema } from './musica.js?v=169';
+import { desenharTudo } from './render.js?v=170';
+import { pedirTema } from './musica.js?v=170';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -14,7 +14,7 @@ const TABELAS = {
   perfil: 'id', pessoas: 'id', relacoes: 'id', lugares: 'id', eventos: 'ordem',
   obsidianas: 'ordem', pendencias: 'id', conclusoes: 'id', fragmentos: 'id', fotos_legendas: 'ordem',
   poderes: 'ordem', restricoes: 'id', habilidades: 'ordem', vinculo_categorias: 'ordem', vinculos: 'id', objetivos: 'ordem', nucleo: 'circulo',
-  calendario_estado: 'id', lembretes: 'id', compras: 'id', financas: 'id', negocios: 'id', negocios_meses: 'id', caixinhas: 'ordem', caixinhas_mov: 'id',
+  calendario_estado: 'id', calendario_periodos: 'id', lembretes: 'id', compras: 'id', financas: 'id', negocios: 'id', negocios_meses: 'id', caixinhas: 'ordem', caixinhas_mov: 'id',
   despesas: 'id', despesas_pagamentos: 'id',
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',

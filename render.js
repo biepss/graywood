@@ -1,22 +1,22 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=169';
-import { montarCalendario, MESES } from './calendario.js?v=169';
-import { montarCompras } from './compras.js?v=169';
-import { painelFichaJogo } from './fichajogo.js?v=169';
-import { painelFinancas } from './financas.js?v=169';
-import * as musica from './musica.js?v=169';
-import { ICONES } from './icones.js?v=169';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=169';
-import { painelMapa } from './mapa.js?v=169';
-import { criarMural } from './mural.js?v=169';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=169';
-import { criarSonhar } from './sonhar.js?v=169';
-import { perguntar, avisarNaTela } from './pergunta.js?v=169';
-import { painelJornais } from './jornais.js?v=169';
-import { letreiroDoVesper } from './letreiro.js?v=169';
-import { cortarFoto } from './corte.js?v=169';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=170';
+import { montarCalendario, MESES } from './calendario.js?v=170';
+import { montarCompras } from './compras.js?v=170';
+import { painelFichaJogo } from './fichajogo.js?v=170';
+import { painelFinancas } from './financas.js?v=170';
+import * as musica from './musica.js?v=170';
+import { ICONES } from './icones.js?v=170';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=170';
+import { painelMapa } from './mapa.js?v=170';
+import { criarMural } from './mural.js?v=170';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=170';
+import { criarSonhar } from './sonhar.js?v=170';
+import { perguntar, avisarNaTela } from './pergunta.js?v=170';
+import { painelJornais } from './jornais.js?v=170';
+import { letreiroDoVesper } from './letreiro.js?v=170';
+import { cortarFoto } from './corte.js?v=170';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1505,8 +1505,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=169' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=169' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=170' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=170' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2588,7 +2588,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     perfil: [], pessoas: [], relacoes: [], lugares: [], eventos: [],
     obsidianas: [], pendencias: [], conclusoes: [], fragmentos: [], fotos_legendas: [],
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
-    calendario_estado: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [], despesas: [], despesas_pagamentos: [],
+    calendario_estado: [], calendario_periodos: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [], despesas: [], despesas_pagamentos: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
     mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_assuntos: [], investigacao_fios: [], investigacao_fotos: [], jornais: [], ...dados,
   };
@@ -2640,6 +2640,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     hoje: d.calendario_estado[0] || null,
     lembretes: d.lembretes,
     eventos: d.eventos,
+    periodos: d.calendario_periodos, // dias pintados de outra cor, como os de uma incursão
     // Embaixo do calendário, na mesma coluna: a lista de compras.
     extra: montarCompras({ lista: d.compras || [], api: opcoes.compras || null }),
     // Uma ficha que junta mais de uma pessoa (a Penélope, a Calypso e a Kali) guarda as outras datas

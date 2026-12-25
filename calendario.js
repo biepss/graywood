@@ -5,9 +5,10 @@
 // com um bolo e um brilho dourado: não se confundem com os dias importantes nem com os aniversários deles.
 // Um dia importante com nome de comemoração (coluna comemoracao da tabela eventos) também volta assim, com esse
 // nome, desde o próprio dia: é comemorado como um aniversário, no lugar do aniversário comum do dia importante.
+// Um período (tabela calendario_periodos, como uma incursão) pinta de verde todos os dias dele: ali não houve outros eventos.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { perguntar } from './pergunta.js?v=169';
+import { perguntar } from './pergunta.js?v=170';
 
 export const MESES = [
   ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],
@@ -79,8 +80,9 @@ function h(tag, atributos, ...filhos) {
 // eventos: a linha do tempo. Os que têm ano, mes e dia marcam o dia como importante (outra cor)
 // e aparecem no detalhe do dia, com link para o evento na Linha do tempo.
 // aniversarios: [{ nome, mes, dia, ano (de nascimento, se souber), href (a ficha) }].
+// periodos: a tabela calendario_periodos (titulo, nota, início, fim e o evento ligado, se houver).
 // extra: o que vai embaixo de tudo, na mesma coluna (a lista de compras); ele cuida de si mesmo.
-export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, aniversarios: listaAniversarios, extra, api }) {
+export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, aniversarios: listaAniversarios, periodos: listaPeriodos, extra, api }) {
   let hoje = linha ? dataDe(linha) : null;
   let lembretes = lista || [];
   const eventos = (listaEventos || []).filter(e => e.ano != null && e.mes != null && e.dia != null);
@@ -90,6 +92,10 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
   }));
   const lembrados = eventos.filter(e => !e.comemoracao);
   const aniversarios = [...(listaAniversarios || []), ...comemorados].filter(p => p.mes >= 1 && p.mes <= 12 && p.dia >= 1 && p.dia <= 30);
+  const periodos = (listaPeriodos || []).map(p => ({
+    ...p, inicio: numero({ ano: Number(p.ano_inicio), mes: Number(p.mes_inicio), dia: Number(p.dia_inicio) }),
+    fim: numero({ ano: Number(p.ano_fim), mes: Number(p.mes_fim), dia: Number(p.dia_fim) }),
+  }));
   anunciarClima(hoje, eventos, aniversarios);
   let escolhido = hoje || { ano: ANO_INICIAL, mes: 1, dia: 1 };
   let vendo = { ano: escolhido.ano, mes: escolhido.mes };
@@ -118,6 +124,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
 
   const doDia = d => lembretes.filter(l => igual(dataDe(l), d)).sort((a, b) => a.id - b.id);
   const eventosDoDia = d => eventos.filter(e => igual(dataDe(e), d)).sort((a, b) => a.ordem - b.ordem);
+  const periodosDoDia = d => periodos.filter(p => numero(d) >= p.inicio && numero(d) <= p.fim);
   // Aniversários: nos anos seguintes, o mesmo dia e mês de um dia importante volta marcado, para lembrar.
   const aniversariosDoDia = d => lembrados
     .filter(e => Number(e.mes) === d.mes && Number(e.dia) === d.dia && Number(e.ano) < d.ano)
@@ -180,19 +187,21 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       const marcos = eventosDoDia(d);
       const lembrancas = aniversariosDoDia(d);
       const festas = aniversariantes(d);
+      const emPeriodo = periodosDoDia(d);
       const fase = FASES.find(([comeco]) => comeco === dia);
       const ehHoje = igual(d, hoje);
       const passou = hoje && numero(d) < numero(hoje);
       const rotulo = [`${semanaDe(d)[0]}, ${nomeCurto(d)}`, ehHoje && 'hoje', marcos.length && 'dia importante',
+        ...emPeriodo.map(p => p.titulo),
         lembrancas.length && 'aniversário de um dia importante',
         ...festas.map(p => p.titulo || `aniversário de ${p.nome}`),
         fase && `começo da fase ${fase[2]}`,
         quantos && `${quantos} ${quantos > 1 ? 'lembretes' : 'lembrete'}`].filter(Boolean).join(', ');
-      const dicas = [...festas.map(p => `🎂 ${festa(p, d.ano)}`), ...marcos.map(e => e.titulo), ...lembrancas.map(e => `Faz ${anos(d.ano - e.ano)}: ${e.titulo}`)];
+      const dicas = [...festas.map(p => `🎂 ${festa(p, d.ano)}`), ...marcos.map(e => e.titulo), ...emPeriodo.map(p => (p.nota ? `${p.titulo}: ${p.nota}` : p.titulo)), ...lembrancas.map(e => `Faz ${anos(d.ano - e.ano)}: ${e.titulo}`)];
       casas.push(h('button', {
         type: 'button', 'data-foco': `dia-${dia}`, 'aria-pressed': String(igual(d, escolhido)), 'aria-label': rotulo,
         title: dicas.length ? dicas.join('\n') : null,
-        class: `cal-dia${ehHoje ? ' hoje' : ''}${passou ? ' passou' : ''}${quantos ? ' tem-lembrete' : ''}${marcos.length ? ' importante' : ''}${lembrancas.length && !marcos.length ? ' aniversario' : ''}${festas.length ? ' nascimento' : ''}`,
+        class: `cal-dia${ehHoje ? ' hoje' : ''}${passou ? ' passou' : ''}${emPeriodo.length ? ' periodo' : ''}${quantos ? ' tem-lembrete' : ''}${marcos.length ? ' importante' : ''}${lembrancas.length && !marcos.length ? ' aniversario' : ''}${festas.length ? ' nascimento' : ''}`,
         onclick: () => escolher(d),
       },
       h('span', { class: 'cal-num' }, dia),
@@ -201,6 +210,8 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       quantos > 0 && h('span', { class: 'cal-ponto', 'aria-hidden': 'true' })));
     }
     const temImportante = eventos.some(e => Number(e.ano) === vendo.ano && Number(e.mes) === vendo.mes);
+    const primeiro = numero({ ...vendo, dia: 1 });
+    const noMes = [...new Set(periodos.filter(p => p.inicio <= primeiro + 29 && p.fim >= primeiro).map(p => p.titulo))];
     const temAniversario = lembrados.some(e => Number(e.ano) < vendo.ano && Number(e.mes) === vendo.mes);
     const doMes = aniversarios.filter(p => p.mes === vendo.mes && vale(p, vendo.ano));
     const deAlguem = doMes.some(p => !p.titulo), comemorado = doMes.some(p => p.titulo);
@@ -208,6 +219,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       doMes.length > 0 && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-bolo', 'aria-hidden': 'true' }, '🎂'),
         deAlguem && comemorado ? 'Aniversário de alguém ou dia comemorado' : deAlguem ? 'Aniversário de alguém' : 'Dia comemorado todo ano'),
       temImportante && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-cor', 'aria-hidden': 'true' }), 'Dia importante da história'),
+      noMes.length > 0 && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-cor periodo', 'aria-hidden': 'true' }), noMes.join(', ')),
       temAniversario && h('p', { class: 'cal-legenda' }, h('span', { class: 'cal-legenda-cor aniversario', 'aria-hidden': 'true' }), 'Aniversário de um dia importante')]
       .filter(Boolean);
   }
@@ -249,6 +261,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
     const marcos = eventosDoDia(e);
     const lembrancas = aniversariosDoDia(e);
     const festas = aniversariantes(e);
+    const emPeriodo = periodosDoDia(e);
     const fecharNoCelular = () => { if (lateral.classList.contains('aberto')) abrir(false); };
 
     const entrada = api && h('input', {
@@ -271,6 +284,9 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
         p.href ? h('a', { href: p.href, onclick: fecharNoCelular }, festa(p, e.ano)) : h('span', null, festa(p, e.ano))))),
       marcos.length > 0 && h('ul', { class: 'cal-eventos', 'aria-label': 'Aconteceu neste dia' }, marcos.map(ev => h('li', null,
         h('a', { href: `#tempo/${ev.id}`, onclick: fecharNoCelular }, ev.titulo)))),
+      emPeriodo.length > 0 && h('ul', { class: 'cal-eventos periodo', 'aria-label': 'Período deste dia' }, emPeriodo.map(p => h('li', null,
+        h('span', { class: 'cal-faz' }, `${p.titulo} · dia ${numero(e) - p.inicio + 1} de ${p.fim - p.inicio + 1}`),
+        p.evento_id ? h('a', { href: `#tempo/${p.evento_id}`, onclick: fecharNoCelular }, p.nota || p.titulo) : h('span', null, p.nota || p.titulo)))),
       lembrancas.length > 0 && h('ul', { class: 'cal-eventos aniversario', 'aria-label': 'Aniversários deste dia' }, lembrancas.map(ev => h('li', null,
         h('span', { class: 'cal-faz' }, `Faz ${anos(e.ano - ev.ano)} · ${ev.ano}`),
         h('a', { href: `#tempo/${ev.id}`, onclick: fecharNoCelular }, ev.titulo)))),
