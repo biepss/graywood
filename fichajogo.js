@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=168';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=168';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=168';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=168';
+import { perguntar } from './pergunta.js?v=169';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=169';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=169';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=169';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -70,7 +70,7 @@ const kg = n => `${(Math.round(n * 100) / 100).toLocaleString('pt-BR', { maximum
 function normalizar(f) {
   f.atributos = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...(f.atributos || {}) };
   f.treinadas = Array.isArray(f.treinadas) ? f.treinadas : [];
-  // Especialização: só vale para perícia treinada; dobra o total dela.
+  // Especialização: só vale para perícia treinada; dobra a proficiência dela.
   f.especializadas = Array.isArray(f.especializadas) ? f.especializadas.filter(n => f.treinadas.includes(n)) : [];
   f.pv = { atual: 0, temp: 0, nivel1: 0, porNivel: 0, ...(f.pv || {}) };
   f.ca = { modo: 'natural', manual: 10, modos: [], ...(f.ca || {}) };
@@ -132,16 +132,16 @@ function calcular(f, poderes, vinc) {
     const especializada = treinada && f.especializadas.includes(nome);
     const prog = progressao(treinada);
     const efs = de('skill').filter(e => e.pericia === nome);
-    // Especialização (regra da mesa): o total da perícia treinada vale o dobro.
-    const simples = modDe(k) + prog + soma(efs);
-    const total = especializada ? simples * 2 : simples;
-    const linhas = [nome, '', `${SIGLA[k]} ${atributo[k].total}: ${fmt(modDe(k))}`, `½ nível (${nivel}): ${fmt(Math.floor(nivel / 2))}`,
-      treinada ? `Treinamento: ${fmt(prog - Math.floor(nivel / 2))} (progressão total ${fmt(prog)})` : `Não treinada: progressão ${fmt(prog)}`];
+    // Especialização (como no D&D 5e): dobra só a proficiência, que aqui é o que o treinamento soma à progressão.
+    // Atributo, metade do nível e bônus de habilidades entram uma vez.
+    const treino = treinada ? prog - progressao(false) : 0;
+    const total = modDe(k) + prog + soma(efs) + (especializada ? treino : 0);
+    const linhas = [nome, '', `${SIGLA[k]} ${atributo[k].total}: ${fmt(modDe(k))}`, `½ nível (${nivel}): ${fmt(prog - treino)}`,
+      treinada && `Proficiência: ${fmt(treino)}`, especializada && `Especialização (dobra a proficiência): ${fmt(treino)}`].filter(x => x !== false);
     if (efs.length) {
       linhas.push('', 'Habilidades:');
       for (const e of efs) linhas.push(`• ${e.fonte}${num(e.bonus) ? `: ${fmt(num(e.bonus))}` : ''}${e.texto ? (num(e.bonus) ? ` — ${e.texto}` : `\n  ${e.texto}`) : ''}`);
     }
-    if (especializada) linhas.push('', `Treinada: ${fmt(simples)}`, `Especialização: × 2`);
     linhas.push('', `Total: ${fmt(total)}`);
     // O valor passivo: 10 + a perícia + o que só vale para ele (ex.: o talento Observador).
     const efsPassiva = de('passive').filter(e => e.pericia === nome), passiva = 10 + total + soma(efsPassiva);
@@ -636,7 +636,7 @@ export function painelFichaJogo(linha, ctx) {
       h('p', { class: 'papel' }, 'Mude o valor base; o total já soma os bônus das habilidades. Pare o mouse sobre um número para ver a conta.'),
       atributos,
       h('h3', { class: 'grupo' }, 'Perícias'),
-      h('p', { class: 'papel' }, 'Um clique na caixinha treina a perícia (dourado); o segundo dá especialização (lilás), que dobra o valor da perícia; o terceiro desmarca.'),
+      h('p', { class: 'papel' }, 'Um clique na caixinha treina a perícia (dourado); o segundo dá especialização (lilás), que dobra a proficiência dela; o terceiro desmarca.'),
       pericias,
       h('h3', { class: 'grupo' }, 'Outros dados'),
       outros,
