@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=170';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=170';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=170';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=170';
+import { perguntar } from './pergunta.js?v=171';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=171';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=171';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=171';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -32,7 +32,7 @@ const PROGRESSAO = [
 ];
 
 const TIPOS_EFEITO = [
-  ['skill', 'Perícia'], ['passive', 'Perícia passiva'], ['attribute', 'Atributo'], ['ac', 'CA'], ['maxHp', 'PV máximo'], ['hpPerLevel', 'PV por nível'],
+  ['skill', 'Perícia'], ['passive', 'Perícia passiva'], ['attribute', 'Atributo'], ['ac', 'CA'], ['dr', 'Redução de dano (RD)'], ['maxHp', 'PV máximo'], ['hpPerLevel', 'PV por nível'],
   ['attack', 'Ataques'], ['threat', 'Margem de ameaça'], ['maxResource', 'Máximo de recurso'], ['spell', 'Conjuração'],
   ['movement', 'Movimento'], ['carryCapacity', 'Peso carregável'],
 ];
@@ -181,6 +181,19 @@ function calcular(f, poderes, vinc) {
   const ca = linhasCa.reduce((s, [, v]) => s + v, 0);
   const caTexto = `${linhasCa.map(([n, v], i) => (i ? `${n} ${v}` : `${n}: ${v}`)).join(' + ')} = ${ca}`;
 
+  // RD: cada efeito vale o bônus digitado e, se marcado, metade do nível (para cima). O que "dobra na metade" só dobra
+  // a própria parte, com o PV atual em metade do máximo ou menos.
+  const metadePV = num(f.pv.atual) <= pvMax / 2;
+  const partesRd = de('dr').map(e => {
+    const base = (e.meioNivel ? Math.ceil(nivel / 2) : 0) + num(e.bonus), dobrou = !!e.dobraNaMetade && metadePV;
+    return { fonte: e.fonte, base, dobrou, valor: dobrou ? base * 2 : base };
+  });
+  const rd = {
+    tem: todos.some(e => e.tipo === 'dr'), total: soma(partesRd.map(p => ({ bonus: p.valor }))), dobrada: partesRd.some(p => p.dobrou),
+    dica: [...partesRd.map(p => `${p.fonte}: ${p.dobrou ? `${p.base} × 2 = ${p.valor}` : p.valor}`),
+      de('dr').some(e => e.dobraNaMetade) && (metadePV ? `Dobrada: PV em ${Math.floor(pvMax / 2)} ou menos.` : `Dobra com ${Math.floor(pvMax / 2)} PV ou menos.`)].filter(Boolean).join('\n'),
+  };
+
   const proficiencia = 2 + Math.floor((nivel - 1) / 4);
   const movimento = num(f.movimento) + soma(de('movement'));
   const carga = Math.max(0, atributo.str.total * 15 * 0.453592 + soma(de('carryCapacity')));
@@ -220,7 +233,7 @@ function calcular(f, poderes, vinc) {
   };
 
   return {
-    nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque, recurso, maestria, modCon: modDe('con'),
+    nivel, atributo, pericia, pvMax, pvDica, ca, caTexto, rd, proficiencia, movimento, carga, peso, cd, ataqueMagico, ataque, recurso, maestria, modCon: modDe('con'),
     iniciativa: pericia('Iniciativa').total, passiva: pericia('Percepção').passiva, investigacaoPassiva: pericia('Investigação').passiva,
   };
 }
@@ -445,12 +458,19 @@ export function painelFichaJogo(linha, ctx) {
   // ---- editor de efeitos (o mesmo da La Magie: tipo, alvo, bônus, texto e marcador) ----
   function editorEfeitos(lista) {
     const opMarcador = [['', 'Sempre ativo'], ...f.marcadores.map(m => [m.id, `Só com: ${m.nome}`])];
+    const marca = (e, chave, rotulo) => {
+      const caixa = h('input', { type: 'checkbox', checked: !!e[chave], disabled: so });
+      caixa.addEventListener('change', () => { e[chave] = caixa.checked; mudou(); });
+      return h('label', { class: 'fj-check' }, caixa, rotulo);
+    };
     const linhaEfeito = e => h('div', { class: 'fj-efeito' },
       escolha(e, 'tipo', TIPOS_EFEITO, 'Tipo do efeito'),
       e.tipo === 'attribute' && escolha(e, 'atributo', ATRIBUTOS.map(([k, s]) => [k, s]), 'Atributo', () => mudou()),
       (e.tipo === 'skill' || e.tipo === 'passive') && escolha(e, 'pericia', PERICIAS.map(([n]) => [n, n]), 'Perícia', () => mudou()),
       e.tipo === 'maxResource' && escolha(e, 'recurso', f.recursos.map(r => [r.id, r.nome || 'Recurso']), 'Recurso', () => mudou()),
       rotulado(e.tipo === 'attack' ? 'Acerto' : e.tipo === 'spell' ? 'CD' : e.tipo === 'threat' ? 'Aumento' : 'Bônus', campo(e, 'bonus', { tipo: 'number', rotulo: 'Bônus' })),
+      e.tipo === 'dr' && marca(e, 'meioNivel', '+ metade do nível (para cima)'),
+      e.tipo === 'dr' && marca(e, 'dobraNaMetade', 'Dobra com metade dos PV ou menos'),
       e.tipo === 'attack' && rotulado('Dano', campo(e, 'dano', { rotulo: 'Dano extra (ex.: 1d6)', classe: 'fj-txt fj-curto' })),
       e.tipo === 'spell' && rotulado('Ataque', campo(e, 'acerto', { tipo: 'number', rotulo: 'Bônus no ataque mágico' })),
       campo(e, 'texto', { rotulo: 'Observação (aparece no detalhe da perícia)', classe: 'fj-txt fj-efeito-texto' }),
@@ -486,11 +506,12 @@ export function painelFichaJogo(linha, ctx) {
     const custo = custoDoUso(u, poderesDoInescrito(f)), r = f.recursos.find(x => x.id === u.recurso);
     return [u.nome, custo && r ? `${custo} de ${r.nome}` : 'sem custo', u.vez && `uma vez por ${u.vez}`].filter(Boolean).join(' · ');
   };
+  const valorRd = e => [e.meioNivel && '½ nível', num(e.bonus) && String(num(e.bonus))].filter(Boolean).join(' + ') || '0';
   const resumoEfeitos = lista => {
-    const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, passive: e => `${e.pericia} passiva`, ac: () => 'CA', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
+    const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, passive: e => `${e.pericia} passiva`, ac: () => 'CA', dr: () => 'RD', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
       attack: () => 'ataques', spell: () => 'CD', movement: () => 'movimento', carryCapacity: () => 'carga', threat: () => 'ameaça',
       maxResource: e => `${f.recursos.find(r => r.id === e.recurso)?.nome || 'recurso'} máx.` };
-    const partes = lista.filter(e => num(e.bonus) || e.dano).map(e => `${(nomes[e.tipo] || (() => e.tipo))(e)} ${fmt(num(e.bonus))}${e.dano ? ` +${e.dano}` : ''}${e.marcador ? '*' : ''}`);
+    const partes = lista.filter(e => num(e.bonus) || e.dano || (e.tipo === 'dr' && e.meioNivel)).map(e => `${(nomes[e.tipo] || (() => e.tipo))(e)} ${e.tipo === 'dr' ? valorRd(e) : fmt(num(e.bonus))}${e.dano ? ` +${e.dano}` : ''}${e.marcador ? '*' : ''}`);
     return partes.length ? h('span', { class: 'fj-etiqueta', title: '* só vale com o marcador ligado' }, partes.join(' · ')) : null;
   };
 
@@ -517,6 +538,7 @@ export function painelFichaJogo(linha, ctx) {
       // PM ao lado do PV; os outros recursos (Sortudo, Profeta do Caos...) vêm no fim, todos com − e +.
       pm && quadroRecurso(pm, 'PM'),
       tile('CA', () => ({ texto: c.ca, dica: c.caTexto })),
+      c.rd.tem && tile('RD', () => ({ texto: c.rd.total, dica: c.rd.dica }), vivo(() => (c.rd.dobrada ? 'dobrada' : ''), 'small', { class: 'fj-mini' })),
       tile('Iniciativa', () => ({ texto: fmt(c.iniciativa), dica: c.pericia('Iniciativa').dica })),
       tile('Percepção passiva', () => ({ texto: c.passiva, dica: c.pericia('Percepção').dicaPassiva })),
       tile('Investigação passiva', () => ({ texto: c.investigacaoPassiva, dica: c.pericia('Investigação').dicaPassiva })),
@@ -674,6 +696,8 @@ export function painelFichaJogo(linha, ctx) {
         })),
       h('p', { class: 'fj-resultado' }, 'CA ', vivo(() => c.ca, 'strong')),
       vivo(() => c.caTexto, 'p', { class: 'fj-conta' }),
+      c.rd.tem && h('p', { class: 'fj-resultado' }, 'RD ', vivo(() => c.rd.total, 'strong')),
+      c.rd.tem && vivo(() => c.rd.dica, 'p', { class: 'fj-conta' }),
       h('div', { class: 'fj-linha' },
         botao('+ fórmula de CA', () => { const m = { id: novoId(), nome: 'Nova fórmula de CA', base: 10, atributos: ['dex'], limites: {}, bonusFixo: 0 }; f.ca.modos.push(m); f.ca.modo = m.id; mudou(true); }),
         modo && !modo.manual && f.ca.modos.filter(m => !m.manual).length > 1 &&
@@ -996,11 +1020,11 @@ export function painelFichaJogo(linha, ctx) {
   }
 
   function descreverEfeito(e) {
-    const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia || 'Perícia', passive: `${e.pericia || 'Perícia'} passiva`, ac: 'CA', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
+    const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia || 'Perícia', passive: `${e.pericia || 'Perícia'} passiva`, ac: 'CA', dr: 'RD', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
       attack: 'Acerto dos ataques', spell: 'CD de magia', movement: 'Movimento', carryCapacity: 'Peso carregável',
       threat: 'Margem de ameaça', maxResource: `${f.recursos.find(r => r.id === e.recurso)?.nome || 'Recurso'} máximo` }[e.tipo] || e.tipo;
     const marcador = e.marcador && f.marcadores.find(m => m.id === e.marcador)?.nome;
-    return [num(e.bonus) || !e.texto ? `${alvo} ${fmt(num(e.bonus))}` : alvo,
+    return [e.tipo === 'dr' ? `RD ${valorRd(e)}${e.dobraNaMetade ? ' (dobra com metade dos PV ou menos)' : ''}` : num(e.bonus) || !e.texto ? `${alvo} ${fmt(num(e.bonus))}` : alvo,
       e.dano ? ` · dano +${e.dano}` : '', num(e.acerto) ? ` · ataque mágico ${fmt(num(e.acerto))}` : '',
       e.texto ? ` — ${e.texto}` : '', marcador ? ` (só com: ${marcador})` : ''].join('');
   }
@@ -1112,6 +1136,7 @@ export function painelFichaJogo(linha, ctx) {
   function desenhar() {
     vivos = [];
     falta = false;
+    c = calcular(f, poderes, vinculos()); // antes de montar: o modo sessão e os quadros opcionais leem a conta direto
     // O campo onde o cursor estava: pelo rótulo e pela posição entre os de mesmo rótulo.
     const ativo = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement : null;
     const rotulo = ativo?.getAttribute('aria-label');

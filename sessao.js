@@ -215,7 +215,7 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
   function montar() {
     const c = calc(), pm = f.recursos.find(ehPM), pa = f.recursos.filter(ehPA);
     const outros = f.recursos.filter(r => r !== pm && !pa.includes(r));
-    const numeros = [['Defesa', c.ca, c.caTexto], ['Iniciativa', fmt(c.iniciativa)], ['Percepção passiva', c.passiva], ['Investigação passiva', c.investigacaoPassiva], ['Movimento', `${c.movimento} m`]];
+    const numeros = [['Defesa', c.ca, c.caTexto], ...(c.rd.tem ? [[c.rd.dobrada ? 'RD (dobrada)' : 'RD', c.rd.total, c.rd.dica]] : []), ['Iniciativa', fmt(c.iniciativa)], ['Percepção passiva', c.passiva], ['Investigação passiva', c.investigacaoPassiva], ['Movimento', `${c.movimento} m`]];
     return [
       h('header', { class: 'ss-topo' },
         h('h2', null, f.nome || 'Modo sessão'),

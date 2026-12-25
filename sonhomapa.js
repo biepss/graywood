@@ -8,16 +8,16 @@
 // respondem ao mouse. Clicar numa região aproxima a câmera dela e abre o painel ao lado com o que se sabe de lá.
 // Olha-se em volta arrastando; a rodinha do mouse (ou dois dedos) aproxima e afasta.
 
-import { ligarMarENevoa } from './sonhomar.js?v=170';
-import { ligarMovimento } from './sonhovivo.js?v=170';
-import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=170';
-import * as MUNDO from './sonhomundo.js?v=170';
+import { ligarMarENevoa } from './sonhomar.js?v=171';
+import { ligarMovimento } from './sonhovivo.js?v=171';
+import { IMAGEM, RETANGULO, PONTOS, retanguloNoMapa, criarMascara, pontoEm, animarIlha } from './sonhoilha.js?v=171';
+import * as MUNDO from './sonhomundo.js?v=171';
 
 // O mundo, em unidades: W × H. A ilha de perto continua num quadro de 1600 × 900 (QW × HQ), como a imagem dela foi montada.
 const { W, H } = MUNDO;
 const QW = 1600, HQ = 900;
 const PASTA = './fundo/sonhar/continente/';
-const VERSAO = 'v=170';
+const VERSAO = 'v=171';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v, total) => `${((v / total) * 100).toFixed(4)}%`;

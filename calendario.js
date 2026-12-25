@@ -8,7 +8,7 @@
 // Um período (tabela calendario_periodos, como uma incursão) pinta de verde todos os dias dele: ali não houve outros eventos.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { perguntar } from './pergunta.js?v=170';
+import { perguntar } from './pergunta.js?v=171';
 
 export const MESES = [
   ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],
