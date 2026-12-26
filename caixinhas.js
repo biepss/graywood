@@ -6,7 +6,7 @@
 // Cada caixinha mostra uma foto de verdade que muda com o quanto ela tem (fotos da Unsplash, licença livre,
 // carregadas de lá). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=171';
+import { perguntar } from './pergunta.js?v=172';
 
 const FOTO = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&h=540&q=70`;
 // Da caixinha vazia ao tesouro.
@@ -36,7 +36,7 @@ const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 // livro-caixa (com criar, que devolve a linha criada). Sem elas, só mostra. aoMudarLivro(): recarrega o livro-caixa.
 // Devolve { elemento, aoMostrar, desenhar } (desenhar: quando muda o "Ver tudo em T$").
 export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas, bolsa, hoje, MESES, util, aoMudarLivro }) {
-  const { MOEDAS, dinheiro, lerValor, numero, num, somaTexto, emTibar, modo } = util;
+  const { MOEDAS, dinheiro, campoDinheiro, numero, num, somaTexto, emTibar, modo } = util;
   const SIGLA = Object.fromEntries(MOEDAS);
   const pode = !!(api && apiMov && apiFinancas);
   let caixas = lista || [];
@@ -87,6 +87,7 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
   // ---- guardar, tirar e pagar ----
   function formAcao(c, saldo) {
     const t = acao.tipo;
+    const campoV = campoDinheiro(c.moeda); // no modo T$, digita-se em T$ e guarda-se na moeda da caixinha
     const valorEl = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0', 'aria-label': 'Valor', autocomplete: 'off' });
     const descEl = h('input', {
       type: 'text', maxlength: 300, autocomplete: 'off',
@@ -94,15 +95,14 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
       placeholder: t === 'gastar' ? 'O que foi pago (ex.: tijolos para o hospital)' : 'Anotação (se quiser)',
     });
     const msg = h('p', { class: 'cx-msg', role: 'status' });
-    const b = bolsa?.ler();
     const dica = t === 'gastar' ? `Sai da caixinha (tem ${dinheiro(saldo, c.moeda)}) e vira uma saída no livro-caixa, sem mexer na bolsa.`
-      : !b ? 'A ficha não está no site, então a bolsa não muda.'
-      : t === 'guardar' ? `Sai da bolsa da ficha (lá tem ${dinheiro(num(b[c.moeda]), c.moeda)}).`
+      : !bolsa ? 'A ficha não está no site, então a bolsa não muda.'
+      : t === 'guardar' ? `Sai da bolsa da ficha (lá tem ${dinheiro(bolsa.tem(c.moeda), c.moeda)}).`
       : `Volta para a bolsa da ficha (a caixinha tem ${dinheiro(saldo, c.moeda)}).`;
     const cancelar = () => { acao = null; avisar(''); desenhar(); };
-    const confirmar = () => executarAcao(c, t, saldo, valorEl, descEl, msg);
+    const confirmar = () => executarAcao(c, t, saldo, campoV, valorEl, descEl, msg);
     const caixa = h('div', { class: 'cx-acao' },
-      h('div', { class: 'fin-junto' }, valorEl, h('span', { class: 'cx-sigla' }, SIGLA[c.moeda])),
+      h('div', { class: 'fin-junto' }, valorEl, h('span', { class: 'cx-sigla' }, campoV.sigla)),
       descEl,
       h('p', { class: 'cx-dica' }, dica),
       msg,
@@ -117,15 +117,15 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     return caixa;
   }
 
-  async function executarAcao(c, t, saldo, valorEl, descEl, msg) {
+  async function executarAcao(c, t, saldo, campoV, valorEl, descEl, msg) {
     if (ocupado) return;
-    const valor = lerValor(valorEl.value);
-    if (!(valor > 0)) { msg.textContent = 'Escreva um valor maior que zero.'; valorEl.focus(); return; }
+    const valor = campoV.ler(valorEl.value);
+    if (!(valor > 0)) { msg.textContent = campoV.erro(valorEl.value); valorEl.focus(); return; }
     const descricao = descEl.value.trim();
     if (t === 'gastar' && !descricao) { msg.textContent = 'Escreva o que foi pago.'; descEl.focus(); return; }
     if (t !== 'guardar' && valor > saldo) { msg.textContent = `A caixinha só tem ${dinheiro(saldo, c.moeda)}.`; valorEl.focus(); return; }
     if (t === 'guardar' && bolsa) {
-      const tem = num(bolsa.ler()[c.moeda]);
+      const tem = bolsa.tem(c.moeda);
       if (tem < valor && !(await perguntar({
         titulo: 'A bolsa não tem tudo isso',
         texto: `A bolsa da ficha só tem ${dinheiro(tem, c.moeda)}. Guardando ${dinheiro(valor, c.moeda)} assim mesmo, ela fica com ${dinheiro(redondo(tem - valor), c.moeda)}.`,
@@ -202,6 +202,7 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
   // Mudar o valor acerta a diferença na bolsa da ficha (se o movimento mexeu nela) e, num pagamento,
   // também o lançamento do livro-caixa.
   function formMov(c, m) {
+    const campoV = campoDinheiro(c.moeda);
     const valorEl = h('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Valor', autocomplete: 'off' });
     const descEl = h('input', {
       type: 'text', maxlength: 300, autocomplete: 'off', 'aria-label': m.tipo === 'gastar' ? 'O que foi pago' : 'Anotação',
@@ -210,14 +211,14 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     const diaEl = h('input', { type: 'number', min: 1, max: 30, class: 'cx-dia', 'aria-label': 'Dia' });
     const mesEl = h('select', { class: 'fin-select', 'aria-label': 'Mês' }, MESES.map(([nome], i) => h('option', { value: i + 1 }, nome)));
     const anoEl = h('input', { type: 'number', class: 'cx-ano', 'aria-label': 'Ano' });
-    valorEl.value = numero(m.valor); descEl.value = m.descricao || '';
+    valorEl.value = campoV.mostrar(m.valor); descEl.value = m.descricao || '';
     diaEl.value = m.dia ?? ''; mesEl.value = String(m.mes || hoje?.()?.mes || 1); anoEl.value = m.ano ?? '';
     const msg = h('p', { class: 'cx-msg', role: 'status' });
     const cancelar = () => { editandoMov = null; avisar(''); desenhar(); };
-    const salvar = () => salvarMov(c, m, { valorEl, descEl, diaEl, mesEl, anoEl, msg });
+    const salvar = () => salvarMov(c, m, { campoV, valorEl, descEl, diaEl, mesEl, anoEl, msg });
     const caixa = h('li', { class: 'cx-mov-edicao' }, h('div', { class: 'cx-acao' },
       h('p', { class: 'cx-dica' }, `Editar: ${VERBO[m.tipo].toLowerCase()} ${dinheiro(m.valor, c.moeda)}`),
-      h('div', { class: 'fin-junto' }, valorEl, h('span', { class: 'cx-sigla' }, SIGLA[c.moeda])),
+      h('div', { class: 'fin-junto' }, valorEl, h('span', { class: 'cx-sigla' }, campoV.sigla)),
       descEl,
       h('div', { class: 'fin-junto' }, diaEl, mesEl, anoEl),
       msg,
@@ -232,10 +233,10 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     return caixa;
   }
 
-  async function salvarMov(c, m, { valorEl, descEl, diaEl, mesEl, anoEl, msg }) {
+  async function salvarMov(c, m, { campoV, valorEl, descEl, diaEl, mesEl, anoEl, msg }) {
     if (ocupado) return;
-    const valor = lerValor(valorEl.value);
-    if (!(valor > 0)) { msg.textContent = 'Escreva um valor maior que zero.'; valorEl.focus(); return; }
+    const valor = campoV.ler(valorEl.value, m.valor);
+    if (!(valor > 0)) { msg.textContent = campoV.erro(valorEl.value); valorEl.focus(); return; }
     const descricao = descEl.value.trim();
     if (m.tipo === 'gastar' && !descricao) { msg.textContent = 'Escreva o que foi pago.'; descEl.focus(); return; }
     const semData = diaEl.value === '' && anoEl.value === '';
@@ -251,7 +252,7 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     if (novoSaldo < 0) { msg.textContent = `Assim a caixinha ficaria com ${dinheiro(novoSaldo, c.moeda)}: o dinheiro já saiu dela.`; valorEl.focus(); return; }
     const mexeBolsa = m.tipo !== 'gastar' && m.na_bolsa && !!bolsa && diferenca !== 0;
     if (mexeBolsa && m.tipo === 'guardar') {
-      const tem = num(bolsa.ler()[c.moeda]);
+      const tem = bolsa.tem(c.moeda);
       if (tem - diferenca < 0 && !(await perguntar({
         titulo: 'A bolsa não tem tudo isso',
         texto: `A bolsa da ficha só tem ${dinheiro(tem, c.moeda)}. Salvando assim mesmo, ela fica com ${dinheiro(redondo(tem - diferenca), c.moeda)}.`,
@@ -307,13 +308,16 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     const metaEl = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'Sem meta', 'aria-label': 'Meta', autocomplete: 'off' });
     const notasEl = h('textarea', { rows: 2, maxlength: 1000, class: 'neg-notas-campo', 'aria-label': 'Anotações' });
     nomeEl.value = c?.nome || ''; moedaEl.value = c?.moeda || 'po';
-    metaEl.value = c?.meta ? numero(c.meta) : ''; notasEl.value = c?.notas || '';
+    // No modo T$, a meta se escreve em T$ e a caixinha nova fica guardada em PO, sem escolher moeda.
+    const emT = modo.tibar;
+    const campoMeta = () => campoDinheiro(moedaEl.value);
+    metaEl.value = c?.meta ? campoMeta().mostrar(c.meta) : ''; notasEl.value = c?.notas || '';
     const cancelar = () => { editando = null; avisar(''); desenhar(); };
     const salvar = () => {
       const nome = nomeEl.value.trim();
       if (!nome) { avisar('Escreva o nome da caixinha.'); nomeEl.focus(); return; }
-      const meta = metaEl.value.trim() ? lerValor(metaEl.value) : null;
-      if (meta !== null && !(meta > 0)) { avisar('A meta precisa ser maior que zero (ou fique em branco).'); metaEl.focus(); return; }
+      const meta = metaEl.value.trim() ? campoMeta().ler(metaEl.value, c?.meta && moedaEl.value === c.moeda ? c.meta : null) : null;
+      if (meta !== null && !(meta > 0)) { avisar(`Meta: ${campoMeta().erro(metaEl.value)} Também pode ficar em branco.`); metaEl.focus(); return; }
       const campos = { nome, moeda: moedaEl.value, meta, notas: notasEl.value.trim() || null };
       if (c) executar('Salvando…', () => api.mudar(c.id, campos), 'Caixinha salva.');
       else executar('Criando…', () => api.adicionar({ ...campos, ordem: Math.max(0, ...caixas.map(x => num(x.ordem))) + 1 }), 'Caixinha criada.');
@@ -321,7 +325,7 @@ export function parteCaixinhas({ h, lista, movimentos, api, apiMov, apiFinancas,
     const caixa = h('div', { class: 'bloco neg-form cx-form' },
       h('h3', null, c ? `Editar: ${c.nome}` : 'Nova caixinha'),
       h('div', { class: 'fin-campos' },
-        campo('Nome', nomeEl), campo('Moeda', moedaEl), campo('Meta (se quiser)', metaEl), campo('Anotações', notasEl, 'neg-largo')),
+        campo('Nome', nomeEl), !emT && campo('Moeda', moedaEl), campo(emT ? 'Meta em T$ (se quiser)' : 'Meta (se quiser)', metaEl), campo('Anotações', notasEl, 'neg-largo')),
       h('div', { class: 'fin-fim neg-fim' },
         h('button', { type: 'button', class: 'discreto', onclick: cancelar }, 'Cancelar'),
         h('button', { type: 'button', class: 'botao', onclick: salvar }, 'Salvar')));

@@ -6,7 +6,7 @@
 // Tabela negocios_meses: cada mês fechado (o d20, o bônus, a CD, o faturamento e o lucro), ligado ao lançamento
 // que ele fez no livro-caixa. Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=171';
+import { perguntar } from './pergunta.js?v=172';
 
 const r1 = x => Math.round((Number(x) || 0) * 10) / 10; // a regra arredonda tudo para T$ 0,1
 const num = v => Number(v) || 0;
@@ -596,7 +596,7 @@ export function criarPaginaNegocio(ctx) {
     const valor = c.obra ? -c.aPagar : x.lucro;
     const naBolsa = !!bolsa && ui.naBolsa;
     if (naBolsa && valor < 0) {
-      const tem = Number(bolsa.ler().t) || 0;
+      const tem = bolsa.tem('t');
       if (tem + valor < 0 && !(await perguntar({
         titulo: 'A bolsa não tem tudo isso',
         texto: `A bolsa da ficha só tem ${T(tem)}. Registrando assim mesmo, ela fica com ${assinado(r1(tem + valor))}.`,

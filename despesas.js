@@ -6,7 +6,7 @@
 // lança a saída no livro-caixa; desfazer apaga o lançamento e devolve as moedas. Apagar o lançamento no livro-caixa
 // também desfaz o pagamento (o banco apaga os dois juntos). Todo texto vindo do banco entra como texto puro.
 
-import { perguntar } from './pergunta.js?v=171';
+import { perguntar } from './pergunta.js?v=172';
 
 const num = v => Number(v) || 0;
 const redondo = n => Math.round(n * 100) / 100;
@@ -20,7 +20,7 @@ const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 // livro-caixa (com criar, que devolve a linha criada). Sem elas, só mostra. aoMudarLivro(): recarrega o livro-caixa.
 // Devolve { elemento, recarregar } (recarregar: depois que o livro-caixa apagou um lançamento).
 export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, bolsa, hoje, MESES, util, aoMudarLivro }) {
-  const { MOEDAS, dinheiro, lerValor, numero, somaTexto } = util;
+  const { MOEDAS, dinheiro, campoDinheiro, somaTexto, emTibar, modo } = util;
   const pode = !!(api && apiPag && apiFinancas);
   let despesas = lista || [];
   let pags = pagamentos || [];
@@ -123,7 +123,7 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
     const ref = { ...visto };
     if (pagDe(d, ref)) return;
     if (bolsa) {
-      const tem = num(bolsa.ler()[d.moeda]);
+      const tem = bolsa.tem(d.moeda);
       if (tem < num(d.valor) && !(await perguntar({
         titulo: 'A bolsa não tem tudo isso',
         texto: `A bolsa da ficha só tem ${dinheiro(tem, d.moeda)}. Pagando ${dinheiro(d.valor, d.moeda)} assim mesmo, ela fica com ${dinheiro(redondo(tem - num(d.valor)), d.moeda)}.`,
@@ -148,9 +148,10 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
     if (ocupado || !pode || !faltam.length) return;
     const ref = { ...visto };
     const total = somar(faltam);
-    const b = bolsa?.ler();
-    const curto = b ? [...total].filter(([k, v]) => num(b[k]) < v)
-      .map(([k, v]) => `A bolsa só tem ${dinheiro(num(b[k]), k)}: depois de pagar, fica com ${dinheiro(redondo(num(b[k]) - v), k)}.`) : [];
+    // No modo T$ a bolsa é um dinheiro só: compara o total de tudo.
+    const porMoeda = modo.tibar ? [['t', redondo([...total].reduce((s, [k, v]) => s + emTibar(v, k), 0))]] : [...total];
+    const curto = bolsa ? porMoeda.filter(([k, v]) => bolsa.tem(k) < v)
+      .map(([k, v]) => `A bolsa só tem ${dinheiro(bolsa.tem(k), k)}: depois de pagar, fica com ${dinheiro(redondo(bolsa.tem(k) - v), k)}.`) : [];
     if (!(await perguntar({
       titulo: faltam.length === 1 ? `Pagar a conta que falta de ${nomeMes(ref.mes)}?` : `Pagar as ${faltam.length} contas que faltam de ${nomeMes(ref.mes)}?`,
       texto: [faltam.map(d => `${d.nome}: ${dinheiro(d.valor, d.moeda)}`).join(' · '),
@@ -200,18 +201,19 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
 
   // Corrigir um pagamento já feito: o valor e o dia. O livro-caixa e a bolsa acompanham.
   function formPag(d, p) {
+    const campoV = campoDinheiro(p.moeda);
     const valorEl = h('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Valor pago', autocomplete: 'off' });
     const diaEl = h('input', { type: 'number', min: 1, max: 30, 'aria-label': 'Dia do pagamento', class: 'dp-dia' });
     const mesEl = h('select', { 'aria-label': 'Mês do pagamento' }, MESES.map(([n], i) => h('option', { value: i + 1 }, n)));
     const anoEl = h('input', { type: 'number', 'aria-label': 'Ano do pagamento', class: 'dp-ano-campo' });
-    valorEl.value = numero(p.valor); diaEl.value = p.dia ?? ''; mesEl.value = String(p.mes || visto.mes); anoEl.value = p.ano ?? '';
+    valorEl.value = campoV.mostrar(p.valor); diaEl.value = p.dia ?? ''; mesEl.value = String(p.mes || visto.mes); anoEl.value = p.ano ?? '';
     const msg = h('p', { class: 'dp-msg', role: 'status' });
     const cancelar = () => { editandoPag = null; avisar(''); desenhar(); };
-    const salvar = () => salvarPag(d, p, { valorEl, diaEl, mesEl, anoEl, msg });
+    const salvar = () => salvarPag(d, p, { campoV, valorEl, diaEl, mesEl, anoEl, msg });
     const caixa = h('li', { class: 'dp-linha dp-li-form' }, h('div', { class: 'dp-form dp-form-pag' },
       h('p', { class: 'dp-form-titulo' }, `Corrigir o pagamento de ${d.nome}`),
       h('div', { class: 'dp-form-linha' },
-        h('label', { class: 'dp-campo' }, h('span', null, `Valor pago (${MOEDAS.find(([k]) => k === p.moeda)?.[1] || p.moeda})`), valorEl),
+        h('label', { class: 'dp-campo' }, h('span', null, `Valor pago (${campoV.sigla})`), valorEl),
         h('div', { class: 'dp-campo' }, h('span', null, 'Pago no dia'), h('span', { class: 'dp-junto' }, diaEl, mesEl, anoEl))),
       msg,
       h('div', { class: 'dp-form-fim' },
@@ -225,10 +227,10 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
     return caixa;
   }
 
-  async function salvarPag(d, p, { valorEl, diaEl, mesEl, anoEl, msg }) {
+  async function salvarPag(d, p, { campoV, valorEl, diaEl, mesEl, anoEl, msg }) {
     if (ocupado) return;
-    const valor = lerValor(valorEl.value);
-    if (!(valor > 0)) { msg.textContent = 'Escreva um valor maior que zero.'; valorEl.focus(); return; }
+    const valor = campoV.ler(valorEl.value, p.valor);
+    if (!(valor > 0)) { msg.textContent = campoV.erro(valorEl.value); valorEl.focus(); return; }
     const semData = diaEl.value === '' && anoEl.value === '';
     const dia = Number(diaEl.value), mes = Number(mesEl.value), ano = Number(anoEl.value);
     if (!semData && (diaEl.value === '' || !Number.isInteger(dia) || dia < 1 || dia > 30 || anoEl.value === '' || !Number.isInteger(ano))) {
@@ -238,7 +240,7 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
     const diferenca = redondo(valor - num(p.valor));
     const mexe = p.na_bolsa && !!bolsa && diferenca !== 0;
     if (mexe && diferenca > 0) {
-      const tem = num(bolsa.ler()[p.moeda]);
+      const tem = bolsa.tem(p.moeda);
       if (tem < diferenca && !(await perguntar({
         titulo: 'A bolsa não tem tudo isso',
         texto: `A bolsa da ficha só tem ${dinheiro(tem, p.moeda)}. Salvando assim mesmo, ela fica com ${dinheiro(redondo(tem - diferenca), p.moeda)}.`,
@@ -286,7 +288,10 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
     const notasEl = h('input', { type: 'text', maxlength: 300, 'aria-label': 'Anotação', placeholder: 'Para quem paga, onde, por quê (se quiser)', autocomplete: 'off' });
     const pausadaEl = d && h('input', { type: 'checkbox', checked: d.ativa === false || null });
     const desde = d?.desde_ano != null ? { ano: num(d.desde_ano), mes: num(d.desde_mes) || 1 } : visto;
-    nomeEl.value = d?.nome || ''; valorEl.value = d ? numero(d.valor) : ''; moedaEl.value = d?.moeda || 'po';
+    // No modo T$, digita-se em T$ sem escolher moeda (a despesa nova fica guardada em PO).
+    const emT = modo.tibar;
+    nomeEl.value = d?.nome || ''; moedaEl.value = d?.moeda || 'po';
+    valorEl.value = d ? campoDinheiro(d.moeda).mostrar(d.valor) : '';
     diaEl.value = d?.dia ?? ''; desdeMesEl.value = String(desde.mes); desdeAnoEl.value = desde.ano; notasEl.value = d?.notas || '';
     const msg = h('p', { class: 'dp-msg', role: 'status' });
     const cancelar = () => { editando = null; avisar(''); desenhar(); };
@@ -296,7 +301,7 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
       h('p', { class: 'dp-form-titulo' }, d ? `Editar: ${d.nome}` : 'Nova despesa'),
       campo('O que é', nomeEl),
       h('div', { class: 'dp-form-linha' },
-        h('div', { class: 'dp-campo' }, h('span', null, 'Quanto por mês'), h('span', { class: 'dp-junto' }, valorEl, moedaEl)),
+        h('div', { class: 'dp-campo' }, h('span', null, 'Quanto por mês'), h('span', { class: 'dp-junto' }, emT && 'T$', valorEl, !emT && moedaEl)),
         campo('Vence no dia', diaEl)),
       h('div', { class: 'dp-campo' }, h('span', null, 'Conta a partir de'), h('span', { class: 'dp-junto' }, desdeMesEl, desdeAnoEl)),
       campo('Anotação', notasEl),
@@ -317,8 +322,9 @@ export function parteDespesas({ h, lista, pagamentos, api, apiPag, apiFinancas, 
   function salvarDespesa(d, { nomeEl, valorEl, moedaEl, diaEl, desdeMesEl, desdeAnoEl, notasEl, pausadaEl, msg }) {
     const nome = nomeEl.value.trim();
     if (!nome) { msg.textContent = 'Escreva o que é a despesa.'; nomeEl.focus(); return; }
-    const valor = lerValor(valorEl.value);
-    if (!(valor > 0)) { msg.textContent = 'Escreva quanto ela custa por mês.'; valorEl.focus(); return; }
+    const campoV = campoDinheiro(moedaEl.value);
+    const valor = campoV.ler(valorEl.value, d && moedaEl.value === d.moeda ? d.valor : null);
+    if (!(valor > 0)) { msg.textContent = campoV.erro(valorEl.value); valorEl.focus(); return; }
     const dia = diaEl.value === '' ? null : Number(diaEl.value);
     if (dia != null && (!Number.isInteger(dia) || dia < 1 || dia > 30)) { msg.textContent = 'O dia vai de 1 a 30 (ou fica em branco).'; diaEl.focus(); return; }
     const desdeAno = Number(desdeAnoEl.value);

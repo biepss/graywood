@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=171';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=171';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=171';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=171';
+import { perguntar } from './pergunta.js?v=172';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=172';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=172';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=172';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -347,11 +347,13 @@ export function painelFichaJogo(linha, ctx) {
 
   // ---- a bolsa, para a aba Finanças ----
   // O livro-caixa (financas.js) mexe nas moedas por aqui, e não direto no banco: assim a ficha aberta
-  // nunca grava por cima um valor velho. mexer('po', -3) tira 3 PO e grava na hora.
+  // nunca grava por cima um valor velho. mexer('po', -3) tira 3 PO e grava na hora; mexer({ po: -3, pp: -7 })
+  // mexe em várias moedas e grava uma vez só.
   ctx.ligarBolsa?.({
     ler: () => ({ ...f.dinheiro }),
     async mexer(moeda, quanto) {
-      f.dinheiro[moeda] = Math.round((num(f.dinheiro[moeda]) + quanto) * 100) / 100;
+      const mudancas = typeof moeda === 'object' ? moeda : { [moeda]: quanto };
+      for (const [k, v] of Object.entries(mudancas)) f.dinheiro[k] = Math.round((num(f.dinheiro[k]) + v) * 100) / 100;
       desenhar();
       for (const fn of ouvintesBolsa) fn({ ...f.dinheiro });
       if (!api) return new Error('a ficha está só para leitura');

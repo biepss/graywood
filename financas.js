@@ -9,10 +9,10 @@
 // O quanto entrou e saiu de cada um é somado dos lançamentos do livro-caixa ligados a ele.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { parteCaixinhas } from './caixinhas.js?v=171';
-import { parteDespesas } from './despesas.js?v=171';
-import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=171';
-import { perguntar } from './pergunta.js?v=171';
+import { parteCaixinhas } from './caixinhas.js?v=172';
+import { parteDespesas } from './despesas.js?v=172';
+import { criarPaginaNegocio, formularioNegocio, resumoNegocio } from './negocio.js?v=172';
+import { perguntar } from './pergunta.js?v=172';
 
 const MOEDAS = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
 const SIGLA = Object.fromEntries(MOEDAS);
@@ -36,9 +36,56 @@ const redondo = n => Math.round(n * 100) / 100;
 // Câmbio do jogo: 1 T$ = 10 PC = 1 PP = 0,2 PE = 0,1 PO = 0,01 PL (1 PE = T$ 5, 1 PO = T$ 10, 1 PL = T$ 100).
 const EM_TIBAR = { t: 1, pc: 0.1, pp: 1, pe: 5, po: 10, pl: 100 };
 const emTibar = (n, moeda) => redondo(num(n) * (EM_TIBAR[moeda] ?? 1));
-// "Ver tudo em T$" (botão em cima da aba): só muda o que aparece. O banco e a bolsa continuam com as moedas de verdade,
-// e os campos de digitar continuam na moeda escolhida.
+// "Ver tudo em T$" (botão em cima da aba): tudo aparece e se digita em tibares. O banco e a bolsa continuam com as
+// moedas de verdade: o que é digitado em T$ vira a moeda guardada (campoDinheiro) na hora de gravar.
 const modo = { tibar: localStorage.getItem('fin-em-tibar') === '1' };
+// Um campo de valor de algo guardado em `moeda`. No modo T$, mostra e lê em tibares e devolve o valor na moeda guardada.
+// Quando o valor em T$ não fecha nas duas casas da moeda, ler() devolve NaN e erro() diz por quê.
+function campoDinheiro(moeda) {
+  const emT = modo.tibar && moeda !== 't';
+  const mostrar = v => numero(emT ? emTibar(v, moeda) : v);
+  return {
+    sigla: emT ? 'T$' : SIGLA[moeda],
+    mostrar,
+    // original: o valor que já estava no campo; se o texto não mudou, volta ele mesmo, sem converter de novo.
+    ler(texto, original = null) {
+      if (original != null && String(texto).trim() === mostrar(original)) return num(original);
+      const v = lerValor(texto);
+      if (!emT) return v;
+      const guardado = redondo(v / EM_TIBAR[moeda]);
+      return Math.abs(guardado * EM_TIBAR[moeda] - v) < 1e-6 ? guardado : NaN;
+    },
+    erro: texto => (emT && lerValor(texto) > 0
+      ? `Esse valor não fecha em ${SIGLA[moeda]}, a moeda guardada: use T$ de ${numero(EM_TIBAR[moeda] / 100)} em ${numero(EM_TIBAR[moeda] / 100)}.`
+      : 'Escreva um valor maior que zero.'),
+  };
+}
+// A bolsa da ficha vista pelas Finanças. No modo T$, ela é um dinheiro só: tem(moeda) conta todas as moedas juntas
+// (na medida de `moeda`), e uma saída tira primeiro da moeda pedida e completa com as outras.
+function bolsaDasFinancas(ficha) {
+  if (!ficha) return null;
+  const tem = moeda => {
+    const b = ficha.ler();
+    if (!modo.tibar) return num(b[moeda]);
+    const total = MOEDAS.reduce((s, [k]) => s + num(b[k]) * EM_TIBAR[k], 0);
+    return Math.round((total / EM_TIBAR[moeda]) * 1e4) / 1e4;
+  };
+  const mexer = (moeda, quanto) => {
+    if (!modo.tibar || quanto >= 0) return ficha.mexer(moeda, quanto);
+    const b = ficha.ler(), mudancas = {};
+    let resto = -quanto * EM_TIBAR[moeda]; // o que falta tirar, em T$
+    for (const k of [moeda, ...['t', 'pp', 'pc', 'po', 'pl'].filter(k => k !== moeda)]) {
+      const tira = Math.min(num(b[k]), Math.floor((resto / EM_TIBAR[k]) * 100 + 1e-6) / 100);
+      if (!(tira > 0)) continue;
+      mudancas[k] = -tira;
+      resto = Math.round((resto - tira * EM_TIBAR[k]) * 1e4) / 1e4;
+    }
+    // Se nem tudo junto deu, a moeda pedida fica negativa (quem chamou já perguntou).
+    if (resto > 0) mudancas[moeda] = redondo((mudancas[moeda] || 0) - resto / EM_TIBAR[moeda]);
+    return ficha.mexer(mudancas);
+  };
+  return { ...ficha, tem, mexer };
+}
 const dinheiro = (n, moeda) => (moeda === 't' ? `T$ ${numero(n)}`
   : modo.tibar ? `T$ ${numero(emTibar(n, moeda))}` : `${numero(n)} ${SIGLA[moeda] || moeda}`);
 // [[moeda, valor], ...] em texto: "10 PO e T$ 500" (só o que não é zero); em T$, um total só.
@@ -70,7 +117,8 @@ const maisRecente = (a, b) => (a.ano == null) - (b.ano == null) || num(b.ano) - 
 // apiCaixinhas, apiMov, apiDespesas e apiPagamentos (despesas_pagamentos): { carregar, adicionar, mudar, remover }.
 // Sem api, só mostra. bolsa: { ler, mexer, aoMudar, pericia }
 // vindo da ficha (ou null, se a ficha não estiver no site). hoje(): o dia atual do calendário ({ ano, mes, dia }) ou null.
-export function painelFinancas({ h, painel, lista, negocios: listaNegocios, meses: listaMeses = [], caixinhas = [], movimentos = [], despesas = [], pagamentos = [], api, apiNegocios, apiMeses, apiCaixinhas, apiMov, apiDespesas, apiPagamentos, bolsa, pessoas = [], lugares = [], hoje, MESES }) {
+export function painelFinancas({ h, painel, lista, negocios: listaNegocios, meses: listaMeses = [], caixinhas = [], movimentos = [], despesas = [], pagamentos = [], api, apiNegocios, apiMeses, apiCaixinhas, apiMov, apiDespesas, apiPagamentos, bolsa: bolsaFicha, pessoas = [], lugares = [], hoje, MESES }) {
+  const bolsa = bolsaDasFinancas(bolsaFicha);
   let itens = lista || [];
   let negocios = listaNegocios || [];
   let meses = listaMeses || [];
@@ -109,6 +157,10 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
   const valorEl = h('input', { type: 'text', inputmode: 'decimal', class: 'fin-valor', placeholder: '0', 'aria-label': 'Valor', autocomplete: 'off' });
   const moedaEl = h('select', { class: 'fin-select', 'aria-label': 'Moeda' }, MOEDAS.map(([k, r]) => h('option', { value: k }, r)));
   moedaEl.value = 'po';
+  // No modo T$ não se escolhe a moeda: digita-se em T$ e o lançamento é guardado em PO.
+  const siglaEl = h('span', { class: 'cx-sigla fin-sigla' }, 'T$');
+  function mostrarMoeda() { moedaEl.hidden = modo.tibar; siglaEl.hidden = !modo.tibar; }
+  mostrarMoeda();
   const descEl = h('input', { type: 'text', maxlength: 300, placeholder: 'O que foi (ex.: venda de selante, pagamento da Isolde)', 'aria-label': 'O que foi', autocomplete: 'off' });
   const listaNomes = h('datalist', { id: 'fin-nomes' }, pessoas.map(n => h('option', { value: n })));
   const quemEl = h('input', { type: 'text', maxlength: 200, list: 'fin-nomes', 'aria-label': 'Para quem foi', autocomplete: 'off' });
@@ -147,7 +199,7 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
     h('h3', null, 'Novo lançamento'),
     h('div', { class: 'fin-tipos', role: 'group', 'aria-label': 'Entrada ou saída' }, chips),
     h('div', { class: 'fin-campos' },
-      h('label', { class: 'fin-campo fin-campo-valor' }, h('span', null, 'Valor'), h('div', { class: 'fin-junto' }, valorEl, moedaEl)),
+      h('label', { class: 'fin-campo fin-campo-valor' }, h('span', null, 'Valor'), h('div', { class: 'fin-junto' }, siglaEl, valorEl, moedaEl)),
       h('label', { class: 'fin-campo fin-campo-desc' }, h('span', null, 'O que foi'), descEl),
       h('label', { class: 'fin-campo' }, rotuloQuem, quemEl, listaNomes),
       h('div', { class: 'fin-campo' }, h('span', null, 'Dia'), h('div', { class: 'fin-junto' }, diaEl, mesEl, anoEl)),
@@ -159,8 +211,9 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
 
   async function lancar() {
     if (ocupado) return;
-    const valor = lerValor(valorEl.value);
-    if (!(valor > 0)) { avisar('Escreva um valor maior que zero.'); valorEl.focus(); return; }
+    const moeda = moedaEl.value, campoV = campoDinheiro(moeda);
+    const valor = campoV.ler(valorEl.value);
+    if (!(valor > 0)) { avisar(campoV.erro(valorEl.value)); valorEl.focus(); return; }
     const descricao = descEl.value.trim();
     if (!descricao) { avisar('Escreva o que foi.'); descEl.focus(); return; }
     const semData = diaEl.value === '' && anoEl.value === '';
@@ -169,11 +222,10 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
       avisar('O dia vai de 1 a 30, e o ano precisa estar preenchido. Para lançar sem data, apague o dia e o ano.');
       diaEl.focus(); return;
     }
-    const moeda = moedaEl.value;
     const naBolsa = !!bolsa && naBolsaEl.checked;
     const muda = tipo === 'entrada' ? valor : -valor;
     if (naBolsa && tipo === 'saida') {
-      const tem = num(bolsa.ler()[moeda]);
+      const tem = bolsa.tem(moeda);
       if (tem + muda < 0 && !(await perguntar({
         titulo: 'A bolsa não tem tudo isso',
         texto: `A bolsa da ficha só tem ${dinheiro(tem, moeda)}. Lançando assim mesmo, ela fica com ${dinheiro(tem + muda, moeda)}.`,
@@ -194,7 +246,7 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
     let aviso = 'Lançado no livro.';
     if (naBolsa) {
       const r = await bolsa.mexer(moeda, muda);
-      aviso = r === true ? `Lançado. A bolsa agora tem ${dinheiro(bolsa.ler()[moeda], moeda)}.`
+      aviso = r === true ? `Lançado. A bolsa agora tem ${dinheiro(bolsa.tem(moeda), moeda)}.`
         : `Lançado no livro, mas a ficha não salvou (${r?.message || 'erro'}). Confira o dinheiro na aba Ficha.`;
     }
     valorEl.value = ''; descEl.value = ''; quemEl.value = '';
@@ -410,13 +462,13 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
   // Pagar com uma caixinha lança uma saída no livro-caixa: o livro e os negócios se redesenham.
   const parteCx = parteCaixinhas({
     h, lista: caixinhas, movimentos, api: api && apiCaixinhas, apiMov: api && apiMov, apiFinancas: api, bolsa, hoje, MESES,
-    util: { MOEDAS, dinheiro, lerValor, numero, num, somaTexto, emTibar, modo },
+    util: { MOEDAS, dinheiro, campoDinheiro, numero, num, somaTexto, emTibar, modo },
     aoMudarLivro: async () => { itens = await api.carregar(); desenharLivro(); desenharNegocios(); },
   });
   // Pagar uma despesa também lança uma saída no livro-caixa.
   const parteDp = parteDespesas({
     h, lista: despesas, pagamentos, api: api && apiDespesas, apiPag: api && apiPagamentos, apiFinancas: api, bolsa, hoje, MESES,
-    util: { MOEDAS, dinheiro, lerValor, numero, somaTexto },
+    util: { MOEDAS, dinheiro, campoDinheiro, somaTexto, emTibar, modo },
     aoMudarLivro: async () => { itens = await api.carregar(); desenharLivro(); desenharNegocios(); },
   });
   const botoesParte = PARTES.map(([id, rotulo]) => h('button', {
@@ -431,9 +483,14 @@ export function painelFinancas({ h, painel, lista, negocios: listaNegocios, mese
   // Ver tudo em T$: liga e desliga, e o site lembra da escolha.
   const botaoTibar = h('button', {
     type: 'button', class: 'chip fin-ver-tibar', 'aria-pressed': String(modo.tibar),
-    title: 'Mostra todos os valores convertidos em tibares: 1 PO = T$ 10, 1 PP = T$ 1, 1 PC = T$ 0,1, 1 PL = T$ 100. Não muda nada guardado.',
+    title: 'Mostra e recebe todos os valores em tibares: 1 PO = T$ 10, 1 PP = T$ 1, 1 PC = T$ 0,1, 1 PL = T$ 100. As moedas guardadas continuam as mesmas.',
     onclick: () => {
+      // O que já estava digitado no lançamento troca de moeda junto.
+      const digitado = lerValor(valorEl.value);
+      if (modo.tibar) { if (digitado > 0) valorEl.value = numero(redondo(digitado / EM_TIBAR[moedaEl.value])); }
+      else { if (digitado > 0) valorEl.value = numero(emTibar(digitado, moedaEl.value)); moedaEl.value = 'po'; }
       modo.tibar = !modo.tibar;
+      mostrarMoeda();
       localStorage.setItem('fin-em-tibar', modo.tibar ? '1' : '0');
       botaoTibar.setAttribute('aria-pressed', String(modo.tibar));
       desenharBolsa(); desenharLivro(); desenharNegocios(); parteCx.desenhar(); parteDp.desenhar();
