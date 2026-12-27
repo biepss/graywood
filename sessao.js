@@ -11,7 +11,7 @@ export const poderesDoInescrito = f => (f.grupos || []).filter(g => /inescrito/i
   .flatMap(g => g.itens || []).filter(it => /^\d+\s*[.ºª)]/.test(String(it.nome || '').trim())).length;
 export const custoDoUso = (u, poderes) => Math.max(0, (Number(u.custo) || 0) - (u.inescrito ? poderes : 0));
 
-export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, ehPM, PERICIAS, SIGLA, aoFechar }) {
+export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, ehPM, PERICIAS, SIGLA, companhias, textoCompanhia, aoFechar }) {
   const el = h('dialog', { class: 'fj fj-sessao', 'aria-label': 'Modo sessão' });
   // A rodada (e o que já foi usado nela) sobrevive a um F5 no meio da sessão.
   let rodada = { n: 1, usados: [] };
@@ -203,10 +203,15 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
       fora.length > 0 && [h('h4', null, 'No inventário'), h('ul', { class: 'ss-itens' }, fora.map(linha))]);
   };
   // Os marcadores ligam os bônus que só valem numa situação (Observar, Barganhando...).
-  const marcadores = () => f.marcadores.length > 0 && h('section', { class: 'ss-bloco' }, h('h3', null, 'O que está acontecendo'),
-    h('div', { class: 'ss-marcas' }, f.marcadores.map(m => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!m.ativo), disabled: so,
+  const marcadores = () => f.marcadores.some(m => !m.nasPericias) && h('section', { class: 'ss-bloco' }, h('h3', null, 'O que está acontecendo'),
+    h('div', { class: 'ss-marcas' }, f.marcadores.filter(m => !m.nasPericias).map(m => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!m.ativo), disabled: so,
       onclick: () => { m.ativo = !m.ativo; pronto(); } }, m.nome))));
   const pericias = () => h('section', { class: 'ss-bloco ss-pericias' }, h('h3', null, 'Perícias'),
+    companhias(f).map(({ m, bonus }) => {
+      const caixa = h('input', { type: 'checkbox', checked: !!m.ativo, disabled: so });
+      caixa.addEventListener('change', () => { m.ativo = caixa.checked; pronto(); });
+      return h('label', { class: `fj-companhia${m.ativo ? ' ligada' : ''}` }, caixa, h('strong', null, m.nome), h('span', null, textoCompanhia(bonus)));
+    }),
     h('ul', null, PERICIAS.map(([nome]) => {
       const p = calc().pericia(nome);
       return h('li', { class: p.especializada ? 'especializada' : p.treinada ? 'treinada' : null, title: p.dica }, h('span', null, nome), h('strong', null, fmt(p.total)));

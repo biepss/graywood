@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=172';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=172';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=172';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=172';
+import { perguntar } from './pergunta.js?v=173';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=173';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=173';
+import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=173';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -25,6 +25,15 @@ const PERICIAS = [
   ['Reflexos', 'dex'], ['Religião', 'wis'], ['Sobrevivência', 'wis'], ['Vontade', 'wis'],
 ];
 const ATRIBUTO_DA_PERICIA = Object.fromEntries(PERICIAS);
+// Efeito de perícia com este alvo vale para todas (Fortitude, Reflexos e Vontade estão na mesma lista).
+const TODAS = 'Todas';
+
+// Companhias: marcadores com "nasPericias" (ex.: a Isolde) ganham uma caixinha acima das perícias, na Ficha e no
+// modo sessão, em vez de ficar entre os marcadores de combate. O bônus vem dos efeitos ligados a eles.
+const companhias = f => f.marcadores.filter(m => m.nasPericias).map(m => ({ m,
+  bonus: f.grupos.flatMap(g => g.itens.flatMap(it => it.efeitos)).filter(e => e.marcador === m.id && e.tipo === 'skill' && e.pericia === TODAS)
+    .reduce((s, e) => s + num(e.bonus), 0) })).filter(x => x.bonus);
+const textoCompanhia = bonus => `${fmt(bonus)} em todas as perícias e resistências`;
 
 // Progressão de perícia da La Magie: já inclui a metade do nível.
 const PROGRESSAO = [
@@ -131,7 +140,7 @@ function calcular(f, poderes, vinc) {
     const treinada = f.treinadas.includes(nome);
     const especializada = treinada && f.especializadas.includes(nome);
     const prog = progressao(treinada);
-    const efs = de('skill').filter(e => e.pericia === nome);
+    const efs = de('skill').filter(e => e.pericia === nome || e.pericia === TODAS);
     // Especialização (como no D&D 5e): dobra só a proficiência, que aqui é o que o treinamento soma à progressão.
     // Atributo, metade do nível e bônus de habilidades entram uma vez.
     const treino = treinada ? prog - progressao(false) : 0;
@@ -468,7 +477,7 @@ export function painelFichaJogo(linha, ctx) {
     const linhaEfeito = e => h('div', { class: 'fj-efeito' },
       escolha(e, 'tipo', TIPOS_EFEITO, 'Tipo do efeito'),
       e.tipo === 'attribute' && escolha(e, 'atributo', ATRIBUTOS.map(([k, s]) => [k, s]), 'Atributo', () => mudou()),
-      (e.tipo === 'skill' || e.tipo === 'passive') && escolha(e, 'pericia', PERICIAS.map(([n]) => [n, n]), 'Perícia', () => mudou()),
+      (e.tipo === 'skill' || e.tipo === 'passive') && escolha(e, 'pericia', [...PERICIAS.map(([n]) => [n, n]), ...(e.tipo === 'skill' ? [[TODAS, 'Todas as perícias']] : [])], 'Perícia', () => mudou()),
       e.tipo === 'maxResource' && escolha(e, 'recurso', f.recursos.map(r => [r.id, r.nome || 'Recurso']), 'Recurso', () => mudou()),
       rotulado(e.tipo === 'attack' ? 'Acerto' : e.tipo === 'spell' ? 'CD' : e.tipo === 'threat' ? 'Aumento' : 'Bônus', campo(e, 'bonus', { tipo: 'number', rotulo: 'Bônus' })),
       e.tipo === 'dr' && marca(e, 'meioNivel', '+ metade do nível (para cima)'),
@@ -510,7 +519,7 @@ export function painelFichaJogo(linha, ctx) {
   };
   const valorRd = e => [e.meioNivel && '½ nível', num(e.bonus) && String(num(e.bonus))].filter(Boolean).join(' + ') || '0';
   const resumoEfeitos = lista => {
-    const nomes = { attribute: e => SIGLA[e.atributo], skill: e => e.pericia, passive: e => `${e.pericia} passiva`, ac: () => 'CA', dr: () => 'RD', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
+    const nomes = { attribute: e => SIGLA[e.atributo], skill: e => (e.pericia === TODAS ? 'todas as perícias' : e.pericia), passive: e => `${e.pericia} passiva`, ac: () => 'CA', dr: () => 'RD', maxHp: () => 'PV máx.', hpPerLevel: () => 'PV/nível',
       attack: () => 'ataques', spell: () => 'CD', movement: () => 'movimento', carryCapacity: () => 'carga', threat: () => 'ameaça',
       maxResource: e => `${f.recursos.find(r => r.id === e.recurso)?.nome || 'recurso'} máx.` };
     const partes = lista.filter(e => num(e.bonus) || e.dano || (e.tipo === 'dr' && e.meioNivel)).map(e => `${(nomes[e.tipo] || (() => e.tipo))(e)} ${e.tipo === 'dr' ? valorRd(e) : fmt(num(e.bonus))}${e.dano ? ` +${e.dano}` : ''}${e.marcador ? '*' : ''}`);
@@ -645,6 +654,13 @@ export function painelFichaJogo(linha, ctx) {
       return li;
     }));
 
+    const companhia = companhias(f).map(({ m, bonus }) => {
+      const caixa = h('input', { type: 'checkbox', checked: !!m.ativo, disabled: so });
+      const el = h('label', { class: `fj-companhia${m.ativo ? ' ligada' : ''}` }, caixa, h('strong', null, m.nome), h('span', null, textoCompanhia(bonus)));
+      caixa.addEventListener('change', () => { m.ativo = caixa.checked; el.classList.toggle('ligada', m.ativo); mudou(); });
+      return el;
+    });
+
     const outros = h('div', { class: 'grade-blocos' },
       h('div', { class: 'bloco' }, h('h3', null, 'Proficiências e línguas'),
         rotulado('Proficiências', texto(f, 'proficiencias', 'Proficiências', 2)),
@@ -661,6 +677,7 @@ export function painelFichaJogo(linha, ctx) {
       atributos,
       h('h3', { class: 'grupo' }, 'Perícias'),
       h('p', { class: 'papel' }, 'Um clique na caixinha treina a perícia (dourado); o segundo dá especialização (lilás), que dobra a proficiência dela; o terceiro desmarca.'),
+      companhia,
       pericias,
       h('h3', { class: 'grupo' }, 'Outros dados'),
       outros,
@@ -729,7 +746,7 @@ export function painelFichaJogo(linha, ctx) {
 
     const marcadores = h('div', { class: 'bloco' }, h('h3', null, 'Marcadores de combate'),
       h('p', { class: 'papel' }, 'Ligue um marcador quando a situação acontecer: os bônus que dependem dele passam a contar.'),
-      h('ul', { class: 'fj-marcadores' }, f.marcadores.map(m => {
+      h('ul', { class: 'fj-marcadores' }, f.marcadores.filter(m => !m.nasPericias).map(m => {
         const caixa = h('input', { type: 'checkbox', checked: !!m.ativo, disabled: so, 'aria-label': `Ligar ${m.nome}` });
         caixa.addEventListener('change', () => { m.ativo = caixa.checked; mudou(); });
         return h('li', null, caixa, campo(m, 'nome', { rotulo: 'Nome do marcador', aoMudar: () => mudou() }),
@@ -737,7 +754,7 @@ export function painelFichaJogo(linha, ctx) {
       })),
       h('div', { class: 'fj-linha' },
         botao('+ marcador', () => { f.marcadores.push({ id: novoId(), nome: 'Novo marcador', ativo: false }); mudou(true); }),
-        botao('Desligar todos', () => { f.marcadores.forEach(m => { m.ativo = false; }); mudou(true); })));
+        botao('Desligar todos', () => { f.marcadores.forEach(m => { if (!m.nasPericias) m.ativo = false; }); mudou(true); })));
 
     const opPericia = [['', 'Sem perícia'], ...PERICIAS.map(([n]) => [n, n])];
     const opAtributo = [...ATRIBUTOS.map(([k, s]) => [k, s]), ['none', 'Sem atributo']];
@@ -1022,7 +1039,7 @@ export function painelFichaJogo(linha, ctx) {
   }
 
   function descreverEfeito(e) {
-    const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia || 'Perícia', passive: `${e.pericia || 'Perícia'} passiva`, ac: 'CA', dr: 'RD', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
+    const alvo = { attribute: SIGLA[e.atributo] || 'Atributo', skill: e.pericia === TODAS ? 'Todas as perícias' : e.pericia || 'Perícia', passive: `${e.pericia || 'Perícia'} passiva`, ac: 'CA', dr: 'RD', maxHp: 'PV máximo', hpPerLevel: 'PV por nível',
       attack: 'Acerto dos ataques', spell: 'CD de magia', movement: 'Movimento', carryCapacity: 'Peso carregável',
       threat: 'Margem de ameaça', maxResource: `${f.recursos.find(r => r.id === e.recurso)?.nome || 'Recurso'} máximo` }[e.tipo] || e.tipo;
     const marcador = e.marcador && f.marcadores.find(m => m.id === e.marcador)?.nome;
@@ -1130,7 +1147,7 @@ export function painelFichaJogo(linha, ctx) {
   }
 
   // ---- modo sessão (sessao.js): a tela da hora do jogo ----
-  const sessao = criarSessao({ h, f, calc: () => c, mudou, vivo, so, num, fmt, ehPM, PERICIAS, SIGLA,
+  const sessao = criarSessao({ h, f, calc: () => c, mudou, vivo, so, num, fmt, ehPM, PERICIAS, SIGLA, companhias, textoCompanhia,
     // Os números da tela da sessão ficam numa lista própria: redesenhar uma não apaga a outra.
     comVivos: fn => { const guarda = vivos; vivos = vivosSessao = []; try { return fn(); } finally { vivos = guarda; } },
     aoFechar: () => { vivosSessao = []; desenhar(); } });
