@@ -4,10 +4,10 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=173';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=173';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=173';
-import { criarSessao, poderesDoInescrito, custoDoUso } from './sessao.js?v=173';
+import { perguntar } from './pergunta.js?v=174';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=174';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=174';
+import { criarSessao, poderesDoInescrito, custoDoUso, ehPA } from './sessao.js?v=174';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -453,13 +453,14 @@ export function painelFichaJogo(linha, ctx) {
     return el;
   };
   // Botão − / + com o campo no meio (PV, recursos).
-  const contador = (obj, chave, rotulo, maximo) => {
+  const contador = (obj, chave, rotulo, maximo, minimo) => {
     const el = campo(obj, chave, { tipo: 'number', rotulo, classe: 'fj-num fj-num-grande' });
     vivos.push([el, () => ({ valor: num(obj[chave]) })]);
     const passo = n => () => {
       let v = num(obj[chave]) + n;
       const teto = maximo?.();
       if (teto != null && n > 0) v = Math.min(v, teto);
+      if (minimo != null && n < 0) v = Math.max(v, Math.min(minimo, num(obj[chave])));
       obj[chave] = v; el.value = v; mudou();
     };
     return h('div', { class: 'fj-contador' }, botao('−', passo(-1), 'fj-passo', `Tirar 1 de ${rotulo}`), el,
@@ -559,6 +560,9 @@ export function painelFichaJogo(linha, ctx) {
     return [linha1, numeros];
   }
   function quadroRecurso(r, nome) {
+    // Pontos de Ação: um número só, sem máximo.
+    if (ehPA(r)) return h('div', { class: 'mec-numero fj-pv fj-pm' }, h('span', null, nome),
+      h('div', { class: 'fj-pv-linha' }, contador(r, 'atual', nome, null, 0)));
     return h('div', { class: 'mec-numero fj-pv fj-pm' }, h('span', null, nome),
       h('div', { class: 'fj-pv-linha' }, contador(r, 'atual', `${nome} atual`, () => c.recurso(r).max),
         h('span', { class: 'fj-de' }, '/'), vivo(() => ({ texto: c.recurso(r).max, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica' })));
@@ -730,13 +734,13 @@ export function painelFichaJogo(linha, ctx) {
     const recursos = h('div', { class: 'bloco' }, h('h3', null, 'Recursos'),
       h('div', { class: 'fj-recursos' }, f.recursos.map(r => h('div', { class: 'fj-recurso' },
         campo(r, 'nome', { rotulo: 'Nome do recurso', classe: 'fj-txt', aoMudar: () => mudou() }),
-        contador(r, 'atual', r.nome || 'recurso', () => c.recurso(r).max),
-        h('span', { class: 'fj-de' }, '/'),
+        ehPA(r) ? contador(r, 'atual', r.nome, null, 0) : contador(r, 'atual', r.nome || 'recurso', () => c.recurso(r).max),
+        ehPA(r) ? h('small', { class: 'fj-mini' }, 'acumulam, sem máximo') : [h('span', { class: 'fj-de' }, '/'),
         vivo(() => ({ texto: c.recurso(r).max, dica: c.recurso(r).dica }), 'strong', { class: 'fj-dica fj-max' }),
         rotulado('base', campo(r, 'max', { tipo: 'number', rotulo: `Máximo base de ${r.nome || 'recurso'}` })),
-        botao('Encher', () => { r.atual = c.recurso(r).max; mudou(true); }, 'discreto', `Encher ${r.nome}`),
+        botao('Encher', () => { r.atual = c.recurso(r).max; mudou(true); }, 'discreto', `Encher ${r.nome}`)],
         // O PM segue a regra do descanso (nível × qualidade); os outros podem encher de vez.
-        !ehPM(r) && (() => {
+        !ehPM(r) && !ehPA(r) && (() => {
           const caixa = h('input', { type: 'checkbox', checked: !!r.encheNoDescanso, disabled: so });
           caixa.addEventListener('change', () => { r.encheNoDescanso = caixa.checked; mudou(true); });
           return h('label', { class: 'fj-check', title: 'Ao usar um dos botões de descanso, este recurso volta ao máximo.' }, caixa, 'Enche no descanso');

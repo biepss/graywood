@@ -4,7 +4,9 @@
 // { id, nome, recurso, custo, vez: '' | 'rodada' | 'turno', reserva, inescrito, nota }.
 // Na nota, {CAR}, {DES}... viram o modificador de agora.
 
-const ehPA = r => /^pontos? de a[çc][ãa]o$/i.test(String(r.nome || '').trim());
+// Os Pontos de Ação acumulam de uma sessão para a outra e não têm máximo (regra do mestre, 29/12/2026):
+// são só um número, com − para gastar e + para ganhar.
+export const ehPA = r => /^pontos? de a[çc][ãa]o$/i.test(String(r.nome || '').trim());
 
 // Os poderes da distinção O Inescrito são os itens numerados do grupo dela ("1. Sangue de Conquistador").
 export const poderesDoInescrito = f => (f.grupos || []).filter(g => /inescrito/i.test(g.nome || ''))
@@ -77,17 +79,12 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
     registrar(`Rodada ${rodada.n}`, () => { rodada = antes; guardar(); return null; });
     redesenhar();
   };
-  // Começo de sessão: os Pontos de Ação voltam ao que o personagem tem por sessão, e a contagem de rodadas recomeça.
-  const novaSessao = () => {
-    const antes = { rodada, pa: f.recursos.filter(ehPA).map(r => [r.id, num(r.atual)]) };
+  // Combate novo: só a contagem de rodadas recomeça. Os Pontos de Ação ficam como estão.
+  const voltarRodada = () => {
+    const antes = rodada;
     rodada = { n: 1, usados: [] }; guardar();
-    for (const r of f.recursos.filter(ehPA)) r.atual = calc().recurso(r).max;
-    registrar('Sessão nova: Pontos de Ação cheios', () => {
-      rodada = antes.rodada; guardar();
-      for (const [id, v] of antes.pa) { const r = recursoDe(id); if (r) r.atual = v; }
-      return antes.pa[0]?.[0];
-    });
-    pronto(f.recursos.find(ehPA)?.id);
+    registrar('Rodada 1 de novo', () => { rodada = antes; guardar(); return null; });
+    redesenhar();
   };
 
   // ---------- As peças da tela ----------
@@ -110,17 +107,16 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
   }
   function quadroRecurso(r, classe = '') {
     const atual = num(r.atual), { max, dica } = calc().recurso(r), nome = r.nome || 'Recurso';
-    // Os Pontos de Ação podem passar do máximo (o mestre dá mais durante a sessão).
-    const teto = ehPA(r) ? Infinity : max;
+    const livre = ehPA(r), teto = livre ? Infinity : max;
     const passo = n => () => { mexer(r, n, `${nome}: ${atual} → ${atual + n}`); pronto(r.id); };
     const menos = botao('−', passo(-1), 'fj-passo', `Tirar 1 de ${nome}`), mais = botao('+', passo(1), 'fj-passo', `Somar 1 em ${nome}`);
     if (atual <= 0) menos.disabled = true;
     if (atual >= teto) mais.disabled = true;
     return h('section', { class: `ss-vital ${classe}${gastou === r.id ? ' mexeu' : ''}` },
       h('h3', null, nome),
-      h('p', { class: 'ss-numero', title: dica }, h('strong', null, String(atual)), h('span', null, ` / ${max}`)),
+      h('p', { class: 'ss-numero', title: livre ? 'Acumulam de uma sessão para a outra, sem máximo' : dica }, h('strong', null, String(atual)), !livre && h('span', null, ` / ${max}`)),
       // Poucos pontos: uma bolinha para cada. Muitos: uma barra.
-      max <= 6 && atual <= 6 ? h('div', { class: 'ss-pontos', 'aria-hidden': 'true' }, Array.from({ length: Math.max(max, atual) }, (_, i) => h('span', { class: i < atual ? 'cheio' : null }))) : barra(atual, max),
+      !livre && (max <= 6 && atual <= 6 ? h('div', { class: 'ss-pontos', 'aria-hidden': 'true' }, Array.from({ length: Math.max(max, atual) }, (_, i) => h('span', { class: i < atual ? 'cheio' : null }))) : barra(atual, max)),
       h('div', { class: 'ss-passos' }, menos, mais));
   }
 
@@ -225,7 +221,7 @@ export function criarSessao({ h, f, calc, mudou, vivo, comVivos, so, num, fmt, e
       h('header', { class: 'ss-topo' },
         h('h2', null, f.nome || 'Modo sessão'),
         h('div', { class: 'ss-rodada' }, h('span', null, `Rodada ${rodada.n}`), botao('Nova rodada', novaRodada, 'ss-nova'),
-          pa.length > 0 && botao('Começar sessão', novaSessao, 'discreto', 'Enche os Pontos de Ação e volta para a rodada 1')),
+          rodada.n > 1 && botao('Voltar à rodada 1', voltarRodada, 'discreto', 'Recomeça a contagem de rodadas; os Pontos de Ação não mudam')),
         h('button', { type: 'button', class: 'ss-sair', onclick: fechar }, 'Voltar à ficha')),
       h('div', { class: 'ss-vitais' }, quadroPV(), pm && quadroRecurso(pm, 'de-pm'), pa.map(r => quadroRecurso(r, 'de-pa')), outros.map(r => quadroRecurso(r))),
       h('dl', { class: 'ss-numeros' }, numeros.map(([n, v, dica]) => h('div', { title: dica }, h('dt', null, n), h('dd', null, String(v))))),
