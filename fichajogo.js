@@ -4,10 +4,11 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=174';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=174';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=174';
-import { criarSessao, poderesDoInescrito, custoDoUso, ehPA } from './sessao.js?v=174';
+import { perguntar } from './pergunta.js?v=175';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=175';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=175';
+import { comJanelinha, fecharJanelinha } from './janelinha.js?v=175';
+import { criarSessao, poderesDoInescrito, custoDoUso, ehPA } from './sessao.js?v=175';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -1059,6 +1060,12 @@ export function painelFichaJogo(linha, ctx) {
       caixa.addEventListener('change', () => { i.equipado = caixa.checked; if (caixa.checked) i.naBandoleira = false; mudou(); });
       return h('label', { class: 'fj-check', title: 'Equipado (aparece na aba Combate)' }, caixa);
     };
+    // A descrição não cabe na coluna: parar o mouse em cima abre uma janelinha com o texto inteiro.
+    const descricao = i => {
+      const el = campo(i, 'descricao', { rotulo: `Descrição ou efeito de ${i.nome || 'item'}`, classe: 'fj-txt fj-descricao-item' });
+      el.removeAttribute('title'); // senão a dica do navegador aparece por cima
+      return comJanelinha(el, () => ({ titulo: i.nome || 'Item', texto: i.descricao }));
+    };
     const linhas = f.inventario.map(i => h('tr', null,
       h('td', null, campo(i, 'nome', { rotulo: 'Item' })),
       h('td', null, escolha(i, 'tipo', TIPOS_ITEM, `Tipo de ${i.nome || 'item'}`, () => mudou())),
@@ -1066,7 +1073,7 @@ export function painelFichaJogo(linha, ctx) {
       h('td', null, campo(i, 'quantidade', { tipo: 'number', rotulo: `Quantidade de ${i.nome}` })),
       h('td', null, campo(i, 'peso', { tipo: 'number', rotulo: `Peso (kg) de cada ${i.nome}` })),
       h('td', { class: 'fj-peso' }, vivo(() => kg(num(i.peso) * num(i.quantidade)))),
-      h('td', null, campo(i, 'descricao', { rotulo: `Descrição ou efeito de ${i.nome || 'item'}`, classe: 'fj-txt fj-descricao-item' })),
+      h('td', null, descricao(i)),
       h('td', { class: 'fj-acoes-item' }, botao('↑', mover(f.inventario, i, -1), 'discreto', 'Subir'), botao('✕', remover(f.inventario, i, i.nome || 'este item'), 'discreto perigo', 'Apagar item'))));
     const moedas = [['t', 'T$'], ['po', 'PO'], ['pp', 'PP'], ['pc', 'PC'], ['pl', 'PL']];
     return [
@@ -1157,6 +1164,7 @@ export function painelFichaJogo(linha, ctx) {
     aoFechar: () => { vivosSessao = []; desenhar(); } });
 
   function desenhar() {
+    fecharJanelinha();
     vivos = [];
     falta = false;
     c = calcular(f, poderes, vinculos()); // antes de montar: o modo sessão e os quadros opcionais leem a conta direto
