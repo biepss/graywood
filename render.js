@@ -1,22 +1,22 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=175';
-import { montarCalendario, MESES } from './calendario.js?v=175';
-import { montarCompras } from './compras.js?v=175';
-import { painelFichaJogo } from './fichajogo.js?v=175';
-import { painelFinancas } from './financas.js?v=175';
-import * as musica from './musica.js?v=175';
-import { ICONES } from './icones.js?v=175';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=175';
-import { painelMapa } from './mapa.js?v=175';
-import { criarMural } from './mural.js?v=175';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=175';
-import { criarSonhar } from './sonhar.js?v=175';
-import { perguntar, avisarNaTela } from './pergunta.js?v=175';
-import { painelJornais } from './jornais.js?v=175';
-import { letreiroDoVesper } from './letreiro.js?v=175';
-import { cortarFoto } from './corte.js?v=175';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=176';
+import { montarCalendario, MESES } from './calendario.js?v=176';
+import { montarCompras } from './compras.js?v=176';
+import { painelFichaJogo } from './fichajogo.js?v=176';
+import { painelFinancas } from './financas.js?v=176';
+import * as musica from './musica.js?v=176';
+import { ICONES } from './icones.js?v=176';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=176';
+import { painelMapa } from './mapa.js?v=176';
+import { criarMural } from './mural.js?v=176';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=176';
+import { criarSonhar } from './sonhar.js?v=176';
+import { perguntar, avisarNaTela } from './pergunta.js?v=176';
+import { painelJornais } from './jornais.js?v=176';
+import { letreiroDoVesper } from './letreiro.js?v=176';
+import { cortarFoto } from './corte.js?v=176';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1505,8 +1505,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=175' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=175' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=176' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=176' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2184,7 +2184,9 @@ function painelObjetivos(d) {
 // Uma pista é uma dúvida da história ou uma ligação deduzida ("suspeita"). Fica resolvida quando a
 // situação diz "confirmada", ou quando a pendência ligada a ela foi respondida; "descartada" risca o papel.
 // A cor do pin é o assunto da pista (tabela investigacao_assuntos), e cada assunto tem a sua área no quadro; cinza é
-// pessoa ou lugar. A pista resolvida leva um carimbo, e o fio dela fica aceso.
+// pessoa ou lugar. A pista resolvida leva um carimbo, com o fio aceso, e na visita seguinte sai do quadro para a lista
+// "Casos resolvidos" (a foto ou o lugar que só ela ligava sai junto). A pista aberta com fio até uma resolvida mostra a
+// resposta dela, em "Já se sabe".
 // As pistas e os fios são cadastrados pelo Claude; no site o dono abre as pistas, marca as resolvidas, troca o assunto
 // e arruma o quadro.
 const PISTAS_VISTAS = 'graywood-pistas-resolvidas';   // as que já levaram o carimbo na frente da pessoa
@@ -2204,27 +2206,37 @@ function painelInvestigacao(d) {
   const emOrdem = () => [...d.investigacao].sort((a, b) => a.ordem - b.ordem || a.id - b.id);
   const assuntos = [...d.investigacao_assuntos].sort((a, b) => a.ordem - b.ordem);
   const assuntoDe = p => assuntos.find(a => a.cor === p.cor);
-  // O que está à mostra: um assunto (a cor) e só as abertas ou só as resolvidas.
-  let corVista = null, estadoVisto = 'todas';
-  let vistas = new Set();
-  try { vistas = new Set(JSON.parse(localStorage.getItem(PISTAS_VISTAS)) || []); } catch { /* sem memória: todas carimbam de novo */ }
+  // O que está à mostra: o quadro (as abertas) ou a lista dos casos resolvidos, e um assunto (a cor).
+  let corVista = null, vendo = 'quadro';
+  const naVisita = new Set();   // resolvidas ou descartadas agora há pouco: só saem do quadro na próxima visita
+  const noQuadro = p => !fimDe(p) || naVisita.has(idDe(p));
+  let vistas = null;
+  try { const guardadas = JSON.parse(localStorage.getItem(PISTAS_VISTAS)); if (Array.isArray(guardadas)) vistas = new Set(guardadas); } catch { /* sem memória */ }
   const marcarVistas = () => {
     vistas = new Set(d.investigacao.filter(resolvida).map(idDe));
     try { localStorage.setItem(PISTAS_VISTAS, JSON.stringify([...vistas])); } catch { /* sem espaço: tudo bem */ }
   };
 
+  // Primeira vez neste aparelho: as que já estavam resolvidas vão direto para a lista, sem carimbar todas.
+  if (!vistas) marcarVistas();
+  // O que se sabe de uma pista resolvida, e as resolvidas que têm fio com esta.
+  const respostaDe = p => { const pend = pendenciaDe(p); return (pend?.resolvida && pend.resposta) || p.notas; };
+  const sabidas = p => [...new Set(d.investigacao_fios.filter(f => f.outra_id != null && (Number(f.pista_id) === idDe(p) || Number(f.outra_id) === idDe(p)))
+    .map(f => achar(Number(f.pista_id) === idDe(p) ? Number(f.outra_id) : Number(f.pista_id))))].filter(x => x && fimDe(x));
+
   const dadosDoQuadro = () => {
     const novas = new Set(d.investigacao.filter(p => resolvida(p) && !vistas.has(idDe(p))).map(idDe));
-    const papeis = emOrdem().map(p => {
+    for (const id of novas) naVisita.add(id);
+    const papeis = emOrdem().filter(noQuadro).map(p => {
       const fim = fimDe(p);
       return { id: idDe(p), titulo: p.titulo, notas: p.notas, cor: p.cor, foco: false, feito: resolvida(p), descartada: p.situacao === 'descartada',
-        marca: !fim && p.tipo === 'ligacao' ? 'suspeita' : null, carimbo: fim, carimbar: novas.has(idDe(p)), novo: novas.has(idDe(p)),
+        marca: !fim && p.tipo === 'ligacao' ? 'suspeita' : null, sabe: !fim && sabidas(p).length > 0, carimbo: fim, carimbar: novas.has(idDe(p)), novo: novas.has(idDe(p)),
         sub: [], x: p.x, y: p.y };
     });
     const pessoas = new Map(), lugares = new Map(), fios = new Map();
     for (const f of d.investigacao_fios) {
       const de = achar(Number(f.pista_id));
-      if (!de) continue;
+      if (!de || !noQuadro(de)) continue;
       const a = `o${idDe(de)}`;
       let b = null;
       if (f.pessoa_id != null) {
@@ -2235,7 +2247,7 @@ function painelInvestigacao(d) {
         if (l) { lugares.set(Number(l.id), l); b = `l${Number(l.id)}`; }
       } else {
         const outra = achar(Number(f.outra_id));
-        if (outra) b = `o${idDe(outra)}`;
+        if (outra && noQuadro(outra)) b = `o${idDe(outra)}`;
       }
       // O fio acende quando a pista está resolvida; entre duas pistas, quando as duas estão.
       const pontas = [de, f.outra_id != null ? achar(Number(f.outra_id)) : null].filter(Boolean);
@@ -2253,7 +2265,7 @@ function painelInvestigacao(d) {
       const lugar = pregado('lugar_id', id);
       return { id, nome: l.nome, tipo: l.tipo, href: `#lugares/${id}`, x: lugar?.x ?? null, y: lugar?.y ?? null };
     });
-    const usados = assuntos.filter(a => d.investigacao.some(p => p.cor === a.cor));
+    const usados = assuntos.filter(a => papeis.some(p => p.cor === a.cor));
     return { papeis, fotos, lugares: cartoes, fios: [...fios.values()], zonas: usados.map(a => ({ cor: a.cor, titulo: a.nome, nota: a.nota })) };
   };
 
@@ -2268,7 +2280,8 @@ function painelInvestigacao(d) {
   const ligacoes = p => d.investigacao_fios.filter(f => Number(f.pista_id) === idDe(p) || Number(f.outra_id) === idDe(p)).map(f => {
     if (f.outra_id != null) {
       const outra = achar(Number(f.pista_id) === idDe(p) ? Number(f.outra_id) : Number(f.pista_id));
-      return outra && h('li', null, h('button', { type: 'button', class: 'pista-ligada', onclick: () => abrir(idDe(outra)) }, outra.titulo));
+      // Na pista aberta, a resolvida já aparece em "Já se sabe".
+      return outra && (fimDe(p) || !fimDe(outra)) && h('li', null, h('button', { type: 'button', class: 'pista-ligada', onclick: () => abrir(idDe(outra)) }, outra.titulo));
     }
     if (f.pessoa_id != null) {
       const x = pessoaDe(f.pessoa_id);
@@ -2283,8 +2296,11 @@ function painelInvestigacao(d) {
       await api.pistas.mudar(p.id, campos);
       Object.assign(p, campos);
       fechar();
-      if (resolveu) { corVista = null; estadoVisto = 'todas'; }
+      if (campos.situacao === 'descartada') naVisita.add(idDe(p));
+      const volta = campos.situacao === 'aberta';   // reabriu: o papel volta para o quadro
+      if (resolveu || volta) { corVista = null; vendo = 'quadro'; }
       desenhar();
+      if (volta) quadro.mostrar(idDe(p));
       if (resolveu) { quadro.mostrar(idDe(p)); marcarVistas(); }
       else if (!resolvida(p)) marcarVistas();
     } catch (erro) { status.textContent = 'Não salvou: ' + erro.message; fechar(); }
@@ -2302,7 +2318,7 @@ function painelInvestigacao(d) {
       assuntos.length > 0 && h('label', null, 'Assunto ', seletor));
   };
   const cartao = p => {
-    const pend = pendenciaDe(p), fim = fimDe(p), itens = ligacoes(p);
+    const pend = pendenciaDe(p), fim = fimDe(p), itens = ligacoes(p), jaSabe = fim ? [] : sabidas(p);
     return h('section', { class: 'pista-cartao', tabindex: '-1' },
       h('div', { class: 'pista-topo' },
         assuntoDe(p) && h('span', { class: 'pista-assunto' }, imagemPin(p.cor), assuntoDe(p).nome),
@@ -2314,6 +2330,11 @@ function painelInvestigacao(d) {
         h('span', { class: 'cartao-rotulo' }, 'A pergunta'),
         h('p', null, pend.pergunta),
         pend.resolvida && pend.resposta && h('p', { class: 'pista-resposta' }, h('b', null, 'Resposta: '), pend.resposta)),
+      jaSabe.length > 0 && h('div', { class: 'pista-pendencia pista-sabe' },
+        h('span', { class: 'cartao-rotulo' }, 'Já se sabe'),
+        jaSabe.map(x => h('div', { class: 'pista-sabida' },
+          h('button', { type: 'button', class: 'pista-ligada', onclick: () => abrir(idDe(x)) }, x.titulo),
+          h('p', null, fimDe(x) === 'descartada' && h('b', null, 'Descartada. '), respostaDe(x))))),
       itens.length > 0 && h('div', { class: 'cartao-fios' }, h('span', { class: 'cartao-rotulo' }, 'O fio liga a'), h('ul', null, itens)),
       acoesDaPista(p, pend),
       fontes(p.fontes));
@@ -2396,44 +2417,64 @@ function painelInvestigacao(d) {
     }),
   } });
 
+  // A lista dos casos resolvidos, por assunto: a pergunta, o fim dela e a resposta.
+  const casosResolvidos = () => h('div', { class: 'casos' }, assuntos.map(a => {
+    const casos = emOrdem().filter(p => p.cor === a.cor && fimDe(p));
+    return casos.length > 0 && h('section', { class: `casos-assunto cor-${a.cor}`, 'data-casos': a.cor },
+      h('h3', null, imagemPin(a.cor), a.nome),
+      h('ul', null, casos.map(p => h('li', null, h('button', { type: 'button', class: 'caso', onclick: () => abrir(idDe(p)) },
+        h('span', { class: 'caso-topo' }, h('strong', null, p.titulo), h('span', { class: `pista-selo ${fimDe(p)}` }, fimDe(p))),
+        respostaDe(p) && h('span', { class: 'caso-resposta' }, respostaDe(p)))))));
+  }), h('p', { class: 'intro casos-vazio', hidden: true }, 'Nenhum caso resolvido neste assunto ainda.'));
+
   const desenhar = (mensagem = '') => {
     status.textContent = mensagem;
-    botaoArrumar.hidden = !api || !(d.investigacao_fotos.length || d.investigacao.some(p => p.x != null));
+    const podeArrumar = !!api && !!(d.investigacao_fotos.length || d.investigacao.some(p => p.x != null));
     const abertas = lista => lista.filter(p => !fimDe(p)).length;
     const filtrar = () => {
       for (const b of caixa.querySelectorAll('[data-assunto]')) b.setAttribute('aria-pressed', String(b.dataset.assunto === corVista));
-      for (const b of caixa.querySelectorAll('[data-estado]')) b.setAttribute('aria-pressed', String(b.dataset.estado === estadoVisto));
-      quadro.destacar({ cor: corVista, mostra: estadoVisto === 'todas' ? null : id => !!fimDe(achar(id)) === (estadoVisto === 'resolvidas') });
+      for (const b of caixa.querySelectorAll('[data-estado]')) b.setAttribute('aria-pressed', String(b.dataset.estado === vendo));
+      const lista = vendo === 'casos';
+      quadro.el.style.display = lista ? 'none' : '';
+      casos.hidden = !lista;
+      explica.textContent = lista ? 'Clique num caso para abrir, ver de onde veio ou reabrir.' : '"Suspeita": ligação ainda sem confirmação. O que se resolve vai para os casos resolvidos.';
+      botaoArrumar.hidden = lista || !podeArrumar;
+      let algum = false;
+      for (const s of casos.querySelectorAll('[data-casos]')) { s.hidden = !!corVista && s.dataset.casos !== corVista; algum ||= !s.hidden; }
+      casos.querySelector('.casos-vazio').hidden = algum;
+      if (!lista) quadro.destacar({ cor: corVista });
     };
+    const casos = casosResolvidos(), explica = h('p', { class: 'contador' });
     // A legenda das cores: cada pin, o assunto dele e quantas pistas faltam. Clicar leva até a área dele.
     const legenda = assuntos.map(a => {
       const minhas = d.investigacao.filter(p => p.cor === a.cor), faltam = abertas(minhas);
       return minhas.length > 0 && h('li', null, h('button', { type: 'button', class: `pin-assunto cor-${a.cor}`, 'data-assunto': a.cor, 'aria-pressed': 'false',
         onclick: () => { corVista = corVista === a.cor ? null : a.cor; filtrar(); } },
       imagemPin(a.cor), h('span', null, h('strong', null, a.nome),
-        h('small', null, faltam ? `${faltam} em aberto${faltam < minhas.length ? ` de ${minhas.length}` : ''}` : 'tudo resolvido'))));
+        h('small', null, [faltam && `${faltam} em aberto`, faltam < minhas.length && `${minhas.length - faltam} ${minhas.length - faltam === 1 ? 'resolvida' : 'resolvidas'}`].filter(Boolean).join(' · ')))));
     });
     const total = d.investigacao.length, faltam = abertas(d.investigacao);
-    const estados = [['todas', `Todas (${total})`], ['abertas', `Em aberto (${faltam})`], ['resolvidas', `Resolvidas (${total - faltam})`]];
+    const estados = [['quadro', `Em aberto (${faltam})`], ['casos', `Casos resolvidos (${total - faltam})`]];
     caixa.replaceChildren(...[
       assuntos.length > 0 && h('ul', { class: 'pins-legenda', 'aria-label': 'O que cada cor de pin quer dizer' }, legenda,
         h('li', { class: 'pin-assunto' }, imagemPin('cinza'), h('span', null, h('strong', null, 'Pessoa ou lugar'), h('small', null, 'a foto ou a etiqueta')))),
       h('div', { class: 'objetivos-barra' },
-        h('div', { class: 'objetivos-vistas pistas-estados', role: 'group', 'aria-label': 'Quais pistas acender' },
-          estados.map(([id, rotulo]) => h('button', { type: 'button', 'data-estado': id, 'aria-pressed': String(id === estadoVisto), onclick: () => { estadoVisto = id; filtrar(); } }, rotulo))),
-        h('p', { class: 'contador' }, 'Fio dourado e carimbo: pista resolvida. "Suspeita": ligação ainda sem confirmação.'),
+        h('div', { class: 'objetivos-vistas pistas-estados', role: 'group', 'aria-label': 'Quais pistas ver' },
+          estados.map(([id, rotulo]) => h('button', { type: 'button', 'data-estado': id, 'aria-pressed': String(id === vendo), onclick: () => { vendo = id; filtrar(); } }, rotulo))),
+        explica,
         botaoArrumar),
       total ? quadro.el : h('p', { class: 'intro' }, 'Nenhuma pista no quadro ainda.'),
+      casos,
       api ? status : null,
     ].filter(Boolean));
     if (total) quadro.desenhar(dadosDoQuadro());
-    if (corVista || estadoVisto !== 'todas') filtrar();
+    filtrar();
   };
   estado.aoMudarFotos.push(() => desenhar());
   desenhar();
 
   return painel('investigacao', 'Investigação',
-    'As dúvidas da história e as ligações que ainda pedem confirmação, separadas por assunto. Clique num papel para abrir, ou numa cor para ir até o assunto.', caixa);
+    'As dúvidas da história e as ligações que ainda pedem confirmação, separadas por assunto. Clique num papel para abrir, ou numa cor para ir até o assunto. O que já teve resposta fica nos casos resolvidos.', caixa);
 }
 
 // ---------- Ficha de jogo ----------

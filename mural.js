@@ -113,6 +113,7 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
         (p.foco || p.marca) && h('span', { class: 'papel-andamento' }, p.foco ? 'em andamento' : p.marca),
         h('button', { type: 'button', class: 'papel-titulo', onclick: e => { e.stopPropagation(); acoes.abrir(p.id); } }, p.titulo),
         p.notas && h('p', { class: 'papel-notas' }, p.notas),
+        p.sabe && h('span', { class: 'papel-sabe' }, 'já se sabe algo'),
         p.sub.length > 0 && listaSub(p.sub),
         (p.feito || p.quando) && h('div', { class: 'papel-fim' },
           p.quando && !p.carimbo && h('span', { class: 'papel-quando' }, p.quando),
@@ -148,7 +149,7 @@ export function criarMural({ h, acoes, tentativas = TENTATIVAS, fiosAtras = fals
 
   const guardadas = new Map();   // polaroides já prontas, para a foto não piscar a cada mudança
 
-  // dados: { papeis: [{ id, titulo, notas, cor, foco, feito, descartada, marca, selo, quando, tempo, carimbar, sub, x, y }],
+  // dados: { papeis: [{ id, titulo, notas, cor, foco, feito, descartada, marca, sabe, selo, quando, tempo, carimbar, sub, x, y }],
   //          fotos: [{ id, nome, iniciais, url, href, carimbo, x, y }], lugares: [{ id, nome, tipo, href, x, y }],
   //          fios: [[chave, chave, { aceso, novo }]], zonas: [{ cor, titulo, nota }] }
   // Com zonas, o quadro é dividido por assunto: cada papel fica na área da cor dele, e cada foto ou lugar na área
