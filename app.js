@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=178';
-import { pedirTema } from './musica.js?v=178';
+import { desenharTudo } from './render.js?v=179';
+import { pedirTema } from './musica.js?v=179';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -19,7 +19,7 @@ const TABELAS = {
   ficha_dados: 'ordem', ficha_atributos: 'ordem', ficha_pericias: 'ordem', ficha_habilidades: 'ordem', ficha_itens: 'ordem',
   ficha_jogo: 'id', musicas: 'ordem', mapas: 'id', mapa_zonas: 'ordem', temas: 'id',
   mural_fios: 'id', mural_fotos: 'id', sonhar: 'ordem',
-  investigacao: 'ordem', investigacao_assuntos: 'ordem', investigacao_fios: 'id', investigacao_fotos: 'id', jornais: 'id',
+  investigacao: 'ordem', investigacao_assuntos: 'ordem', investigacao_fios: 'id', investigacao_fotos: 'id', jornais: 'id', cultivo: 'ordem',
 };
 
 // Colunas buscadas na entrada. Os fragmentos vêm sem o texto bruto (é o que mais pesa);

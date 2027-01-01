@@ -1,22 +1,23 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=178';
-import { montarCalendario, MESES } from './calendario.js?v=178';
-import { montarCompras } from './compras.js?v=178';
-import { painelFichaJogo } from './fichajogo.js?v=178';
-import { painelFinancas } from './financas.js?v=178';
-import * as musica from './musica.js?v=178';
-import { ICONES } from './icones.js?v=178';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=178';
-import { painelMapa } from './mapa.js?v=178';
-import { criarMural } from './mural.js?v=178';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=178';
-import { criarSonhar } from './sonhar.js?v=178';
-import { perguntar, avisarNaTela } from './pergunta.js?v=178';
-import { painelJornais } from './jornais.js?v=178';
-import { letreiroDoVesper } from './letreiro.js?v=178';
-import { cortarFoto } from './corte.js?v=178';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=179';
+import { montarCalendario, MESES } from './calendario.js?v=179';
+import { montarCompras } from './compras.js?v=179';
+import { painelFichaJogo } from './fichajogo.js?v=179';
+import { painelFinancas } from './financas.js?v=179';
+import * as musica from './musica.js?v=179';
+import { ICONES } from './icones.js?v=179';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=179';
+import { painelMapa } from './mapa.js?v=179';
+import { criarMural } from './mural.js?v=179';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=179';
+import { criarSonhar } from './sonhar.js?v=179';
+import { perguntar, avisarNaTela } from './pergunta.js?v=179';
+import { painelJornais } from './jornais.js?v=179';
+import { letreiroDoVesper } from './letreiro.js?v=179';
+import { cortarFoto } from './corte.js?v=179';
+import { criarCultivo } from './cultivo.js?v=179';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -776,7 +777,10 @@ function paginaPessoa(p, sub, base) {
   const nivel = nivelNoNucleo(p);
   const chips = [nivel && `Núcleo · ${NOMES_CIRCULO[nivel].toLowerCase()}`, situacaoVisivel(p.situacao), ...linhas.map(l => l.destaque)].filter(Boolean);
   const topo = h('header', { class: 'ficha-topo' },
-    retrato(p, 'retrato', `${base}/fotos`),
+    // Embaixo da foto do Vesper, a palavra que abre a página do cultivo dele (cultivo.js).
+    ehProtagonista(p) && estado.cultivo
+      ? h('div', { class: 'retrato-coluna' }, retrato(p, 'retrato', `${base}/fotos`), h('a', { class: 'palavra-cultivo', href: '#cultivacao' }, 'Cultivação'))
+      : retrato(p, 'retrato', `${base}/fotos`),
     h('div', { class: 'ficha-titulo' },
       h('h1', null, seloVilao(p), nomeNoTitulo(p)),
       p.papel && !ehProtagonista(p) && h('p', { class: 'ficha-papel' }, p.papel),
@@ -1507,8 +1511,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=178' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=178' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=179' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=179' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2633,7 +2637,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     poderes: [], vinculo_categorias: [], vinculos: [], objetivos: [], nucleo: [],
     calendario_estado: [], calendario_periodos: [], lembretes: [], financas: [], negocios: [], negocios_meses: [], caixinhas: [], caixinhas_mov: [], despesas: [], despesas_pagamentos: [],
     ficha_dados: [], ficha_atributos: [], ficha_pericias: [], ficha_habilidades: [], ficha_itens: [], ficha_jogo: [], musicas: [], mapas: [], mapa_zonas: [], temas: [],
-    mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_assuntos: [], investigacao_fios: [], investigacao_fotos: [], jornais: [], ...dados,
+    mural_fios: [], mural_fotos: [], sonhar: [], investigacao: [], investigacao_assuntos: [], investigacao_fios: [], investigacao_fotos: [], jornais: [], cultivo: [], ...dados,
   };
   // A playlist do banco passa a ser a da música de fundo (e fica guardada para antes do login).
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
@@ -2657,6 +2661,10 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     h, api: opcoes.sonhar, lista: d.sonhar, acordar,
     titulo: d.lugares.find(l => /sonhar$/i.test(l.nome))?.nome || 'Sonhar',
   }) : null;
+
+  // A página Cultivação: só existe se os textos dela estiverem no banco.
+  estado.cultivo?.remover();
+  estado.cultivo = d.cultivo.length ? criarCultivo({ h, lista: d.cultivo, textoMarcado, sair: () => { location.hash = antesDoCultivo; } }) : null;
 
   const nomeProtagonista = protagonista()?.nome.split(' ')[0] || 'Visão geral';
   abas = [
@@ -2773,6 +2781,10 @@ function temaDoSonhar() {
   const m = estado.d.sonhar?.find(x => x.tipo === 'musica' && /^[\w-]{11}$/.test(x.fundo || ''));
   return m ? { video_id: m.fundo, titulo: m.nome, artista: m.texto || '' } : null;
 }
+// A página Cultivação também cobre a tela toda e tem a própria passagem.
+const noCultivo = hash => /^#cultivacao(\/|$)/.test(hash);
+const palavraCultivo = () => document.querySelector('#painel-ficha:not([hidden]) .palavra-cultivo');
+let antesDoCultivo = '#visao', alturaCultivo = 0;
 let antesDoSonho = '#visao', alturaAntes = 0;      // para onde voltar ao acordar
 
 function ligarSegredo() {
@@ -2878,6 +2890,13 @@ function trocarRota() {
   if (noSonhar(para) && !noSonhar(de)) { antesDoSonho = de || '#visao'; alturaAntes = window.scrollY; }
   // Entrar e sair dos sonhos tem a própria passagem (nevoa.js).
   if (noSonhar(de) || noSonhar(para)) { mostrarRota(true); return; }
+  if (noCultivo(para) && !noCultivo(de)) { antesDoCultivo = de || '#visao'; alturaCultivo = window.scrollY; }
+  if (noCultivo(de) || noCultivo(para)) {
+    mostrarRota(true);
+    // A página volta para onde estava, e a luz se fecha em cima da palavra.
+    if (!noCultivo(para)) { if (para === antesDoCultivo) window.scrollTo({ top: alturaCultivo, behavior: 'instant' }); estado.cultivo?.fechar(palavraCultivo); }
+    return;
+  }
   if (!document.startViewTransition || poucoMovimento.matches || document.hidden) { mostrarRota(true); return; }
 
   const idDe = /^#pessoa\/(\d+)/.exec(de)?.[1];
@@ -2920,6 +2939,11 @@ function mostrarRota(rolar) {
     return;
   }
   estado.sonhar?.fechar();
+  if (aba === 'cultivacao' && estado.cultivo) {
+    document.getElementById('painel-nucleo')?.desativar?.();
+    estado.cultivo.abrir(alvo, palavraCultivo());
+    return;
+  }
   let painelAtivo = abas.some(([id]) => id === aba) ? aba : 'visao';
   let abaMarcada = abaNoMenu(painelAtivo);
   let mesmaFicha = false;

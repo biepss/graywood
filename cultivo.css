@@ -1,0 +1,141 @@
+/* A palavra "Cultivação", embaixo da foto do Vesper, e a página que ela abre (cultivo.js, v179). */
+.retrato-coluna { display: grid; gap: 12px; justify-items: center; width: 180px; }
+.palavra-cultivo {
+  position: relative; display: block; padding: 7px 14px 8px; text-decoration: none; white-space: nowrap;
+  font: 500 1rem/1.2 'Cinzel Variable', Georgia, serif; letter-spacing: .12em; color: #d8bf90; transition: color .3s;
+}
+/* O risco de pincel que passa por baixo da palavra. */
+.palavra-cultivo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 50%; background: linear-gradient(90deg, transparent, #b98f4f 18%, #e7cb92 46%, #9c7438 80%, transparent); transform-origin: left; animation: cultivo-risco 7s cubic-bezier(.3, .6, .2, 1) infinite; }
+@keyframes cultivo-risco { 0% { transform: scaleX(0); opacity: 0; } 22%, 80% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.palavra-cultivo:hover { color: #fff0cf; }
+.palavra-cultivo:hover::after { animation: none; }
+
+html.no-cultivo, html.indo-cultivo { overflow: hidden; }
+html.no-cultivo body > .topo, html.no-cultivo body > main, html.no-cultivo .fundo-sonho { visibility: hidden; }
+html.no-cultivo .musica-controle { z-index: 65; right: 18px; opacity: .4; transition: opacity .5s; }
+html.no-cultivo .musica-controle:hover, html.no-cultivo .musica-controle:focus-within { opacity: 1; }
+
+.cultivo { --moldura: #7d6236; --claro: #e9d9b6; position: fixed; inset: 0; z-index: 60; overflow: hidden; color: #cfc7b8; outline: none; background: #0b0a0b; view-transition-name: cultivo; }
+.cultivo > * { z-index: 1; }
+.cultivo-tela, .cultivo-tela canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cultivo.saindo { pointer-events: none; }
+.cultivo-anel { position: fixed; z-index: 61; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, transparent 97.4%, rgba(125, 98, 54, .5) 98.4%, #d9bb80 99.3%, rgba(125, 98, 54, .5) 99.7%, transparent 100%); }
+
+.cultivo a, .cultivo button { transition: color .25s, border-color .25s, background-color .25s, opacity .25s; }
+.cultivo a:focus-visible, .cultivo button:focus-visible { outline: 1px solid #e7cb92; outline-offset: 3px; }
+/* A moldura: fio duplo e cantos dobrados, como a borda de um manual antigo. */
+.cultivo-quadro, .cultivo-painel, .cultivo-topo > *, .cultivo-comecar, .cultivo-discreto, .cultivo-ler {
+  border: 1px solid var(--moldura); background: rgba(11, 10, 11, .8);
+}
+.cultivo-quadro, .cultivo-painel { outline: 1px solid rgba(125, 98, 54, .38); outline-offset: -6px; }
+.cultivo-quadro { position: relative; }
+.cultivo-quadro::before, .cultivo-quadro::after { content: ''; position: absolute; inset: 2px; pointer-events: none;
+  --c: #b08c50; background: linear-gradient(var(--c) 0 0) 0 0 / 16px 1px, linear-gradient(var(--c) 0 0) 0 0 / 1px 16px, linear-gradient(var(--c) 0 0) 100% 0 / 16px 1px, linear-gradient(var(--c) 0 0) 100% 0 / 1px 16px, linear-gradient(var(--c) 0 0) 0 100% / 16px 1px, linear-gradient(var(--c) 0 0) 0 100% / 1px 16px, linear-gradient(var(--c) 0 0) 100% 100% / 16px 1px, linear-gradient(var(--c) 0 0) 100% 100% / 1px 16px; background-repeat: no-repeat; }
+.cultivo-quadro::after { inset: 9px; opacity: .55; --c: #8a6c3c; }
+.cultivo-icone { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; background: url(fundo/cultivo-icones.webp?v=179) calc(var(--n) * 100% / 7) 0 / 800% 100%; }
+
+.cultivo-topo { position: absolute; top: 20px; left: 22px; display: flex; gap: 8px; }
+@media (min-width: 821px) { .cultivo[data-estado="corpo"] .cultivo-topo { top: auto; bottom: 20px; } }
+.cultivo-topo > * { padding: 5px 15px 6px; font-size: .95rem; line-height: 1.3; color: #bfb39c; text-decoration: none; border-radius: 0; }
+.cultivo-topo > *:hover { color: #fff0cf; border-color: #c9a46a; }
+
+/* A abertura */
+.cultivo-abertura { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; transition: opacity .9s, visibility .9s; }
+.cultivo:not([data-estado="abertura"]) .cultivo-abertura { opacity: 0; visibility: hidden; pointer-events: none; }
+.cultivo[data-estado="abertura"] .cultivo-topo { display: none; }
+.cultivo-abertura h1 { margin: 0; font-size: clamp(2.2rem, 7.4vw, 5.4rem); font-weight: 400; letter-spacing: .12em; line-height: 1.1; color: var(--claro); text-shadow: 0 3px 24px #000; }
+.cultivo-abertura h1 span { display: inline-block; animation: cultivo-tinta 1.3s ease calc(.7s + var(--i) * .09s) both; }
+@keyframes cultivo-tinta { from { opacity: 0; filter: blur(7px); } to { opacity: 1; filter: none; } }
+.cultivo-abertura p { margin: 0; max-width: 44ch; font-size: clamp(1.1rem, 1.5vw, 1.32rem); line-height: 1.5; text-wrap: balance; text-shadow: 0 1px 12px #000, 0 0 4px #000; animation: cultivo-sobe 1.4s ease 1.9s both; }
+.cultivo-abertura-botoes { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; animation: cultivo-sobe 1.3s ease 2.4s both; }
+@keyframes cultivo-sobe { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.cultivo-comecar, .cultivo-discreto, .cultivo-ler { padding: 9px 22px; border-radius: 0; color: #d9c79f; }
+.cultivo-comecar { border-color: #c9a46a; color: #fbeccb; background: rgba(74, 52, 22, .72); }
+.cultivo-comecar:hover, .cultivo-discreto:hover, .cultivo-ler:hover { color: #fff3d8; border-color: #e7cb92; background: rgba(96, 69, 30, .8); }
+
+/* O corpo inteiro: os quadros dos lados */
+.cultivo-nomes { position: absolute; inset: 0; pointer-events: none; transition: opacity .7s, visibility .7s; }
+.cultivo:not([data-estado="corpo"]) .cultivo-nomes { opacity: 0; visibility: hidden; }
+.cultivo[data-estado="corpo"] .cultivo-nomes { transition-delay: .7s; }
+.cultivo-nomes a { color: inherit; text-decoration: none; pointer-events: auto; }
+.cultivo-lado { position: absolute; top: 20px; bottom: 20px; width: min(23vw, 384px); display: flex; flex-direction: column; gap: 14px; }
+.cultivo-lado.esquerda { left: 22px; } .cultivo-lado.direita { right: 22px; }
+.cultivo-lado { padding-bottom: 50px; } .cultivo-lado.direita { justify-content: space-between; }
+.cultivo-quadro { padding: 16px 20px 15px; }
+.cultivo-quadro h1, .cultivo-quadro h2 { margin: 0; font-weight: 400; color: var(--claro); letter-spacing: .05em; }
+.cultivo-quadro h1 { font-size: 1.85rem; line-height: 1.2; margin-bottom: 6px; }
+.cultivo-quadro h2 { font-size: 1.2rem; line-height: 1.3; padding-bottom: 7px; margin-bottom: 6px; border-bottom: 1px solid rgba(125, 98, 54, .5); }
+.cultivo-intro { display: block; }
+.cultivo-intro p { margin: 0; font-size: 1.04rem; line-height: 1.38; }
+.cultivo-linha { display: flex; gap: 14px; align-items: flex-start; padding: 6px 0; }
+.cultivo-linha span { display: grid; }
+.cultivo-linha strong, .cultivo-caminho strong { font: 600 1.1rem/1.25 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, serif; color: #ecdcb9; }
+.cultivo-linha small { font-size: .95rem; line-height: 1.27; color: #b9b1a2; }
+.cultivo-linha { align-items: center; } .cultivo-linha .longo { display: none; }
+/* Tela grande: cabe o resumo no lugar do lugar. */
+@media (min-width: 1500px) and (min-height: 880px) { .cultivo-linha { align-items: flex-start; } .cultivo-linha .cultivo-icone { margin-top: 3px; } .cultivo-linha small { display: none; } .cultivo-linha .longo { display: block; } }
+.cultivo-nomes .aceso strong { color: #fff3d6; } .cultivo-nomes .aceso small, .cultivo-nomes .aceso span { color: #ded3bd; }
+.cultivo-nomes .cultivo-icone { filter: brightness(.86); transition: filter .3s; } .cultivo-nomes .aceso .cultivo-icone { filter: brightness(1.35); }
+.cultivo-caminho > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-top: 6px; text-align: center; }
+.cultivo-caminho a { position: relative; display: grid; justify-items: center; }
+.cultivo-caminho strong { margin-top: 5px; font-size: 1rem; } .cultivo-caminho small { font-size: .88rem; color: #a59d8f; }
+.cultivo-caminho a + a::before { content: ''; position: absolute; top: 23px; right: calc(50% + 27px); width: calc(100% - 50px); height: 1px; background: linear-gradient(90deg, #6e5630, #d9bb80 50%, #6e5630) 0 0 / 300% 100%; animation: cultivo-passa 3.6s linear infinite; }
+@keyframes cultivo-passa { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+
+/* Os nomes em cima do corpo */
+.cultivo-nome { position: absolute; display: grid; text-shadow: 0 0 9px #060506, 0 0 4px #060506, 0 1px 2px #000; }
+.cultivo-nome strong { font: 600 1.08rem/24px 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, serif; color: #f0e2c3; }
+.cultivo-nome span { font-size: .9rem; line-height: 1.15; color: #b9b1a2; }
+.cultivo-nome.e { right: calc(50% + min(15.5vw, 26vh)); text-align: right; } .cultivo-nome.d { left: calc(50% + min(15.5vw, 26vh)); }
+.no-dao { top: 26vh; } .no-raiz { top: 43vh; } .no-yang { top: 62vh; } .no-companhia { top: 79vh; }
+.no-metodo { top: 11vh; } .no-meridianos { top: 42vh; } .no-nucleo { top: 56vh; } .no-dantian { top: 70vh; }
+
+/* O texto de cada parte */
+.cultivo-painel { position: absolute; right: max(4.5vw, 30px); top: 50%; transform: translateY(-50%); max-height: calc(100vh - 148px); width: min(470px, 40vw); overflow-y: auto; padding: 26px 30px 22px; display: flex; flex-direction: column; align-items: flex-start; transition: opacity .5s, visibility .5s; scrollbar-width: thin; scrollbar-color: #7d6236 transparent; }
+.cultivo-painel > * { flex: none; }
+.cultivo:not([data-estado="parte"]) .cultivo-painel { opacity: 0; visibility: hidden; }
+.cultivo-sombra { display: none; }
+.cultivo-painel.chega > * { animation: cultivo-sobe .8s cubic-bezier(.2, .7, .2, 1) both; }
+.cultivo-painel.chega > :nth-child(3) { animation-delay: .07s; } .cultivo-painel.chega > :nth-child(4) { animation-delay: .14s; } .cultivo-painel.chega > :nth-child(n + 5) { animation-delay: .22s; }
+.cultivo-painel > .cultivo-icone { width: 62px; height: 62px; margin-bottom: 8px; }
+.cultivo-sub { margin: 0; font-style: italic; font-size: 1.08rem; color: #b5a88f; }
+.cultivo-painel h2 { margin: 0 0 8px; font-size: clamp(1.7rem, 2.7vw, 2.3rem); font-weight: 400; line-height: 1.15; letter-spacing: .04em; color: var(--claro); }
+.cultivo-lugar { margin: 0 0 12px; font-size: 1.02rem; line-height: 1.4; color: #b9b1a2; }
+.cultivo-lugar b { color: #c9a46a; font-weight: 600; }
+.cultivo-resumo { margin: 0 0 18px; font-size: 1.24rem; line-height: 1.46; text-wrap: pretty; }
+.cultivo-inteiro-texto { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(125, 98, 54, .6); font-size: 1.1rem; line-height: 1.6; }
+.cultivo-inteiro-texto p { margin: 0 0 1em; }
+.cultivo-vizinhos { display: flex; justify-content: space-between; gap: 16px; width: 100%; margin-top: 20px; }
+.cultivo-vizinhos a { color: #a59d8f; text-decoration: none; } .cultivo-vizinhos a:hover { color: #fff0cf; }
+
+.cultivo-partes { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 4px; padding: 36px 20px 16px; background: linear-gradient(transparent, rgba(9, 8, 9, .9) 55%); transition: opacity .6s, visibility .6s; }
+.cultivo-partes a { position: relative; padding: 8px 13px; font-size: 1rem; line-height: 1.3; white-space: nowrap; color: #a59d8f; text-decoration: none; }
+.cultivo-partes a:hover { color: var(--claro); } .cultivo-partes a[aria-current] { color: #fbeccb; }
+.cultivo-partes a[aria-current]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: 50%; background: linear-gradient(90deg, transparent, #d9bb80, transparent); }
+.cultivo[data-estado="abertura"] .cultivo-partes { opacity: 0; visibility: hidden; }
+
+@media (min-width: 821px) { .cultivo[data-estado="corpo"] .cultivo-partes { opacity: 0; visibility: hidden; } .cultivo-tela + .cultivo-sombra { display: none; } }
+/* Tela baixa ou estreita: os quadros guardam só o nome e o lugar de cada parte. */
+@media (min-width: 821px) and (max-height: 760px), (min-width: 821px) and (max-width: 1240px) {
+  .cultivo-linha { padding: 4px 0; } .cultivo-linha .cultivo-icone { width: 36px; height: 36px; }
+  .cultivo-quadro { padding: 13px 16px 11px; } .cultivo-intro p { font-size: .98rem; } .cultivo-quadro h1 { font-size: 1.5rem; }
+}
+@media (min-width: 821px) and (max-width: 1100px) { .cultivo-nome { display: none; } .cultivo-caminho > div { grid-template-columns: repeat(2, 1fr); gap: 10px; } .cultivo-caminho a::before { display: none; } .cultivo-partes a { padding: 8px; font-size: .92rem; } }
+
+@media (max-width: 820px) {
+  .cultivo-topo { top: 10px; left: 10px; }
+  .cultivo-nomes { display: none; }
+  .cultivo-partes { justify-content: flex-start; overflow-x: auto; padding: 22px 12px 12px; scrollbar-width: none; }
+  .cultivo-partes a { padding: 10px 12px; }
+  .cultivo-painel { left: 10px; right: 10px; top: 50%; bottom: 66px; transform: none; width: auto; max-height: none; padding: 18px 20px 12px; background: rgba(11, 10, 11, .86); transition: opacity .5s, visibility .5s, top .6s cubic-bezier(.3, .7, .2, 1); }
+  .cultivo-painel.lendo { top: 25%; }
+  .cultivo-painel > .cultivo-icone { display: none; }
+  .cultivo-sub { font-size: 1rem; } .cultivo-painel h2 { margin-bottom: 4px; font-size: 1.6rem; }
+  .cultivo-lugar { margin-bottom: 8px; } .cultivo-resumo { margin-bottom: 14px; font-size: 1.14rem; line-height: 1.4; }
+  .cultivo-vizinhos { margin-top: 14px; }
+  html.no-cultivo .musica-controle { display: none; }
+}
+@media (max-width: 640px) { .retrato-coluna { width: 150px; } .palavra-cultivo { letter-spacing: .08em; font-size: .95rem; padding-inline: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .palavra-cultivo::after, .cultivo-abertura h1 span, .cultivo-abertura p, .cultivo-abertura-botoes, .cultivo-painel.chega > *, .cultivo-caminho a + a::before { animation: none; }
+}
