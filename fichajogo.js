@@ -4,11 +4,11 @@
 // Só os valores digitados são guardados; totais (atributos, perícias, CA, PV máximo...) são
 // calculados aqui a cada mudança, como na ficha original.
 
-import { perguntar } from './pergunta.js?v=179';
-import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=179';
-import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=179';
-import { comJanelinha, fecharJanelinha } from './janelinha.js?v=179';
-import { criarSessao, poderesDoInescrito, custoDoUso, ehPA } from './sessao.js?v=179';
+import { perguntar } from './pergunta.js?v=180';
+import { GRAUS, ILUMINACAO, grauDe, iluminacaoDe, pontosDe, normalizarMaestria, totaisMaestria } from './maestria.js?v=180';
+import { juntar, assentar, igual, oQueChegou } from './juntar.js?v=180';
+import { comJanelinha, fecharJanelinha } from './janelinha.js?v=180';
+import { criarSessao, poderesDoInescrito, custoDoUso, ehPA } from './sessao.js?v=180';
 
 const ATRIBUTOS = [
   ['str', 'FOR', 'Força'], ['dex', 'DES', 'Destreza'], ['con', 'CON', 'Constituição'],
@@ -262,7 +262,7 @@ export function painelFichaJogo(linha, ctx) {
   const raiz = painel('mecanica', null, null);
   raiz.classList.add('fj');
   const corpo = h('div', { class: 'fj-corpo' });
-  const status = h('span', { class: 'fj-status', 'aria-live': 'polite' }, api ? '' : 'Só leitura: entre no site para editar.');
+  const status = h('span', { class: 'fj-status', 'aria-live': 'polite' }, api ? '' : 'Só leitura');
   const chegada = h('p', { class: 'fj-chegada', role: 'status', hidden: true });
   let parte = sessionStorage.getItem('fj-parte') || 'ficha';
   const abertos = new Set();   // cartões abertos (sobrevivem ao redesenho)

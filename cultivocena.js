@@ -159,7 +159,7 @@ export function criarCena(lugar) {
     imagens.forEach((im, i) => textura(i, im, true));
     gl.uniform1i(U.uArte, 0); gl.uniform1i(U.uLuz1, 1); gl.uniform1i(U.uLuz2, 2);
   }
-  const carregada = Promise.all(['fundo/cultivo-corpo.webp?v=179', 'fundo/cultivo-luz1.png?v=179', 'fundo/cultivo-luz2.png?v=179'].map(imagem)).then(ims => {
+  const carregada = Promise.all(['fundo/cultivo-corpo.webp?v=180', 'fundo/cultivo-luz1.png?v=180', 'fundo/cultivo-luz2.png?v=180'].map(imagem)).then(ims => {
     imagens = ims; arte = ims[0];
     if (gl) montar();
     pronta = true; if (!rodando) desenhar(0);

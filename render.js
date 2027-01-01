@@ -1,23 +1,23 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=179';
-import { montarCalendario, MESES } from './calendario.js?v=179';
-import { montarCompras } from './compras.js?v=179';
-import { painelFichaJogo } from './fichajogo.js?v=179';
-import { painelFinancas } from './financas.js?v=179';
-import * as musica from './musica.js?v=179';
-import { ICONES } from './icones.js?v=179';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=179';
-import { painelMapa } from './mapa.js?v=179';
-import { criarMural } from './mural.js?v=179';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=179';
-import { criarSonhar } from './sonhar.js?v=179';
-import { perguntar, avisarNaTela } from './pergunta.js?v=179';
-import { painelJornais } from './jornais.js?v=179';
-import { letreiroDoVesper } from './letreiro.js?v=179';
-import { cortarFoto } from './corte.js?v=179';
-import { criarCultivo } from './cultivo.js?v=179';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=180';
+import { montarCalendario, MESES } from './calendario.js?v=180';
+import { montarCompras } from './compras.js?v=180';
+import { painelFichaJogo } from './fichajogo.js?v=180';
+import { painelFinancas } from './financas.js?v=180';
+import * as musica from './musica.js?v=180';
+import { ICONES } from './icones.js?v=180';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=180';
+import { painelMapa } from './mapa.js?v=180';
+import { criarMural } from './mural.js?v=180';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=180';
+import { criarSonhar } from './sonhar.js?v=180';
+import { perguntar, avisarNaTela } from './pergunta.js?v=180';
+import { painelJornais } from './jornais.js?v=180';
+import { letreiroDoVesper } from './letreiro.js?v=180';
+import { cortarFoto } from './corte.js?v=180';
+import { criarCultivo } from './cultivo.js?v=180';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -210,7 +210,7 @@ function botoesPerfil(p, foto, aviso, depois) {
 }
 
 // Baixa a foto já com o nome da pessoa (o endereço da foto traz o nome; ver fotosDe).
-const botaoBaixar = f => f.nomeBaixar && h('a', {
+const botaoBaixar = f => !estado.visita && f.nomeBaixar && h('a', {
   class: 'discreto botao-baixar', href: f.url, download: f.nomeBaixar, title: `Baixar como "${f.nomeBaixar}"`,
 }, 'Baixar');
 
@@ -278,7 +278,7 @@ function retrato(p, classe, href) {
       h('img', { class: classe, src: urlPerfil(capa), alt: `Retrato de ${p.nome}` }));
   }
   if (capa) return h('img', { class: classe, src: urlPerfil(capa), alt: `Retrato de ${p.nome}`, loading: 'lazy' });
-  return h(href ? 'a' : 'span', { class: `${classe} vazio`, href, title: href ? 'Adicionar foto' : null, 'aria-hidden': href ? null : 'true' },
+  return h(href ? 'a' : 'span', { class: `${classe} vazio`, href, title: href && !estado.visita ? 'Adicionar foto' : null, 'aria-hidden': href ? null : 'true' },
     iniciais(p.nome));
 }
 
@@ -399,7 +399,25 @@ function botaoAbrirTodos(lista) {
   return botao;
 }
 
+// ---------- O visitante (segundo login, v180) ----------
+// Na página de qualquer pessoa, e na do Vesper, só as fotos abrem; o resto aparece borrado. O texto de verdade não está
+// embaixo do borrão: o banco não manda. O que se vê ali é um enchimento igual para todo mundo.
+// Segredos, Intimidade, Restrições e Habilidades nem aparecem na lista, para não dizer quem tem.
+const SECOES_DA_VISITA = [...SECOES_FICHA.filter(([, chave]) => !['habilidades', 'restricoes', 'segredos', 'intimidade'].includes(chave)),
+  ['Relações', 'relacoes', 'Com quem se liga e como'], ['Linha do tempo', 'tempo', 'Onde aparece na história']];
+const ENCHIMENTO = ['Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
+  'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat duis aute irure.',
+  'Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.'];
+const veu = (linhas = 4) => h('div', { class: 'veu' },
+  h('div', { class: 'veu-texto', 'aria-hidden': 'true' }, Array.from({ length: linhas }, (_, i) =>
+    h('div', null, h('b', null, ['Lorem ipsum', 'Dolor sit', 'Consectetur', 'Adipiscing'][i % 4]), h('p', null, ENCHIMENTO[i % 4])))),
+  h('p', { class: 'veu-aviso' }, 'Esta parte é reservada'));
+
 function montarSecoes(p, campos) {
+  if (estado.visita) return [
+    ...SECOES_DA_VISITA.map(([titulo, chave, descricao]) => ({ chave, titulo, descricao, fechada: true, conteudo: () => veu() })),
+    { chave: 'fotos', titulo: 'Fotos', descricao: 'Retratos e imagens', quantos: fotosDe(p).length, conteudo: () => secaoFotos(p) }];
   const d = estado.d;
   const secoes = [];
   const conhecidas = new Set(SECOES_FICHA.map(([nome]) => nome));
@@ -628,7 +646,7 @@ function painelVinculos(p) {
           h('td', null, novoNome), h('td', null, novaCategoria), h('td', { colspan: 2 },
             h('button', { type: 'button', class: 'botao', onclick: adicionar }, 'Adicionar')))))),
       h('datalist', { id: idLista }, d.pessoas.filter(x => x.id !== p.id).map(x => h('option', { value: x.nome }))),
-      api ? status : h('p', { class: 'contador' }, 'Para editar a lista, entre no site com o seu usuário.'));
+      api && status);
   };
   desenhar();
   return caixa;
@@ -644,7 +662,8 @@ function secaoFotos(p) {
   const parte = partes.find(x => x.chave === filtro);
   const lista = filtro ? todas.filter(f => f.quem === filtro) : todas;
   const aviso = h('p', { class: 'contador', role: 'status' });
-  if (!estado.fotos) return h('p', { class: 'intro' }, 'As fotos não estão disponíveis aqui.');
+  const so = estado.visita;   // visitante: só olha
+  if (!estado.fotos && !so) return h('p', { class: 'intro' }, 'As fotos não estão disponíveis aqui.');
 
   const entrada = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'esconder' });
   entrada.addEventListener('change', () => {
@@ -674,9 +693,9 @@ function secaoFotos(p) {
     partes.map(x => h('option', { value: x.chave, selected: f.quem === x.chave }, x.nome)));
 
   return [
-    h('p', { class: 'intro' }, 'Clique numa foto para vê-la grande. A foto de perfil aparece no topo da ficha, na lista de pessoas, no Núcleo e nos murais; em "Ajustar corte" você escolhe o pedaço que aparece, sem mexer na original. As fotos ficam guardadas só para o seu usuário.'),
+    h('p', { class: 'intro' }, so ? 'Clique numa foto para vê-la grande.' : 'Clique numa foto para vê-la grande. A foto de perfil aparece no topo da ficha, na lista de pessoas, no Núcleo e nos murais; em "Ajustar corte" você escolhe o pedaço que aparece, sem mexer na original. As fotos ficam guardadas só para o seu usuário.'),
     abas,
-    h('label', { class: 'botao' }, parte ? `Adicionar fotos de ${parte.nome}` : 'Adicionar fotos', entrada),
+    !so && h('label', { class: 'botao' }, parte ? `Adicionar fotos de ${parte.nome}` : 'Adicionar fotos', entrada),
     aviso,
     lista.length ? h('div', { class: 'galeria' }, lista.map((f, i) => h('figure', { class: 'foto' },
       h('button', { type: 'button', class: 'miniatura', onclick: e => abrirGaleria(p, lista, i, fotoDoClique(e)) },
@@ -686,9 +705,9 @@ function secaoFotos(p) {
         h('span', { class: 'foto-acoes' },
           botoesPerfil(p, f, aviso),
           f.secao && h('span', { class: 'etiqueta' }, f.secao),
-          partes.length > 0 && deQuem(f),
+          !so && partes.length > 0 && deQuem(f),
           botaoBaixar(f),
-          h('button', { type: 'button', class: 'discreto', onclick: async () => {
+          !so && h('button', { type: 'button', class: 'discreto', onclick: async () => {
             if (await perguntar({ titulo: 'Apagar esta foto?', texto: f.legenda || '', sim: 'Apagar', perigo: true, irreversivel: true })) {
               executarFoto(aviso, 'Apagando…', () => estado.fotos.apagar(f.caminho));
             }
@@ -697,9 +716,10 @@ function secaoFotos(p) {
   ];
 }
 
-// ---------- Tema da ficha (só o Núcleo) ----------
-// A tabela "temas" diz a música (YouTube) e a cena do fundo de cada um; com a ficha aberta, as duas entram
-// (musica.js e temas.js). O botão na ficha mostra a música, troca por outra e liga ou desliga os temas.
+// ---------- Cena de fundo da ficha (só o Núcleo) ----------
+// A tabela "temas" diz a cena do fundo de cada um; com a ficha aberta, ela entra (temas.js). O botão na ficha liga e
+// desliga as cenas. A música própria de cada pessoa saiu na v180, a pedido do usuário: no site toca só a playlist
+// (as músicas antigas continuam guardadas na tabela, sem uso).
 const CHAVE_TEMAS = 'graywood-temas';
 const temasLigados = () => localStorage.getItem(CHAVE_TEMAS) !== 'nao';
 const temaDe = p => estado.d.temas.find(t => Number(t.pessoa_id) === p.id);
@@ -707,57 +727,23 @@ const temaDe = p => estado.d.temas.find(t => Number(t.pessoa_id) === p.id);
 function entrarNoTema(p) {
   const t = p && temasLigados() ? temaDe(p) : null;
   window.dispatchEvent(new CustomEvent('tema-fundo', { detail: { tema: t?.fundo || null } }));
-  musica.pedirTema(!t ? null : t.silencio ? { silencio: true } : t.video_id ? { video_id: t.video_id, titulo: t.titulo, artista: t.artista } : null);
+  musica.pedirTema(null);   // quem volta do Sonhar volta para a playlist
 }
 
 function temaDaFicha(p) {
-  const api = estado.temas;
-  const caixa = h('div', { class: 'ficha-tema' });
-  const status = h('p', { class: 'contador', role: 'status' });
-  let aberta = false;
-
-  const gravar = async (campos, feito) => {
-    status.textContent = 'Salvando…';
-    try {
-      const linha = temaDe(p);
-      await (linha ? api.mudar(linha.id, campos) : api.adicionar({ pessoa_id: p.id, ...campos }));
-      estado.d.temas = await api.carregar();
-      if (estado.fichaAberta === p.id) entrarNoTema(p);
-      status.textContent = feito;
-    } catch (erro) { status.textContent = 'Não deu certo: ' + erro.message; }
-    desenhar();
+  if (!temaDe(p)?.fundo) return null;
+  const botao = h('button', { type: 'button', class: 'tema-botao', onclick: () => {
+    localStorage.setItem(CHAVE_TEMAS, temasLigados() ? 'nao' : 'sim');
+    entrarNoTema(p);
+    marcar();
+  } });
+  const caixa = h('div', { class: 'ficha-tema' }, botao);
+  const marcar = () => {
+    botao.setAttribute('aria-pressed', String(temasLigados()));
+    botao.textContent = temasLigados() ? 'Cena de fundo ligada' : 'Cena de fundo desligada';
+    caixa.classList.toggle('apagado', !temasLigados());
   };
-
-  function desenhar() {
-    const t = temaDe(p), ligados = temasLigados();
-    const nome = !ligados ? 'Temas desligados' : t?.silencio ? 'Silêncio' : t?.video_id ? [t.titulo || 'Sem título', t.artista].filter(Boolean).join(' · ') : 'Escolher uma música';
-    const campo = h('input', { type: 'url', placeholder: 'Cole o link de uma música do YouTube', 'aria-label': 'Link do YouTube para o tema' });
-    caixa.classList.toggle('apagado', !ligados || !(t?.silencio || t?.video_id));
-    caixa.replaceChildren(
-      h('button', { type: 'button', class: 'tema-botao', 'aria-expanded': String(aberta), title: 'Tema desta ficha', onclick: () => { aberta = !aberta; status.textContent = ''; desenhar(); } },
-        h('span', { class: 'tema-nota', 'aria-hidden': 'true' }, '♪'), h('span', null, nome)),
-      ...(aberta ? [h('div', { class: 'tema-caixa' },
-        api && h('form', { class: 'objetivo-novo', onsubmit: async e => {
-          e.preventDefault();
-          const id = idDoYoutube(campo.value);
-          if (!id) { status.textContent = 'Não reconheci esse link. Pode ser youtu.be/… ou youtube.com/watch?v=…'; return; }
-          status.textContent = 'Buscando o nome da música…';
-          const info = await dadosDoVideo(id);
-          gravar({ video_id: id, ...info, silencio: false }, 'Tema trocado.');
-        } }, campo, h('button', { class: 'botao' }, 'Usar')),
-        h('div', { class: 'tema-acoes' },
-          h('button', { type: 'button', class: 'chip', 'aria-pressed': String(ligados), onclick: () => {
-            localStorage.setItem(CHAVE_TEMAS, ligados ? 'nao' : 'sim');
-            entrarNoTema(p);
-            status.textContent = ligados ? 'Nenhuma ficha muda a música nem o fundo.' : '';
-            desenhar();
-          } }, ligados ? 'Temas ligados' : 'Temas desligados'),
-          api && !t?.silencio && h('button', { type: 'button', class: 'chip', onclick: () => gravar({ silencio: true }, 'A música vai se calar nesta ficha.') }, 'Deixar em silêncio'),
-          api && t?.silencio && t?.video_id && h('button', { type: 'button', class: 'chip', onclick: () => gravar({ silencio: false }, 'A música voltou.') }, 'Voltar a música'),
-          api && (t?.silencio || t?.video_id) && h('button', { type: 'button', class: 'chip', onclick: () => gravar({ silencio: false, video_id: null, titulo: null, artista: null }, 'Sem música própria: fica a playlist.') }, 'Tirar a música')),
-        status)] : []));
-  }
-  desenhar();
+  marcar();
   return caixa;
 }
 
@@ -786,7 +772,7 @@ function paginaPessoa(p, sub, base) {
       p.papel && !ehProtagonista(p) && h('p', { class: 'ficha-papel' }, p.papel),
       epigrafe && h('blockquote', null, epigrafe.valor),
       chips.length > 0 && h('ul', { class: 'chips' }, chips.map(t => h('li', null, t))),
-      (nivel || ehProtagonista(p)) && temaDaFicha(p)));
+      !estado.visita && (nivel || ehProtagonista(p)) && temaDaFicha(p)));
 
   const voltar = !ehProtagonista(p) && h('a', { class: 'voltar', href: '#pessoas' }, '← Pessoas');
 
@@ -802,12 +788,14 @@ function paginaPessoa(p, sub, base) {
       h('a', { class: `cartao-secao carta${s.adulto ? ' adulto' : ''}`, href: `${base}/${s.chave}`, style: `--i:${i}`, onclick: e => entrarNoSonho(e, i + 1) },
         h('strong', null, s.titulo, s.adulto && h('span', { class: 'etiqueta' }, '+18')),
         s.descricao && h('span', { class: 'papel' }, s.descricao),
-        h('span', { class: 'quantos' }, s.quantos ? `${s.quantos} ${s.quantos === 1 ? 'item' : 'itens'}` : 'vazio'))));
+        h('span', { class: 'quantos' }, s.fechada ? 'reservado' : s.quantos ? `${s.quantos} ${s.quantos === 1 ? 'item' : 'itens'}` : 'vazio'))));
     const todas = fotosDe(p);
     const vitrine = todas.length > 1 && h('div', { class: 'vitrine' },
       faixaFotos(p, todas.slice(1, 7), todas),
       h('a', { href: `${base}/fotos`, class: 'ver-todas' }, `Ver todas as fotos (${todas.length})`));
-    corpo = [resumo, vitrine, h('p', { class: 'intro' }, 'Escolha uma parte da ficha, aqui ou na lateral.'), cartoes];
+    // Para o visitante, a visão geral do Vesper abre; a das outras pessoas fica borrada, com as fotos à vista.
+    corpo = estado.visita && !ehProtagonista(p) ? [vitrine, veu(3)]
+      : [resumo, vitrine, h('p', { class: 'intro' }, 'Escolha uma parte da ficha, aqui ou na lateral.'), cartoes];
   }
 
   // A cor da foto de perfil tinge a ficha (brilho do retrato, chips, orbe). Sem foto, fica o dourado de sempre.
@@ -973,7 +961,7 @@ function painelPessoas() {
     s('svg', { class: 'pessoas-busca-lupa', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
       s('circle', { cx: 10.5, cy: 10.5, r: 6 }), s('path', { d: 'M15 15l5.5 5.5' })),
     campo, limpar);
-  const secao = painel('pessoas', 'Pessoas', 'Clique em alguém para abrir a ficha completa.', busca, aviso, grupos);
+  const secao = painel('pessoas', 'Pessoas', estado.visita ? 'Clique em alguém para ver as fotos.' : 'Clique em alguém para abrir a ficha completa.', busca, aviso, grupos);
   if (textoBuscaPessoas) { campo.value = textoBuscaPessoas; filtrar(); }
   return secao;
 }
@@ -1208,7 +1196,7 @@ function painelPlaylist(d) {
     const tocando = musica.musicaAtual()?.video_id === m.video_id;
     const alca = h('button', { type: 'button', class: 'pl-alca', 'aria-label': `Mudar a posição de ${m.titulo || 'esta música'} (arraste, ou use as setas)`, title: 'Arraste para mudar a ordem' }, '⋮⋮');
     const li = h('li', { class: 'pl-item' + (tocando ? ' tocando' : '') },
-      alca,
+      !estado.visita && alca,
       h('span', { class: 'pl-numero' }, tocando && musica.musicaLigada() ? '♪' : String(i + 1)),
       // A capa do vídeo (imagem pública do YouTube); tocando, ganha barrinhas que sobem e descem.
       h('span', { class: 'pl-capa', 'aria-hidden': 'true' },
@@ -1218,7 +1206,7 @@ function painelPlaylist(d) {
         h('strong', null, m.titulo || 'Sem título'),
         m.artista && h('span', null, m.artista)),
       h('a', { class: 'pl-link', href: `https://youtu.be/${m.video_id}`, target: '_blank', rel: 'noopener', title: 'Abrir no YouTube' }, '↗'),
-      h('button', { type: 'button', class: 'pl-tirar', 'aria-label': `Tirar ${m.titulo || 'esta música'} da playlist`, title: 'Tirar da playlist',
+      !estado.visita && h('button', { type: 'button', class: 'pl-tirar', 'aria-label': `Tirar ${m.titulo || 'esta música'} da playlist`, title: 'Tirar da playlist',
         onclick: async () => {
           if (d.musicas.length <= 1) { status.textContent = 'A playlist precisa de pelo menos uma música.'; return; }
           if (!(await perguntar({
@@ -1295,10 +1283,10 @@ function painelPlaylist(d) {
   musica.aoMudarMusica(() => { if (lista.isConnected) desenhar(); });
   desenhar();
 
-  const secao = painel('playlist', 'Playlist', 'A música de fundo do site. Toque no nome para ouvir agora; arraste pela alça ⋮⋮ para mudar a ordem.',
+  const secao = painel('playlist', 'Playlist', estado.visita ? 'A música de fundo do site. Toque no nome para ouvir agora.' : 'A música de fundo do site. Toque no nome para ouvir agora; arraste pela alça ⋮⋮ para mudar a ordem.',
     h('div', { class: 'filtros' }, botaoRepetir),
     api ? adicionar : null, lista, status);
-  if (!api) status.textContent = 'Sem conexão com o banco: a lista não pode ser mudada aqui.';
+  if (!api && !estado.visita) status.textContent = 'Sem conexão com o banco: a lista não pode ser mudada aqui.';
   return secao;
 }
 
@@ -1511,8 +1499,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=179' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=179' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=180' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=180' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2625,7 +2613,10 @@ const SUBABAS = {
   objetivos: SUBABAS_OBJETIVOS,
   mapa: [['mapa', 'Mapa'], ['lugares', 'Lugares']],
 };
-const abaNoMenu = id => Object.keys(SUBABAS).find(g => SUBABAS[g].some(([s]) => s === id)) || id;
+// O visitante só tem estas abas. Jornais, que mora dentro de Objetivos, para ele fica direto no menu.
+const ABAS_DA_VISITA = new Set(['visao', 'mecanica', 'financas', 'nucleo', 'jornais', 'tempo', 'pessoas', 'mapa', 'playlist']);
+const gruposDeSubabas = () => (estado.visita ? { visao: SUBABAS.visao } : SUBABAS);
+const abaNoMenu = id => Object.keys(gruposDeSubabas()).find(g => SUBABAS[g].some(([s]) => s === id)) || id;
 const subabas = (grupo, atual) => h('nav', { class: 'fin-partes obj-partes', 'aria-label': 'Partes da aba' },
   SUBABAS[grupo].map(([id, rotulo]) => h('a', { href: `#${id}`, class: 'chip', 'aria-current': id === atual ? 'page' : null },
     rotulo || protagonista()?.nome.split(' ')[0] || 'Visão geral')));
@@ -2643,6 +2634,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   if (d.musicas.length) musica.definirLista([...d.musicas].sort((a, b) => a.ordem - b.ordem || a.id - b.id));
   estado.d = d;
   estado.raiz = raiz;
+  estado.visita = !!opcoes.visita;
   estado.fotos = opcoes.fotos || null;
   estado.vinculos = opcoes.vinculos || null;
   estado.objetivos = opcoes.objetivos || null;
@@ -2650,7 +2642,6 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   estado.aoMudarFotos = [];
   estado.textosFragmentos = opcoes.textosFragmentos || null;
   estado.musicas = opcoes.musicas || null;
-  estado.temas = opcoes.temas || null;
   estado.mural = opcoes.muralFios && opcoes.muralFotos ? { fios: opcoes.muralFios, fotos: opcoes.muralFotos } : null;
   estado.investigacao = opcoes.investigacao || null;   // { pistas, fotos }: o dono arruma o quadro de investigação
   estado.eventos = opcoes.eventos || null;
@@ -2670,7 +2661,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   abas = [
     ['visao', nomeProtagonista], ['mecanica', 'Ficha'], ['financas', 'Finanças'], ['nucleo', 'Núcleo'], ['objetivos', 'Objetivos'], ['investigacao', 'Investigação'], ['jornais', 'Jornais'], ['tempo', 'Linha do tempo'], ['pessoas', 'Pessoas'], ['lugares', 'Lugares'], ['mapa', 'Mapa'], ['playlist', 'Playlist'],
     ['obsidianas', 'Obsidianas'], ['arquivo', 'Arquivo'], ['duvidas', 'Dúvidas'], ['conclusoes', 'Conclusões'],
-  ];
+  ].filter(([id]) => !estado.visita || ABAS_DA_VISITA.has(id));
   // As abas mostram só o nome, sem contagem ao lado (pedido do usuário).
   // As abas de ABAS_OCULTAS saem do menu, mas continuam abrindo por link (ex.: #arquivo/45).
   // Cada aba tem um ícone (game-icons.net); a "pílula" vermelha desliza até a aba aberta (ver moverPilula).
@@ -2693,7 +2684,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     eventos: d.eventos,
     periodos: d.calendario_periodos, // dias pintados de outra cor, como os de uma incursão
     // Embaixo do calendário, na mesma coluna: a lista de compras.
-    extra: montarCompras({ lista: d.compras || [], api: opcoes.compras || null }),
+    extra: estado.visita ? null : montarCompras({ lista: d.compras || [], api: opcoes.compras || null }),
     // Uma ficha que junta mais de uma pessoa (a Penélope, a Calypso e a Kali) guarda as outras datas
     // na coluna aniversarios_outros: cada uma vira um aniversário com o próprio nome, ligado à mesma ficha.
     aniversarios: d.pessoas.flatMap(p => {
@@ -2745,14 +2736,14 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   });
   // Créditos (ícones de game-icons.net, CC BY 3.0; lua da NASA) ficam em icones.js e fundo.js, não na tela: pedido do usuário.
   raiz.replaceChildren(...calendario, h('div', { class: 'conteudo' },
-    nav, botaoSom, ficha, fichaJogo, financas, painelNucleo(d), painelObjetivos(d), painelInvestigacao(d),
+    nav, botaoSom, ficha, fichaJogo, financas, painelNucleo(d), !estado.visita && [painelObjetivos(d), painelInvestigacao(d)],
     // Aba Jornais (jornais.js): as fotos das páginas e a transcrição ao lado (tabela jornais).
     painelJornais({ h, painel, lista: d.jornais, api: opcoes.jornais || null, MESES, hoje: () => d.calendario_estado[0] || null }),
-    painelTempo(d), painelPessoas(), painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
-    painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)));
+    painelTempo(d), painelPessoas(), !estado.visita && painelLugares(d), painelMapa(d, { h, s, painel, api: opcoes.mapaZonas || null }), painelPlaylist(d),
+    !estado.visita && [painelObsidianas(d), painelArquivo(d), painelDuvidas(d), painelConclusoes(d)]));
   // As subabas ficam logo abaixo do título de cada parte (ou no alto, se ela não tem título). A página do Vesper
   // é refeita a cada vez que abre, então as subabas dela entram em mostrarRota.
-  for (const [grupo, partes] of Object.entries(SUBABAS)) {
+  for (const [grupo, partes] of Object.entries(gruposDeSubabas())) {
     for (const [id] of partes) {
       if (id === 'visao') continue;
       const p = raiz.querySelector(`#painel-${id}`);

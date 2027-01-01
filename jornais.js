@@ -7,7 +7,7 @@
 // v138 (pedido do usuário): só o jornal abre como um jornal de verdade, duas páginas lado a lado e a folha virando
 // presa na dobra do meio; e dá para mandar um PDF, que vira uma imagem por página antes de subir.
 
-import { perguntar } from './pergunta.js?v=179';
+import { perguntar } from './pergunta.js?v=180';
 
 const ESPERA = 1200; // tempo parado de escrever até salvar (ms)
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
@@ -43,10 +43,10 @@ async function* paginasDoPdf(arquivo) {
 }
 
 // api: { carregar, criar, mudar, remover, enviarPagina(arquivo) -> caminho, apagarPagina(caminho),
-//        enderecos(caminhos) -> Map(caminho -> endereço) }. Sem api, só mostra.
+//        enderecos(caminhos) -> Map(caminho -> endereço) }. Sem api, só mostra; com soLeitura, mostra com as imagens.
 // hoje(): { ano, mes, dia } da história, para a data de um jornal novo. Devolve o painel, com .abrir(alvo) e .sair().
 export function painelJornais({ h, painel, lista, api, MESES, hoje }) {
-  const pode = !!api;
+  const pode = !!api && !api.soLeitura;
   let jornais = [...(lista || [])];
   const enderecos = new Map();   // caminho da página -> endereço assinado (vale 12 horas)
   let abertoId = null;

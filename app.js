@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=179';
-import { pedirTema } from './musica.js?v=179';
+import { desenharTudo } from './render.js?v=180';
+import { pedirTema } from './musica.js?v=180';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -78,7 +78,6 @@ const caixinhasMov = editavel('caixinhas_mov'); // o que entrou e saiu de cada c
 const despesas = editavel('despesas');      // as contas de todo mês (aba Finanças, subaba Despesas)
 const despesasPag = editavel('despesas_pagamentos'); // cada conta paga, ligada ao lançamento no livro-caixa
 const musicas = editavel('musicas');
-const temas = editavel('temas');            // a música e o fundo animado de cada pessoa do Núcleo
 const mapaZonas = editavel('mapa_zonas');   // o banco só deixa mudar (nome, tipo, anotações)
 // O quadro de investigação: as pistas (o site só muda onde cada papel foi pregado) e o lugar das fotos e dos cartões.
 const investigacao = { pistas: editavel('investigacao'), fotos: editavel('investigacao_fotos') };
@@ -304,6 +303,19 @@ async function buscarTudo() {
   return Object.fromEntries(pares);
 }
 
+// O segundo login (v180): quem está na tabela "visitantes" só olha, e só o que o dono liberou. Quem garante isso são as
+// regras do banco: as tabelas fechadas voltam vazias. Das pessoas e da página do Vesper vem uma cópia resumida, sem os textos.
+async function dadosDaVisita() {
+  const ler = async tabela => {
+    const { data, error } = await banco.from(tabela).select('*').order(tabela === 'visitantes' ? 'criado_em' : 'id');
+    if (error) throw new Error(`${tabela}: ${error.message}`);
+    return data;
+  };
+  if (!(await ler('visitantes')).length) return null;
+  const [pessoas, perfil] = await Promise.all([ler('visita_pessoas'), ler('visita_perfil')]);
+  return { pessoas, perfil };
+}
+
 async function mostrar(sessao) {
   $('login').hidden = !!sessao;
   $('sair').hidden = !sessao;
@@ -322,15 +334,18 @@ async function mostrar(sessao) {
   avisar('Buscando…');
   try {
     // Dados e fotos são buscados ao mesmo tempo.
-    const [dados, mapaFotos] = await Promise.all([
+    const [dados, visita, mapaFotos] = await Promise.all([
       buscarTudo(),
+      dadosDaVisita(),
       fotos.carregar().catch(erro => { console.warn('Fotos indisponíveis:', erro); return new Map(); }),
     ]);
     if (!Object.values(dados).some(linhas => linhas.length)) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, temas, muralFios, muralFotos, eventos, sonhar, investigacao, jornais });
+    // O visitante não recebe nada do que altera o banco: só as fotos e os endereços das páginas de jornal.
+    if (visita) desenharTudo({ ...dados, ...visita }, $('app'), { visita: true, mapaFotos, jornais: { soLeitura: true, enderecos: jornais.enderecos } });
+    else desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, muralFios, muralFotos, eventos, sonhar, investigacao, jornais });
     $('app').hidden = false;
   } catch (erro) {
     avisar('Não consegui buscar os dados: ' + erro.message);
