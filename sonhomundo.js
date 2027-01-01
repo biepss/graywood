@@ -1,6 +1,6 @@
 // O mundo do mapa do Sonhar: o continente que o usuário e o Claude montaram no Inkarnate ("O Sonhar - Continente").
 // Uma unidade é um pixel do desenho exportado (8192 × 8192). Os nomes dos lugares já estão pintados nele.
-// As imagens (fundo/sonhar/continente/) saem de scratchpad/continente/preparar.py: inteiro.webp (o mapa todo, pequeno),
+// Desde a v178, a segunda versão do desenho (praias, rios, relevo e o Monte Hua). As imagens (fundo/sonhar/continente/) saem de mapa-continente/preparar.py: inteiro.webp (o mapa todo, pequeno),
 // 1/ e 2/ (ladrilhos de 1024 px do mapa em 4096 e em 8192) e movimento.webp (água, distância da costa e lava).
 export const W = 8192, H = 8192;
 // o Jardim das Hespérides: o centro e a largura da ilha do site, que fica por cima da ilhota desenhada
