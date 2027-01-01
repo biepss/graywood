@@ -1,23 +1,23 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=182';
-import { montarCalendario, MESES } from './calendario.js?v=182';
-import { montarCompras } from './compras.js?v=182';
-import { painelFichaJogo } from './fichajogo.js?v=182';
-import { painelFinancas } from './financas.js?v=182';
-import * as musica from './musica.js?v=182';
-import { ICONES } from './icones.js?v=182';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=182';
-import { painelMapa } from './mapa.js?v=182';
-import { criarMural } from './mural.js?v=182';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=182';
-import { criarSonhar } from './sonhar.js?v=182';
-import { perguntar, avisarNaTela } from './pergunta.js?v=182';
-import { painelJornais } from './jornais.js?v=182';
-import { letreiroDoVesper } from './letreiro.js?v=182';
-import { cortarFoto } from './corte.js?v=182';
-import { criarCultivo } from './cultivo.js?v=182';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=183';
+import { montarCalendario, MESES } from './calendario.js?v=183';
+import { montarCompras } from './compras.js?v=183';
+import { painelFichaJogo } from './fichajogo.js?v=183';
+import { painelFinancas } from './financas.js?v=183';
+import * as musica from './musica.js?v=183';
+import { ICONES } from './icones.js?v=183';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=183';
+import { painelMapa } from './mapa.js?v=183';
+import { criarMural } from './mural.js?v=183';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=183';
+import { criarSonhar } from './sonhar.js?v=183';
+import { perguntar, avisarNaTela } from './pergunta.js?v=183';
+import { painelJornais } from './jornais.js?v=183';
+import { letreiroDoVesper } from './letreiro.js?v=183';
+import { cortarFoto } from './corte.js?v=183';
+import { criarCultivo } from './cultivo.js?v=183';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1499,8 +1499,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=182' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=182' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=183' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=183' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2683,7 +2683,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     hoje: d.calendario_estado[0] || null,
     lembretes: d.lembretes,
     eventos: d.eventos,
-    soDatas: estado.visita,          // o visitante vê só aniversários e dias comemorados
+    soDatas: true,                   // só aniversários, dias comemorados e lembretes: o resto fica na Linha do tempo
     periodos: d.calendario_periodos, // dias pintados de outra cor, como os de uma incursão
     // Embaixo do calendário, na mesma coluna: a lista de compras.
     extra: estado.visita ? null : montarCompras({ lista: d.compras || [], api: opcoes.compras || null }),

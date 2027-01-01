@@ -8,7 +8,7 @@
 // Um período (tabela calendario_periodos, como uma incursão) pinta de verde todos os dias dele: ali não houve outros eventos.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { perguntar } from './pergunta.js?v=182';
+import { perguntar } from './pergunta.js?v=183';
 
 export const MESES = [
   ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],
@@ -81,7 +81,8 @@ function h(tag, atributos, ...filhos) {
 // e aparecem no detalhe do dia, com link para o evento na Linha do tempo.
 // aniversarios: [{ nome, mes, dia, ano (de nascimento, se souber), href (a ficha) }].
 // periodos: a tabela calendario_periodos (titulo, nota, início, fim e o evento ligado, se houver).
-// soDatas: mostra só os aniversários e os dias comemorados, sem os outros dias da linha do tempo (o calendário do visitante).
+// soDatas: só os aniversários, os dias comemorados e os lembretes, sem os outros dias da linha do tempo nem os períodos.
+// É como o site usa desde a v183 (pedido do usuário). O céu do fundo continua sabendo dos dias importantes.
 // extra: o que vai embaixo de tudo, na mesma coluna (a lista de compras); ele cuida de si mesmo.
 export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, aniversarios: listaAniversarios, periodos: listaPeriodos, extra, api, soDatas }) {
   let hoje = linha ? dataDe(linha) : null;
@@ -94,11 +95,11 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
   }));
   const lembrados = eventos.filter(e => !e.comemoracao);
   const aniversarios = [...(listaAniversarios || []), ...comemorados].filter(p => p.mes >= 1 && p.mes <= 12 && p.dia >= 1 && p.dia <= 30);
-  const periodos = (listaPeriodos || []).map(p => ({
+  const periodos = (soDatas ? [] : listaPeriodos || []).map(p => ({
     ...p, inicio: numero({ ano: Number(p.ano_inicio), mes: Number(p.mes_inicio), dia: Number(p.dia_inicio) }),
     fim: numero({ ano: Number(p.ano_fim), mes: Number(p.mes_fim), dia: Number(p.dia_fim) }),
   }));
-  anunciarClima(hoje, eventos, aniversarios);
+  anunciarClima(hoje, datados, aniversarios);
   let escolhido = hoje || { ano: ANO_INICIAL, mes: 1, dia: 1 };
   let vendo = { ano: escolhido.ano, mes: escolhido.mes };
   let mensagem = '';
@@ -176,7 +177,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
   const marcarHoje = d => executar('Salvando…', async () => {
     await api.marcarHoje(d);
     hoje = { ...d };
-    anunciarClima(hoje, eventos, aniversarios);
+    anunciarClima(hoje, datados, aniversarios);
   }, `Hoje agora é ${nomeLongo(d)}.`);
 
   function grade() {
@@ -324,7 +325,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
   }
 
   function proximos() {
-    if (!hoje) return h('p', { class: 'cal-vazio-texto' }, soDatas ? 'O dia de hoje ainda não foi marcado.' : 'Marque o dia de hoje para ver aqui os próximos lembretes.');
+    if (!hoje) return h('p', { class: 'cal-vazio-texto' }, api ? 'Marque o dia de hoje para ver aqui os próximos lembretes.' : 'O dia de hoje ainda não foi marcado.');
     const comuns = lembretes
       .filter(l => numero(dataDe(l)) >= numero(hoje))
       .map(l => ({ d: dataDe(l), texto: l.texto, ordem: l.id }));
@@ -354,7 +355,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       .filter(item => numero(item.d) - numero(hoje) <= LIMITE_PROXIMOS)
       .sort((a, b) => numero(a.d) - numero(b.d) || a.ordem - b.ordem)
       .slice(0, 6);
-    if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, `${soDatas ? 'Nenhuma data' : 'Nenhum lembrete'} nos próximos ${LIMITE_PROXIMOS} dias.`);
+    if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, `${api ? 'Nenhum lembrete' : 'Nenhuma data'} nos próximos ${LIMITE_PROXIMOS} dias.`);
     return h('ul', { class: 'cal-proximos' }, futuros.map(item => {
       const { d } = item;
       const falta = numero(d) - numero(hoje);
@@ -391,7 +392,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
         h('button', { type: 'button', class: 'discreto', 'data-foco': 'depois', 'aria-label': 'Próximo mês', onclick: () => mudarMes(1) }, '›')),
       ...grade(),
       detalhe(),
-      h('h3', { class: 'cal-subtitulo' }, soDatas ? 'Próximas datas' : 'Próximos lembretes'),
+      h('h3', { class: 'cal-subtitulo' }, api ? 'Próximos lembretes' : 'Próximas datas'),
       proximos(),
       extra || '');
 
