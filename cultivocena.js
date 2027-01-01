@@ -20,6 +20,11 @@ const VISTAS = {
   dao: { c: [640, 235], alt: 580, n: { luz: 0.35, dao: 1 } },
 };
 const NIVEIS = ['luz', 'raiz', 'nucleo', 'dantian', 'yang', 'meridianos', 'metodo', 'lilas', 'dao', 'foco'];
+// Com o mouse em cima, a parte acende sem a câmera sair do lugar.
+const REALCES = {
+  raiz: { raiz: 1, foco: 0.45 }, nucleo: { nucleo: 2.6, foco: 0.55 }, yang: { yang: 1, nucleo: 0.5, foco: 0.35 }, dantian: { dantian: 1.7, foco: 0.55 },
+  meridianos: { luz: 1, meridianos: 2, foco: 0.25 }, metodo: { metodo: 1 }, companhia: { lilas: 1, foco: 0.4 }, dao: { dao: 1 },
+};
 const ANCORAS = { raiz: [738, 432], yang: [726, 636], dantian: [806, 655], nucleo: [790, 592], meridianos: [858, 440], metodo: [762, 68], companhia: [728, 765], dao: [600, 150] };
 
 const VERTICE = `#version 300 es
@@ -117,7 +122,7 @@ void main(){
   c += step(.9, s) * smoothstep(.1, .0, length(fract(z) - .5 - .3 * vec2(sin(s * 40.), cos(s * 70.)))) * OURO * .5 * (.4 + .6 * sin(uT * 2. + s * 50.));
 
   // O que não é o assunto escurece.
-  vec2 alvo = mix(mix(mix(NUC, LOTUS, raiz), MAOS, lilas * lilas), NUC, max(yang, max(dantian, step(.9, nucleo))));
+  vec2 alvo = mix(mix(mix(NUC, LOTUS, raiz), MAOS, lilas * lilas), NUC, min(1., max(yang, max(dantian, smoothstep(.7, .95, nucleo)))));
   c *= 1. - foco * .62 * smoothstep(90., 330., distance(p, alvo));
   // O corpo nasce do núcleo para fora.
   float abre = smoothstep(0., 260., uNascer * 1250. - r - nevoa(p * .012) * 180.), nasce = mix(.34, 1., abre) * (1. + .5 * (1. - abre) * abre);
@@ -135,7 +140,7 @@ export function criarCena(lugar) {
   const tela = document.createElement('canvas'), cima = document.createElement('canvas'), g2 = cima.getContext('2d');
   lugar.append(tela, cima);
   const gl = tela.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
-  let W = 1, H = 1, ppp = 1, T = 3, rodando = false, antes = 0, chave = 'dormente', nascer = 0, nascendo = false, pronta = false, arte = null, ligacoes = [], mouse = [0, 0], olhar = [0, 0], U = {}, lento = 0, leve = false;
+  let W = 1, H = 1, ppp = 1, T = 3, rodando = false, antes = 0, chave = 'dormente', nascer = 0, nascendo = false, pronta = false, arte = null, ligacoes = [], mouse = [0, 0], olhar = [0, 0], U = {}, lento = 0, leve = false, realce = null, canais = null;
   const cam = { c: [...VISTAS.dormente.c], alt: VISTAS.dormente.alt, x: 0.5, y: 0.5 }, alvo = { x: 0.5, y: 0.5 };
   const niv = Object.fromEntries(NIVEIS.map(k => [k, 0]));
   niv.luz = 0.35;
@@ -159,8 +164,10 @@ export function criarCena(lugar) {
     imagens.forEach((im, i) => textura(i, im, true));
     gl.uniform1i(U.uArte, 0); gl.uniform1i(U.uLuz1, 1); gl.uniform1i(U.uLuz2, 2);
   }
-  const carregada = Promise.all(['fundo/cultivo-corpo.webp?v=180', 'fundo/cultivo-luz1.png?v=180', 'fundo/cultivo-luz2.png?v=180'].map(imagem)).then(ims => {
+  const carregada = Promise.all(['fundo/cultivo-corpo.webp?v=181', 'fundo/cultivo-luz1.png?v=181', 'fundo/cultivo-luz2.png?v=181'].map(imagem)).then(ims => {
     imagens = ims; arte = ims[0];
+    const c = document.createElement('canvas'); c.width = 384; c.height = 256;      // os canais pintados, em tamanho pequeno, para saber se o mouse está em cima
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(ims[1], 0, 0, 384, 256); canais = g.getImageData(0, 0, 384, 256).data;
     if (gl) montar();
     pronta = true; if (!rodando) desenhar(0);
   }).catch(e => console.error('cultivo:', e));
@@ -175,6 +182,26 @@ export function criarCena(lugar) {
   }
   const escala = () => (W < 820 ? Math.min(H * 0.62, W * 1.35) : Math.min(H, W * 0.72)) / cam.alt;
   const projetar = p => { const e = escala(); return [(p[0] - cam.c[0]) * e + W * cam.x, (p[1] - cam.c[1]) * e + H * cam.y]; };
+
+  // Que parte do corpo está neste ponto da tela. "folga" é quantos pontos da tela valem como "em cima" de um canal fino.
+  function qual(x, y, folga = 9) {
+    if (!pronta) return null;
+    const e = escala(), px = (x - W * cam.x) / e + cam.c[0], py = (y - H * cam.y) / e + cam.c[1];
+    const dentro = (cx, cy, rx, ry) => ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2 < 1, r = Math.hypot(px - 762, py - 609);
+    if (dentro(762, 430, 62, 46)) return 'raiz';
+    if (dentro(762, 776, 104, 58)) return 'companhia';
+    if (r < 36) return chave === 'yang' ? 'yang' : 'nucleo';
+    if (r < 66) return 'yang';
+    if (r < 112) return 'dantian';
+    if (dentro(762, 60, 74, 118)) return 'metodo';
+    if (px > 446 && px < 626 && py > 46 && py < 244) return 'dao';
+    const cx = Math.round(px / 4), cy = Math.round(py / 4), t = Math.ceil(Math.max(8, folga / e) / 4);
+    for (let j = -t; j <= t; j++) for (let i = -t; i <= t; i++) {
+      const u = cx + i, v = cy + j;
+      if (i * i + j * j <= t * t && u >= 0 && v >= 0 && u < 384 && v < 256 && canais[(v * 384 + u) * 4] > 95) return 'meridianos';
+    }
+    return null;
+  }
 
   // ---------- por cima da pintura ----------
   const petalas = Array.from({ length: 15 }, (_, i) => ({ x: Math.random(), y: Math.random(), t: 4 + Math.random() * 7, v: 0.018 + Math.random() * 0.03, f: Math.random() * TAU, g: 0.4 + Math.random() * 0.9, n: i % 5 === 0 }));
@@ -226,7 +253,8 @@ export function criarCena(lugar) {
     const v = VISTAS[chave], quieto = poucoMovimento.matches, k = quieto ? 1 : 1 - Math.exp(-dt * 2.2);
     cam.c[0] = misturar(cam.c[0], v.c[0], k); cam.c[1] = misturar(cam.c[1], v.c[1], k); cam.alt = Math.exp(misturar(Math.log(cam.alt), Math.log(v.alt), k));
     cam.x = misturar(cam.x, alvo.x, k); cam.y = misturar(cam.y, alvo.y, k);
-    for (const n of NIVEIS) niv[n] = misturar(niv[n], v.n[n] || 0, quieto ? 1 : 1 - Math.exp(-dt * 1.9));
+    const r = realce !== chave && REALCES[realce];
+    for (const n of NIVEIS) niv[n] = misturar(niv[n], r ? (n === 'foco' ? r.foco || 0 : Math.max(v.n[n] || 0, r[n] || 0)) : v.n[n] || 0, quieto ? 1 : 1 - Math.exp(-dt * (r ? 5 : 2.2)));
     if (nascendo) { nascer = Math.min(1, nascer + dt / 3.4); if (nascer >= 1) nascendo = false; }
     for (const i of [0, 1]) olhar[i] = misturar(olhar[i], mouse[i], 1 - Math.exp(-dt * 2.5));
     if (!pronta) return;
@@ -265,6 +293,8 @@ export function criarCena(lugar) {
     formar(pronto) { if (pronto || poucoMovimento.matches) { nascer = 1; nascendo = false; } else if (nascer < 1) nascendo = true; if (!rodando) desenhar(0); },
     desmanchar() { nascer = 0; nascendo = false; },
     focar(nova, { x = 0.5, y = 0.5 } = {}) { alvo.x = x; alvo.y = y; if (VISTAS[nova]) chave = nova; if (!rodando) desenhar(0); },
+    qual,
+    realcar(c) { if (c === realce) return; realce = c; if (!rodando) desenhar(0); },
     ligarNomes(lista) { ligacoes = lista; if (!rodando) desenhar(0); },
     // Para conferir nos testes: anda o relógio e desenha.
     async adiantar(seg) { await carregada; for (let i = 0; i < seg * 20; i++) { T += 0.05; desenhar(0.05); } return gl ? gl.getError() : 'sem webgl'; },

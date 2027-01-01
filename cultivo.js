@@ -2,7 +2,7 @@
 // "cultivo" do banco (só o dono lê; o site é público, então nada deles fica aqui). O desenho é de cultivocena.js.
 //
 // Endereços: #cultivacao (abertura na primeira vez, depois o corpo inteiro) e #cultivacao/<parte>.
-import { criarCena } from './cultivocena.js?v=180';
+import { criarCena } from './cultivocena.js?v=181';
 
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 // Os quadros dos dois lados, os nomes em cima do corpo (onde cada um aparece, em partes da tela) e o caminho da energia.
@@ -18,7 +18,7 @@ export function criarCultivo({ h, lista, textoMarcado, sair }) {
   const tela = h('div', { class: 'cultivo-tela', 'aria-hidden': 'true' });
   const icone = c => h('i', { class: 'cultivo-icone', 'aria-hidden': 'true', style: `--n:${ICONES.indexOf(c)}` });
   const voltar = h('button', { type: 'button', class: 'cultivo-voltar', onclick: () => sair() }, '← Vesper');
-  const corpoInteiro = h('a', { class: 'cultivo-inteiro', href: '#cultivacao/corpo' }, 'Corpo inteiro');
+  const corpoInteiro = h('a', { class: 'cultivo-inteiro', href: '#cultivacao/corpo' }, '← Voltar ao corpo inteiro');
 
   const abertura = h('div', { class: 'cultivo-abertura' },
     h('h1', { 'aria-label': 'Cultivação' }, [...'Cultivação'].map((l, i) => h('span', { style: `--i:${i}`, 'aria-hidden': 'true' }, l))),
@@ -40,14 +40,29 @@ export function criarCultivo({ h, lista, textoMarcado, sair }) {
     Object.keys(NO_CORPO).filter(achar).map(c => h('a', { class: `cultivo-nome no-${c} ${NO_CORPO[c]}`, tabindex: '-1', ...luzes(c) }, h('strong', null, achar(c).nome))));
   const fileira = h('nav', { class: 'cultivo-partes', 'aria-label': 'Partes do cultivo' }, partes.map(p => h('a', { href: `#cultivacao/${p.chave}`, 'data-chave': p.chave }, p.nome)));
   const painel = h('article', { class: 'cultivo-painel', 'aria-live': 'polite' });
+  const dica = h('div', { class: 'cultivo-dica', 'aria-hidden': 'true' });
   const anel = h('div', { class: 'cultivo-anel', 'aria-hidden': 'true' });
-  const raiz = h('section', { class: 'cultivo', 'aria-label': 'Cultivação', tabindex: '-1', hidden: true }, tela, h('div', { class: 'cultivo-sombra' }), nomes, painel, abertura, fileira, h('div', { class: 'cultivo-topo' }, voltar, corpoInteiro));
+  const raiz = h('section', { class: 'cultivo', 'aria-label': 'Cultivação', tabindex: '-1', hidden: true }, tela, h('div', { class: 'cultivo-sombra' }), nomes, painel, abertura, fileira, h('div', { class: 'cultivo-topo' }, corpoInteiro, voltar), dica);
   raiz.cena = () => cena;      // para conferir nos testes
   document.body.append(raiz, anel);
   anel.hidden = true;
 
   let aceso = null;
-  function acender(chave) { aceso = chave; for (const a of nomes.querySelectorAll('[data-chave]')) a.classList.toggle('aceso', a.dataset.chave === chave); ligarFios(); }
+  function acender(chave) { aceso = chave; for (const a of nomes.querySelectorAll('[data-chave]')) a.classList.toggle('aceso', a.dataset.chave === chave); cena?.realcar(chave); ligarFios(); }
+
+  // O próprio desenho também responde: a parte debaixo do mouse acende, e o clique (ou o toque) abre o texto dela.
+  function apontada(e, folga) { const c = estado === 'corpo' || estado === 'parte' ? cena?.qual(e.clientX, e.clientY, folga) : null; return c && c !== atual && achar(c) ? c : null; }
+  function apontar(c, e) {
+    if (c !== aceso) acender(c);
+    tela.style.cursor = c ? 'pointer' : '';
+    // O nome acompanha o mouse quando não está escrito ao lado do corpo.
+    const mostra = c && (estado === 'parte' || !nomes.querySelector('.cultivo-nome')?.offsetWidth);
+    dica.classList.toggle('visivel', !!mostra);
+    if (mostra) { dica.textContent = achar(c).nome; dica.style.transform = `translate(${Math.round(e.clientX + 18)}px, ${Math.round(e.clientY + 14)}px)`; }
+  }
+  tela.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') apontar(apontada(e), e); });
+  tela.addEventListener('pointerleave', () => apontar(null));
+  tela.addEventListener('click', e => { const c = apontada(e, e.pointerType === 'mouse' ? 9 : 16); if (c) location.hash = `#cultivacao/${c}`; });
   function ligarFios() {
     if (!cena) return;
     if (estado !== 'corpo' || !nomes.offsetWidth) { cena.ligarNomes([]); return; }
@@ -75,7 +90,7 @@ export function criarCultivo({ h, lista, textoMarcado, sair }) {
       h('h2', null, p.nome),
       p.lugar && h('p', { class: 'cultivo-lugar' }, h('b', null, 'Onde fica: '), p.lugar),
       h('p', { class: 'cultivo-resumo' }, p.resumo), botao, inteiro,
-      h('div', { class: 'cultivo-vizinhos' }, h('a', { href: `#cultivacao/${vizinho(-1).chave}` }, `‹ ${vizinho(-1).nome}`), h('a', { href: `#cultivacao/${vizinho(1).chave}` }, `${vizinho(1).nome} ›`)),
+      h('div', { class: 'cultivo-vizinhos' }, h('a', { href: `#cultivacao/${vizinho(-1).chave}` }, `‹ ${vizinho(-1).nome}`), h('a', { class: 'cultivo-volta', href: '#cultivacao/corpo' }, 'Voltar ao corpo'), h('a', { href: `#cultivacao/${vizinho(1).chave}` }, `${vizinho(1).nome} ›`)),
     ].filter(Boolean));
     painel.scrollTop = 0;
     painel.classList.remove('chega'); void painel.offsetWidth; painel.classList.add('chega');
@@ -96,13 +111,13 @@ export function criarCultivo({ h, lista, textoMarcado, sair }) {
     estado = p ? 'parte' : chave === 'corpo' || jaVisto ? 'corpo' : 'abertura';
     raiz.dataset.estado = estado;
     abertura.inert = estado !== 'abertura'; nomes.inert = estado !== 'corpo'; painel.inert = estado !== 'parte'; fileira.inert = estado === 'abertura';
-    corpoInteiro.hidden = estado !== 'parte';
+    corpoInteiro.hidden = estado !== 'parte'; voltar.textContent = estado === 'parte' ? 'Fechar' : '← Vesper';
     for (const a of fileira.children) { if (a.dataset.chave === atual) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     const marcado = fileira.querySelector('[aria-current]');
     if (marcado && fileira.scrollWidth > fileira.clientWidth) fileira.scrollTo({ left: marcado.offsetLeft - (fileira.clientWidth - marcado.offsetWidth) / 2, behavior: 'smooth' });
     if (p) { jaVisto = true; encherPainel(p); }
     if (estado === 'abertura') cena.desmanchar(); else cena.formar(false);
-    acender(null); enquadrar();
+    apontar(null); acender(null); enquadrar();
   }
 
   // A mudança de página: um círculo de luz nasce na palavra e cresce até virar o outro lugar; na volta, ele se fecha nela.

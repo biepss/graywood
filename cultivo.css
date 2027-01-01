@@ -32,12 +32,19 @@ html.no-cultivo .musica-controle:hover, html.no-cultivo .musica-controle:focus-w
 .cultivo-quadro::before, .cultivo-quadro::after { content: ''; position: absolute; inset: 2px; pointer-events: none;
   --c: #b08c50; background: linear-gradient(var(--c) 0 0) 0 0 / 16px 1px, linear-gradient(var(--c) 0 0) 0 0 / 1px 16px, linear-gradient(var(--c) 0 0) 100% 0 / 16px 1px, linear-gradient(var(--c) 0 0) 100% 0 / 1px 16px, linear-gradient(var(--c) 0 0) 0 100% / 16px 1px, linear-gradient(var(--c) 0 0) 0 100% / 1px 16px, linear-gradient(var(--c) 0 0) 100% 100% / 16px 1px, linear-gradient(var(--c) 0 0) 100% 100% / 1px 16px; background-repeat: no-repeat; }
 .cultivo-quadro::after { inset: 9px; opacity: .55; --c: #8a6c3c; }
-.cultivo-icone { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; background: url(fundo/cultivo-icones.webp?v=180) calc(var(--n) * 100% / 7) 0 / 800% 100%; }
+.cultivo-icone { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; background: url(fundo/cultivo-icones.webp?v=181) calc(var(--n) * 100% / 7) 0 / 800% 100%; }
 
 .cultivo-topo { position: absolute; top: 20px; left: 22px; display: flex; gap: 8px; }
 @media (min-width: 821px) { .cultivo[data-estado="corpo"] .cultivo-topo { top: auto; bottom: 20px; } }
 .cultivo-topo > * { padding: 5px 15px 6px; font-size: .95rem; line-height: 1.3; color: #bfb39c; text-decoration: none; border-radius: 0; }
 .cultivo-topo > *:hover { color: #fff0cf; border-color: #c9a46a; }
+/* A volta para o corpo inteiro é o botão principal de quem está com uma parte aberta. */
+.cultivo-topo .cultivo-inteiro { padding: 9px 20px 10px; font-size: 1.08rem; color: #fbeccb; border-color: #c9a46a; background: rgba(74, 52, 22, .78); }
+.cultivo-topo .cultivo-inteiro:hover { color: #fff3d8; border-color: #e7cb92; background: rgba(96, 69, 30, .86); }
+.cultivo-topo { align-items: stretch; } .cultivo-topo > [hidden] { display: none; }
+/* O nome da parte que está debaixo do mouse. */
+.cultivo-dica { position: absolute; z-index: 3; top: 0; left: 0; padding: 4px 12px 5px; border: 1px solid #c9a46a; background: rgba(11, 10, 11, .88); color: #fbeccb; font-size: 1.05rem; line-height: 1.3; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.cultivo-dica.visivel { opacity: 1; }
 
 /* A abertura */
 .cultivo-abertura { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; transition: opacity .9s, visibility .9s; }
@@ -85,6 +92,7 @@ html.no-cultivo .musica-controle:hover, html.no-cultivo .musica-controle:focus-w
 /* Os nomes em cima do corpo */
 .cultivo-nome { position: absolute; display: grid; text-shadow: 0 0 9px #060506, 0 0 4px #060506, 0 1px 2px #000; }
 .cultivo-nome strong { font: 600 1.08rem/24px 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, serif; color: #f0e2c3; }
+.cultivo-nome.aceso strong { text-shadow: 0 0 14px rgba(255, 190, 90, .75), 0 0 6px #060506, 0 1px 2px #000; }
 .cultivo-nome span { font-size: .9rem; line-height: 1.15; color: #b9b1a2; }
 .cultivo-nome.e { right: calc(50% + min(15.5vw, 26vh)); text-align: right; } .cultivo-nome.d { left: calc(50% + min(15.5vw, 26vh)); }
 .no-dao { top: 26vh; } .no-raiz { top: 43vh; } .no-yang { top: 62vh; } .no-companhia { top: 79vh; }
@@ -105,8 +113,9 @@ html.no-cultivo .musica-controle:hover, html.no-cultivo .musica-controle:focus-w
 .cultivo-resumo { margin: 0 0 18px; font-size: 1.24rem; line-height: 1.46; text-wrap: pretty; }
 .cultivo-inteiro-texto { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(125, 98, 54, .6); font-size: 1.1rem; line-height: 1.6; }
 .cultivo-inteiro-texto p { margin: 0 0 1em; }
-.cultivo-vizinhos { display: flex; justify-content: space-between; gap: 16px; width: 100%; margin-top: 20px; }
+.cultivo-vizinhos { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 20px; }
 .cultivo-vizinhos a { color: #a59d8f; text-decoration: none; } .cultivo-vizinhos a:hover { color: #fff0cf; }
+.cultivo-vizinhos .cultivo-volta { padding: 5px 14px 6px; border: 1px solid #c9a46a; color: #fbeccb; white-space: nowrap; } .cultivo-vizinhos .cultivo-volta:hover { background: rgba(96, 69, 30, .8); }
 
 .cultivo-partes { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 4px; padding: 36px 20px 16px; background: linear-gradient(transparent, rgba(9, 8, 9, .9) 55%); transition: opacity .6s, visibility .6s; }
 .cultivo-partes a { position: relative; padding: 8px 13px; font-size: 1rem; line-height: 1.3; white-space: nowrap; color: #a59d8f; text-decoration: none; }
