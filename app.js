@@ -1,5 +1,5 @@
-import { desenharTudo } from './render.js?v=181';
-import { pedirTema } from './musica.js?v=181';
+import { desenharTudo } from './render.js?v=182';
+import { pedirTema } from './musica.js?v=182';
 
 const $ = id => document.getElementById(id);
 const avisar = texto => { $('aviso').textContent = texto; };
@@ -343,8 +343,9 @@ async function mostrar(sessao) {
       return avisar('Você entrou, mas nenhum dado está liberado para este usuário.');
     }
     avisar('');
-    // O visitante não recebe nada do que altera o banco: só as fotos e os endereços das páginas de jornal.
-    if (visita) desenharTudo({ ...dados, ...visita }, $('app'), { visita: true, mapaFotos, jornais: { soLeitura: true, enderecos: jornais.enderecos } });
+    // O visitante não recebe nada do que altera o banco: só as fotos e os endereços das imagens (jornais e Sonhar).
+    if (visita) desenharTudo({ ...dados, ...visita }, $('app'), { visita: true, mapaFotos, 
+      jornais: { soLeitura: true, enderecos: jornais.enderecos }, sonhar: { soLeitura: true, enderecos: sonhar.enderecos } });
     else desenharTudo(dados, $('app'), { fotos, mapaFotos, vinculos, objetivos, lembretes, compras, financas, negocios, negociosMeses, caixinhas, caixinhasMov, despesas, despesasPag, calendario, fichaJogo, textosFragmentos, musicas, mapaZonas, muralFios, muralFotos, eventos, sonhar, investigacao, jornais });
     $('app').hidden = false;
   } catch (erro) {

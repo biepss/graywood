@@ -2,7 +2,7 @@
 // "cultivo" do banco (só o dono lê; o site é público, então nada deles fica aqui). O desenho é de cultivocena.js.
 //
 // Endereços: #cultivacao (abertura na primeira vez, depois o corpo inteiro) e #cultivacao/<parte>.
-import { criarCena } from './cultivocena.js?v=181';
+import { criarCena } from './cultivocena.js?v=182';
 
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 // Os quadros dos dois lados, os nomes em cima do corpo (onde cada um aparece, em partes da tela) e o caminho da energia.

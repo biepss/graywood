@@ -164,7 +164,7 @@ export function criarCena(lugar) {
     imagens.forEach((im, i) => textura(i, im, true));
     gl.uniform1i(U.uArte, 0); gl.uniform1i(U.uLuz1, 1); gl.uniform1i(U.uLuz2, 2);
   }
-  const carregada = Promise.all(['fundo/cultivo-corpo.webp?v=181', 'fundo/cultivo-luz1.png?v=181', 'fundo/cultivo-luz2.png?v=181'].map(imagem)).then(ims => {
+  const carregada = Promise.all(['fundo/cultivo-corpo.webp?v=182', 'fundo/cultivo-luz1.png?v=182', 'fundo/cultivo-luz2.png?v=182'].map(imagem)).then(ims => {
     imagens = ims; arte = ims[0];
     const c = document.createElement('canvas'); c.width = 384; c.height = 256;      // os canais pintados, em tamanho pequeno, para saber se o mouse está em cima
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(ims[1], 0, 0, 384, 256); canais = g.getImageData(0, 0, 384, 256).data;

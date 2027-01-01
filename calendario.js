@@ -8,7 +8,7 @@
 // Um período (tabela calendario_periodos, como uma incursão) pinta de verde todos os dias dele: ali não houve outros eventos.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { perguntar } from './pergunta.js?v=181';
+import { perguntar } from './pergunta.js?v=182';
 
 export const MESES = [
   ['Caravana', 'Primavera'], ['Pomo', 'Primavera'], ['Keenvia', 'Primavera'],
@@ -81,13 +81,15 @@ function h(tag, atributos, ...filhos) {
 // e aparecem no detalhe do dia, com link para o evento na Linha do tempo.
 // aniversarios: [{ nome, mes, dia, ano (de nascimento, se souber), href (a ficha) }].
 // periodos: a tabela calendario_periodos (titulo, nota, início, fim e o evento ligado, se houver).
+// soDatas: mostra só os aniversários e os dias comemorados, sem os outros dias da linha do tempo (o calendário do visitante).
 // extra: o que vai embaixo de tudo, na mesma coluna (a lista de compras); ele cuida de si mesmo.
-export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, aniversarios: listaAniversarios, periodos: listaPeriodos, extra, api }) {
+export function montarCalendario({ hoje: linha, lembretes: lista, eventos: listaEventos, aniversarios: listaAniversarios, periodos: listaPeriodos, extra, api, soDatas }) {
   let hoje = linha ? dataDe(linha) : null;
   let lembretes = lista || [];
-  const eventos = (listaEventos || []).filter(e => e.ano != null && e.mes != null && e.dia != null);
+  const datados = (listaEventos || []).filter(e => e.ano != null && e.mes != null && e.dia != null);
+  const eventos = soDatas ? [] : datados;
   // Os dias comemorados entram junto com os aniversários das pessoas; os outros dias importantes têm o aniversário comum.
-  const comemorados = eventos.filter(e => e.comemoracao).map(e => ({
+  const comemorados = datados.filter(e => e.comemoracao).map(e => ({
     nome: e.comemoracao, titulo: e.comemoracao, mes: Number(e.mes), dia: Number(e.dia), ano: Number(e.ano), desde: true, href: `#tempo/${e.id}`,
   }));
   const lembrados = eventos.filter(e => !e.comemoracao);
@@ -322,7 +324,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
   }
 
   function proximos() {
-    if (!hoje) return h('p', { class: 'cal-vazio-texto' }, 'Marque o dia de hoje para ver aqui os próximos lembretes.');
+    if (!hoje) return h('p', { class: 'cal-vazio-texto' }, soDatas ? 'O dia de hoje ainda não foi marcado.' : 'Marque o dia de hoje para ver aqui os próximos lembretes.');
     const comuns = lembretes
       .filter(l => numero(dataDe(l)) >= numero(hoje))
       .map(l => ({ d: dataDe(l), texto: l.texto, ordem: l.id }));
@@ -352,7 +354,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
       .filter(item => numero(item.d) - numero(hoje) <= LIMITE_PROXIMOS)
       .sort((a, b) => numero(a.d) - numero(b.d) || a.ordem - b.ordem)
       .slice(0, 6);
-    if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, `Nenhum lembrete nos próximos ${LIMITE_PROXIMOS} dias.`);
+    if (!futuros.length) return h('p', { class: 'cal-vazio-texto' }, `${soDatas ? 'Nenhuma data' : 'Nenhum lembrete'} nos próximos ${LIMITE_PROXIMOS} dias.`);
     return h('ul', { class: 'cal-proximos' }, futuros.map(item => {
       const { d } = item;
       const falta = numero(d) - numero(hoje);
@@ -389,7 +391,7 @@ export function montarCalendario({ hoje: linha, lembretes: lista, eventos: lista
         h('button', { type: 'button', class: 'discreto', 'data-foco': 'depois', 'aria-label': 'Próximo mês', onclick: () => mudarMes(1) }, '›')),
       ...grade(),
       detalhe(),
-      h('h3', { class: 'cal-subtitulo' }, 'Próximos lembretes'),
+      h('h3', { class: 'cal-subtitulo' }, soDatas ? 'Próximas datas' : 'Próximos lembretes'),
       proximos(),
       extra || '');
 

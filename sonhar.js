@@ -10,13 +10,13 @@
 // Os vídeos (fundo/sonhar/) são do Mixkit, de uso livre. A beira dos rasgos é fumaça de verdade (rasgo-1, 2 e 3.webp);
 // a moldura dos olhos das criaturas é tinta de verdade (mancha.webp). O céu é tinta de verdade se abrindo na água
 // (abismo.mp4), desenhada na placa de vídeo (ceu.js): cada rasgo é um buraco nela, que puxa a tinta para dentro.
-import { TEMAS } from './temas.js?v=181';
-import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=181';
-import { tocarPeso, tocarFalha } from './sonho.js?v=181';
-import { emPassagem } from './nevoa.js?v=181';
-import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=181';
+import { TEMAS } from './temas.js?v=182';
+import { criarCeuVivo, MAX_BURACOS } from './ceu.js?v=182';
+import { tocarPeso, tocarFalha } from './sonho.js?v=182';
+import { emPassagem } from './nevoa.js?v=182';
+import { criarMapa, NOMES_DO_MAPA } from './sonhomapa.js?v=182';
 
-const VERSAO = 'v=181';
+const VERSAO = 'v=182';
 const poucoMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const semMouse = matchMedia('(hover: none)');
 const economiza = () => !!navigator.connection?.saveData;
@@ -67,7 +67,9 @@ const naturezaDe = x => (x.natureza === 'pesadelo' ? 'pesadelo' : 'sonho');
 const daNatureza = x => paisagem(`${naturezaDe(x)}s`);
 
 // h: o criador de elementos do site. api: ler e mudar a tabela, e as fotos. acordar(): voltar ao site comum.
-export function criarSonhar({ h, titulo, lista, api, acordar }) {
+// Com api.soLeitura (o visitante), só os endereços das fotos são usados: nada de criar, mudar ou tirar.
+export function criarSonhar({ h, titulo, lista, api: banco, acordar }) {
+  const api = banco?.soLeitura ? null : banco;
   let itens = lista, aberto = false, cena = null, forma = null;
   let enderecos = new Map();          // caminho da foto no armazém -> endereço
   let portais = [], vagantes = [];
@@ -936,8 +938,8 @@ export function criarSonhar({ h, titulo, lista, api, acordar }) {
   // ---------- Dados ----------
   async function buscarFotos() {
     const faltam = itens.map(x => x.foto).filter(f => f && !enderecos.has(f));
-    if (!faltam.length || !api) return false;
-    try { for (const [c, url] of await api.enderecos(faltam)) enderecos.set(c, url); } catch (er) { console.warn('Fotos do sonho indisponíveis:', er); return false; }
+    if (!faltam.length || !banco) return false;
+    try { for (const [c, url] of await banco.enderecos(faltam)) enderecos.set(c, url); } catch (er) { console.warn('Fotos do sonho indisponíveis:', er); return false; }
     return true;
   }
   async function recarregar() {

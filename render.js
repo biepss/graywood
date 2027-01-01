@@ -1,23 +1,23 @@
 // Monta todas as abas a partir dos dados do banco.
 // Todo texto vindo do banco entra como texto puro (nunca como HTML).
 
-import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=181';
-import { montarCalendario, MESES } from './calendario.js?v=181';
-import { montarCompras } from './compras.js?v=181';
-import { painelFichaJogo } from './fichajogo.js?v=181';
-import { painelFinancas } from './financas.js?v=181';
-import * as musica from './musica.js?v=181';
-import { ICONES } from './icones.js?v=181';
-import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=181';
-import { painelMapa } from './mapa.js?v=181';
-import { criarMural } from './mural.js?v=181';
-import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=181';
-import { criarSonhar } from './sonhar.js?v=181';
-import { perguntar, avisarNaTela } from './pergunta.js?v=181';
-import { painelJornais } from './jornais.js?v=181';
-import { letreiroDoVesper } from './letreiro.js?v=181';
-import { cortarFoto } from './corte.js?v=181';
-import { criarCultivo } from './cultivo.js?v=181';
+import { tocarSonho, tocarAba, tocarPassagem, tocarDespertar, somLigado, alternarSom, aoMudarSom } from './sonho.js?v=182';
+import { montarCalendario, MESES } from './calendario.js?v=182';
+import { montarCompras } from './compras.js?v=182';
+import { painelFichaJogo } from './fichajogo.js?v=182';
+import { painelFinancas } from './financas.js?v=182';
+import * as musica from './musica.js?v=182';
+import { ICONES } from './icones.js?v=182';
+import { ligarCartas, corDaFoto, animarLista, zoomDaMiniatura } from './efeitos.js?v=182';
+import { painelMapa } from './mapa.js?v=182';
+import { criarMural } from './mural.js?v=182';
+import { atravessar, regressar, aquecer, emPassagem } from './nevoa.js?v=182';
+import { criarSonhar } from './sonhar.js?v=182';
+import { perguntar, avisarNaTela } from './pergunta.js?v=182';
+import { painelJornais } from './jornais.js?v=182';
+import { letreiroDoVesper } from './letreiro.js?v=182';
+import { cortarFoto } from './corte.js?v=182';
+import { criarCultivo } from './cultivo.js?v=182';
 
 const CATEGORIAS = {
   perfil: 'Perfil',
@@ -1499,8 +1499,8 @@ function painelNucleo(d) {
   // "Claro" (nucleo3d.js: anéis no mesmo plano, cada pessoa no lugar do desenho) e
   // "Órbitas" (nucleo3d-orbitas.js: órbitas inclinadas, cada uma girando no seu ritmo).
   const MODOS_NUCLEO = {
-    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=181' },
-    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=181' },
+    claro: { nome: 'Claro', arquivo: './nucleo3d.js?v=182' },
+    orbitas: { nome: 'Órbitas', arquivo: './nucleo3d-orbitas.js?v=182' },
   };
   const CHAVE_MODO = 'graywood-nucleo-modo';
   let modo = MODOS_NUCLEO[localStorage.getItem(CHAVE_MODO)] ? localStorage.getItem(CHAVE_MODO) : 'claro';
@@ -2648,9 +2648,10 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
   // A parte escondida do site (sonhar.js). É montada uma vez por entrada no site.
   estado.sonhar?.fechar();
   document.querySelector('.sonhar')?.remove();
-  estado.sonhar = opcoes.sonhar ? criarSonhar({
+  // Para o visitante ela só existe se o banco mandar alguma coisa de lá.
+  estado.sonhar = opcoes.sonhar && (!estado.visita || d.sonhar.length) ? criarSonhar({
     h, api: opcoes.sonhar, lista: d.sonhar, acordar,
-    titulo: d.lugares.find(l => /sonhar$/i.test(l.nome))?.nome || 'Sonhar',
+    titulo: d.lugares.find(l => /sonhar$/i.test(l.nome))?.nome || 'O Sonhar',
   }) : null;
 
   // A página Cultivação: só existe se os textos dela estiverem no banco.
@@ -2682,6 +2683,7 @@ export function desenharTudo(dados, raiz, opcoes = {}) {
     hoje: d.calendario_estado[0] || null,
     lembretes: d.lembretes,
     eventos: d.eventos,
+    soDatas: estado.visita,          // o visitante vê só aniversários e dias comemorados
     periodos: d.calendario_periodos, // dias pintados de outra cor, como os de uma incursão
     // Embaixo do calendário, na mesma coluna: a lista de compras.
     extra: estado.visita ? null : montarCompras({ lista: d.compras || [], api: opcoes.compras || null }),

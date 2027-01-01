@@ -32,7 +32,7 @@ html.no-cultivo .musica-controle:hover, html.no-cultivo .musica-controle:focus-w
 .cultivo-quadro::before, .cultivo-quadro::after { content: ''; position: absolute; inset: 2px; pointer-events: none;
   --c: #b08c50; background: linear-gradient(var(--c) 0 0) 0 0 / 16px 1px, linear-gradient(var(--c) 0 0) 0 0 / 1px 16px, linear-gradient(var(--c) 0 0) 100% 0 / 16px 1px, linear-gradient(var(--c) 0 0) 100% 0 / 1px 16px, linear-gradient(var(--c) 0 0) 0 100% / 16px 1px, linear-gradient(var(--c) 0 0) 0 100% / 1px 16px, linear-gradient(var(--c) 0 0) 100% 100% / 16px 1px, linear-gradient(var(--c) 0 0) 100% 100% / 1px 16px; background-repeat: no-repeat; }
 .cultivo-quadro::after { inset: 9px; opacity: .55; --c: #8a6c3c; }
-.cultivo-icone { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; background: url(fundo/cultivo-icones.webp?v=181) calc(var(--n) * 100% / 7) 0 / 800% 100%; }
+.cultivo-icone { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; background: url(fundo/cultivo-icones.webp?v=182) calc(var(--n) * 100% / 7) 0 / 800% 100%; }
 
 .cultivo-topo { position: absolute; top: 20px; left: 22px; display: flex; gap: 8px; }
 @media (min-width: 821px) { .cultivo[data-estado="corpo"] .cultivo-topo { top: auto; bottom: 20px; } }
